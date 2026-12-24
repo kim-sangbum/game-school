@@ -2,6 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+The game is 「두근두근 1학년」 (formerly 「학교가는길」): a child about to enter elementary school tries out a first-grader's day. The repo name, URL and save key keep the old name. `design/`, `.handoff/` and `TASKS.md` are local only (gitignored, the repo is public). A push to `main` deploys to GitHub Pages; the hub card lives in `../game-hub/games.json`.
+
 ## Working with this user
 
 - The user writes in Korean; respond in Korean. UI text, comments, and docs are Korean.

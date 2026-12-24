@@ -1,6 +1,6 @@
 'use strict';
 /*
- * 학교가는길 서버
+ * 두근두근 1학년 서버
  *  - public/ 정적 파일 제공 (no-cache: 브라우저 새로고침만으로 반영)
  *  - /vendor/... → node_modules, /<추가 폴더>/ → 프로젝트 폴더 (vendor.config.cjs)
  *  - /health: 상태 확인. CORS 허용이라 다른 주소(예: GitHub Pages)에서 잠든 서버를 깨울 때도 쓴다.
@@ -89,4 +89,4 @@ const server = http.createServer((req, res) => {
 });
 
 
-server.listen(PORT, () => console.log(`학교가는길 → http://localhost:${PORT}`));
+server.listen(PORT, () => console.log(`두근두근 1학년 → http://localhost:${PORT}`));

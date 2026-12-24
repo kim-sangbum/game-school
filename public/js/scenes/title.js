@@ -17,7 +17,8 @@ Scenes.TITLE = {
   render() {
     const sv = G.save;
     const bounce = Math.sin(this.t * 2) * 4;
-    D.text('학교가는길', 640, 86 + bounce, { size: 92, color: '#ffffff', outline: '#1d6fa5' });
+    D.text('두근두근 1학년', 640, 86 + bounce, { size: 92, color: '#ffffff', outline: '#1d6fa5' });
+    D.text('미리 해 보는 학교 하루', 470, 172, { size: 38, color: '#1d3557', outline: '#ffffff' });
     D.rr(760, 140, 460, 60, 30, 'rgba(255,255,255,0.85)');
     D.text(`${sv.day}일째 · ${Day.weekdayName(sv.day)} ${Day.weatherInfo(sv.day).icon} · 모두 ⭐ ${sv.totalStars}`, 990, 172, { size: 30, color: '#1d3557' });
     D.button({ id: 'name', x: 760, y: 230, w: 460, h: 96, label: `✏️ 내 이름: ${sv.avatar.name}`, size: 36, onTap: () => openNameModal('name') });
