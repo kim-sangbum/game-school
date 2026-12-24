@@ -10,12 +10,14 @@ window.NEIGHBORHOOD = {
   buildings: {
     home: '101동', // 출발 (우리 집)
     neighbor: '102동', // 우리 집 옆
+    trail: '103동', // 우리 집 아래쪽 (두 동 사이로 산책길)
     south: '201동', // 횡단보도 A 앞
     north: '301동', // 도로 건너편, 공원 옆
   },
   store: '편의점 · 동네마트',
   kinder: '병설유치원',
   park: '숲속 산책로',
+  trail: '나무 산책길', // 집 뒤로 돌아 횡단보도로 이어지는 길
   sideGate: '주차장 쪽문',
   mainGate: '정문',
   myClass: 3, // 우리 반: 1학년 3반 (게임 설정)

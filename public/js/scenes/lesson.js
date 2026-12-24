@@ -264,7 +264,7 @@ Scenes.LESSON = {
   /** 다음 칸이 같은 장소면 쉬는 시간 카드, 아니면 학교로 나간다 */
   leave() {
     if (this.index == null) {
-      goto('GAME_OVER'); // 방과후 영어 끝 → 하교
+      goto('HOMEWORK_NOTE', { done: true }); // 방과후 영어 끝 → 집에 가는 방법 고르기
       return;
     }
     const next = School.slot(this.index + 1);

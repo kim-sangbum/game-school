@@ -2,7 +2,7 @@
 /*
  * HOMEWORK_NOTE (하교 알림장 쓰기): 선생님이 🔊로 내일 준비물 문장을 불러 주면,
  * 섞인 낱말 카드를 순서대로 눌러 알림장 문장을 완성한다. 학교 종례 칸(SCHOOL)에서 들어온다.
- * 완성하면 별 +1 → 「방과후 영어」(LESSON, 하루 한 번) / 「집에 가기」 → GAME_OVER.
+ * 완성하면 별 +1 → 「방과후 영어」(LESSON, 하루 한 번) / 「걸어서 집에 가기」(COMMUTE home) / 「바로 집에 가기」 → GAME_OVER.
  * 종례까지 마치고 나갔다 오면({ done: true }) 고르는 화면부터 보여 준다.
  * GAME_OVER (하교): 오늘 별·누적 별·칭찬 한마디·휴식 안내, 「내일 또 가기」·「처음으로」.
  */
@@ -110,29 +110,29 @@ Scenes.HOMEWORK_NOTE = {
     if (this.choose) this.renderChoose();
     D.msgBar(this.msg, 20, 740);
   },
-  /** 종례 뒤: 방과후 영어(하루 한 번) / 집에 가기 */
+  /** 종례 뒤: 방과후 영어(하루 한 번) / 걸어서 집에 가기 / 바로 집에 가기 */
   renderChoose() {
     const did = G.save.englishDay === G.save.day;
     fillScreen('rgba(20, 24, 40, 0.45)');
     D.blocker();
     D.rr(240, 120, 800, 430, 36, '#fffdf7', '#2b2d42', 4);
     D.text('오늘 수업 끝! 🎉', 640, 195, { size: 48 });
-    D.button({
-      id: 'after-english', x: 290, y: 260, w: 330, h: 220, fill: did ? '#e9ecef' : '#4dabf7', size: 36, disabled: did,
-      draw: (x, y) => {
-        D.emoji('🔤', x + 165, y + 70, 70);
-        D.text('방과후 영어', x + 165, y + 145, { size: 40, color: did ? '#495057' : '#ffffff' });
-        D.text(did ? '✔ 오늘 했어요' : '하고 싶으면 해요', x + 165, y + 190, { size: 26, color: did ? '#495057' : '#ffffff' });
-      },
-      onTap: () => goto('LESSON', { slot: Day.AFTER_ENGLISH }),
-    });
-    D.button({
-      id: 'go-home', x: 660, y: 260, w: 330, h: 220, fill: '#ff9f1c', size: 36,
-      draw: (x, y) => {
-        D.emoji('🏠', x + 165, y + 80, 80);
-        D.text('집에 가기', x + 165, y + 170, { size: 40, color: '#ffffff' });
-      },
-      onTap: () => goto('GAME_OVER'),
+    const opts = [
+      { id: 'after-english', icon: '🔤', name: '방과후 영어', sub: did ? '✔ 오늘 했어요' : '하고 싶으면 해요', fill: '#4dabf7', off: did, go: () => goto('LESSON', { slot: Day.AFTER_ENGLISH }) },
+      { id: 'walk-home', icon: '🚶', name: '걸어서', sub: '집에 가기', fill: '#2b9348', go: () => goto('COMMUTE', { home: true }) },
+      { id: 'go-home', icon: '🏠', name: '바로', sub: '집에 가기', fill: '#ff9f1c', go: () => goto('GAME_OVER') },
+    ];
+    opts.forEach((o, i) => {
+      const color = o.off ? '#495057' : '#ffffff';
+      D.button({
+        id: o.id, x: 264 + i * 256, y: 260, w: 240, h: 240, fill: o.off ? '#e9ecef' : o.fill, disabled: o.off,
+        draw: (x, y) => {
+          D.emoji(o.icon, x + 120, y + 78, 84);
+          D.text(o.name, x + 120, y + 155, { size: 38, color });
+          D.text(o.sub, x + 120, y + 202, { size: i ? 34 : 26, color });
+        },
+        onTap: o.go,
+      });
     });
   },
   pick(c) {

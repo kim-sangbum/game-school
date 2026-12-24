@@ -103,19 +103,19 @@ function buildSignal() {
 }
 
 /** 두 줄 표지판 (쪽문 지름길 / 정문 길) */
-function buildSignpost() {
+/** 표지판: boards = 위에서부터 [글, 바탕색, 글자색] */
+function buildSignpost(boards) {
   const g = new THREE.Group();
   g.add(World3D.mesh(new THREE.CylinderGeometry(0.12, 0.12, 4.4, 8), World3D.mat('#8d5524'), { y: 2.2 }));
   const board = (text, bg, color, y) => {
     const tex = World3D.textTexture(text, { w: 512, h: 128, size: 60, bg, color, outline: null });
     const mat = new THREE.MeshBasicMaterial({ map: tex });
     const m = new THREE.Mesh(new THREE.BoxGeometry(4.8, 1.2, 0.15), [World3D.mat(bg), World3D.mat(bg), World3D.mat(bg), World3D.mat(bg), mat, mat]);
-    m.position.y = y;
+    m.position.set(0, y, 0.22); // 기둥이 글자를 가리지 않게 앞에 단다
     m.castShadow = true;
     return m;
   };
-  g.add(board('↑ 쪽문 지름길', '#ffb703', '#2b2d42', 4.2));
-  g.add(board('정문 길 →', '#4dabf7', '#ffffff', 2.8));
+  boards.forEach(([text, bg, color], i) => g.add(board(text, bg, color, 4.2 - i * 1.4)));
   return g;
 }
 

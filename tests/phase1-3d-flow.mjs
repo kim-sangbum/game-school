@@ -83,7 +83,7 @@ async function walkUntil(t, dir, cond, timeout = 20000) {
   await sleep(60);
 }
 const P = 'G.scene.player';
-const phaseOf = (id) => `((G.scene.t + G.scene.crosswalks.find(c => c.id === '${id}').offset) % 8)`;
+const phaseOf = (id) => `G.scene.phase(G.scene.crosswalks.find(c => c.id === '${id}'))`;
 
 async function pickItem(t, cat, id) {
   await tapButton(t, 'tab-' + cat);

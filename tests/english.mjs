@@ -103,7 +103,11 @@ export default async (t) => {
         await t.check('이미 한 날은 영어 버튼 잠김', "G.buttons.find(b => b.key === 'after-english').disabled === true");
         await t.shot('already', '오늘 했어요');
         await tap(t, 'go-home');
-      } else await tap(t, 'lesson-next');
+      } else {
+        await tap(t, 'lesson-next');
+        await t.check('영어 뒤 집에 가는 방법 고르기', "G.state === 'HOMEWORK_NOTE' && G.scene.choose && G.buttons.find(b => b.key === 'after-english').disabled === true");
+        await tap(t, 'go-home');
+      }
       await t.waitFor("G.state === 'GAME_OVER'");
       await t.check('하교 기록', `G.save.doneDay === ${day} && G.save.todayPeriod === 6`);
       await tap(t, 'next-day');
