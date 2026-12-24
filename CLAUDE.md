@@ -1,0 +1,84 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Working with this user
+
+- The user writes in Korean; respond in Korean. UI text, comments, and docs are Korean.
+- **For new feature/design requests, do not start coding immediately.** First list the decisions to be made as numbered questions with options and a marked recommendation, then summarize the agreed plan. Implement only after the user says "반영해줘"/"반영해 줘". ("추천대로" = take all recommended options.) Small fixes the user explicitly asks to apply can proceed directly.
+- If the game's requirements would be better served by a different stack or library than the current one, say so with reasons before implementing.
+
+## Commands
+
+```bash
+npm install
+npm start          # node server.js → http://localhost:3100 (PORT env overrides)
+```
+
+- Open the app through the server, not `file://`.
+- After changing `server.js`, restart the server. Static files are served with `no-cache`, so a browser refresh is enough.
+- No lint or test setup yet. Use `node --check <file>` for syntax checks of classic scripts.
+
+## Paths and vendor files
+
+- Keep all asset paths in `public/` relative (no leading `/`), so the site also works under a sub-path such as GitHub Pages `/<repo>/`.
+- Libraries are served from `node_modules` through `/vendor/<name>/...`. The mapping lives only in `vendor.config.cjs`, which both `server.js` and the static deploy build read; add new libraries there. Extra folders served as `/<dir>/` (e.g. `docs`) are listed in its `extraDirs`.
+- `public/config.js` holds runtime settings (`window.APP_CONFIG`). A static deploy build appends deploy values (`onlineServer`, `staticSite`) to it.
+
+## Design docs and collaboration
+
+- `design/plan.md` is the spec (state machine, entities, acceptance criteria). Do not change it without the user's approval; update it *before* code when the design changes.
+- `design/changes.md` holds change requests from Antigravity (Gemini); `design/maps/*.jpg` are reference maps only (not loaded by the game).
+- Work handoff: read `.handoff/to-claude.md` first if it exists; after implementing + browser verification, write `.handoff/to-antigravity.md`.
+
+## Browser test
+
+```bash
+npm start   # in another terminal / background
+node ~/.claude/skills/dev-webgame-browser-test/scripts/tool.mjs run tests/phase1-3d-flow.mjs --url http://localhost:3100 --out test-results/phase2-2
+# screenshots only (state injected): math boards, level-3 lunch, gym recess
+node ~/.claude/skills/dev-webgame-browser-test/scripts/tool.mjs run tests/lesson-boards.mjs --url http://localhost:3100 --out test-results/lesson-boards
+# 3·4교시, all 3 difficulties; one subject per process so they can run in parallel (ONLY=music|tidy|care|art|drama, PHONE=1 for touch)
+ONLY=music node ~/.claude/skills/dev-webgame-browser-test/scripts/tool.mjs run tests/group-lessons.mjs --url http://localhost:3100 --out test-results/group-music
+# 방과후 영어, one difficulty per process (DIFF=1|2|3, PHONE=1 for touch)
+DIFF=1 node ~/.claude/skills/dev-webgame-browser-test/scripts/tool.mjs run tests/english.mjs --url http://localhost:3100 --out test-results/english-1
+# 스티커북 (PHONE=1 for touch)
+node ~/.claude/skills/dev-webgame-browser-test/scripts/tool.mjs run tests/sticker-book.mjs --url http://localhost:3100 --out test-results/sticker-book
+# 짝꿍 안내 (PHONE=1 for touch); the other tests mark all guides as seen or click through them (`passGuide`)
+node ~/.claude/skills/dev-webgame-browser-test/scripts/tool.mjs run tests/guide.mjs --url http://localhost:3100 --out test-results/guide
+# Friday walk to 시청각실 (run walking tests alone: under load the key is released late and the walk hits a wall)
+node ~/.claude/skills/dev-webgame-browser-test/scripts/tool.mjs run tests/friday-drama.mjs --url http://localhost:3100 --out test-results/friday
+```
+- The scenario drives the game with real mouse/keyboard/touch input via CDP; `G`, `view`, `Day`, `Wardrobe` are read through page globals (read-only). Buttons are found by key in `G.buttons`, 3D drop targets via scene helpers such as `G.scene.bagRect()`.
+- Without `npm install` the Pretendard CSS 404s; add `--allow "http: 404.*vendor/pretendard"` only in that case.
+
+## Architecture
+
+Two stacked full-screen canvases: `#gl` (Three.js WebGL, fills the window) underneath, and `#game` (transparent 2D HUD at a fixed logical 1280×720, letterboxed via `view.scale/ox/oy` in `core.js`) on top. All game input goes to `#game`. Everything is classic scripts sharing globals (load order in `public/index.html`); the only ES module is `js/three-boot.mjs`, which imports `three` through the importmap, sets `window.THREE` and fires `three-ready`. `app.js` waits for that event before `World3D.init()` and the first `goto('TITLE')`, so 3D builders may only run inside scene code.
+
+- `js/core.js`: global state `G`, `Scenes` registry, `goto(name, arg)` (disposes the previous scene's `three`), pause/resume (⏸, `visibilitychange`, portrait), `Store` (localStorage key `hakgyo-ganeun-gil.save.v1`), `Voice` (Web Speech), `Sfx` (Web Audio, unlocked on 「학교 가기」), drawing helpers `D.*` (incl. `D.msgBar`), HUD, star FX (`addStar` also checks special-item unlocks), game loop (`update` → `World3D.render(G.scene.three)` → HUD `render`).
+- Buttons are immediate-mode: `D.button({...onTap})` registers a hit box for the current frame in `G.buttons`; pointer down/up on the same button key fires `onTap`. Overlays call `D.blocker()` first. Pointer events that hit no button go to `G.scene.onDown/onMove/onUp` (`p.x/y` logical, `p.cx/cy` CSS px for raycasts). A 3D object can be made tappable by pushing its `World3D.hudRect(...)` into `G.buttons`.
+- Each scene (`js/scenes/*.js`) has `enter(arg) / update(dt) / render() / onDown / onMove / onUp / onPause`, `pausable`, and `this.three = { scene, camera }` built in `enter`. If `update` calls `goto`, return right away (its 3D objects are already disposed). Flow: `TITLE → PREP → COMMUTE → SCHOOL ↔ LESSON … → (종례) HOMEWORK_NOTE → GAME_OVER`. 3D is only for walking scenes (PREP room, COMMUTE, SCHOOL); lessons are 2D (`LESSON` has no `three`).
+- `js/world3d.js`: renderer, cached toon materials (`mat`, `basic`), lights, text/emoji sprites, `toHud`/`hudRect`/`pick`, `dispose`. `js/avatar3d.js`: procedural avatar from a `look` (`buildAvatar`, `replaceAvatar`, `buildTeacher`, `buildPuppy`). `js/props3d.js`: buildings, trees, cars, signals, signpost, and the `buildStage`/`aimStage` backdrop used by TITLE/HOMEWORK/GAME_OVER. No external models or images.
+- `js/walk3d.js`: `Walk3D` mixin shared by COMMUTE and SCHOOL (`{ ...Walk3D, ... }`): joystick/keys (`stick`, `walkStep`, `tryMove`), `syncAvatar`, `followCamera` (fades `fadeMeshes` that block the head or feet ray), input handlers (tap → `onTap`), `drawJoystick`, `footprints`. Also `w3`, `footBox`, `U3`, `JOY`.
+- `js/scenes/school.js`: 1600×1200 school 1st floor (layout simplified from the real plan; class `1학년 N반` from `NEIGHBORHOOD.myClass`). The next `Day.schedule(day)` slot's door is the target (`this.guide` holds the guide path points); other doors only speak. `js/scenes/lesson.js`: `School` progress (`save.todayDay/todayPeriod`, `giveSticker`) and the 2D `LESSON` scene; games live in `LESSON_GAMES`, and `LESSON_KINDS` maps each `kind` to its start/update/render/down/move/up methods (`act(step)` calls them): `quiz` (korean, `math-*`, art), `recess`, `lunch`, `music`/`drama` (watch the demo, then repeat it), `tidy` (reuses the lunch drag code, so its items are `foods` and its baskets `cells`), `care` (grows `save.plantStage`, once per day via `plantDay`). 3·4교시 activities and their drawings are in `js/scenes/lesson-group.js` (`LessonGroup` mixin), with data in `js/data/group.js` (also loaded by `tools/guide-lines.mjs`, so keep DOM code out of it). Play modes are in `js/scenes/lesson-play.js` (`LessonPlay` mixin, uses scene `onDown/onMove/onUp`); math data and `makeMathQuiz(unit, diff)` are in `js/data/math.js` (choice questions with a `board` kind: expr/story/clock/object/shapes/pattern). A scene may define `toastY()` to move the unlock toast. After 종례 the HOMEWORK scene shows 방과후 영어 / 집에 가기 (`go-home` → GAME_OVER); re-entering a day whose 6 slots are done opens it with `{ done: true }`. English is a `quiz` opened as `goto('LESSON', { slot: Day.AFTER_ENGLISH })`, so `this.index` is undefined there: it records `save.englishDay` (once per day) instead of `todayPeriod` and leaves to GAME_OVER. Data and `makeEnglishQuiz` are in `js/data/english.js`. Korean data and `makeKoreanQuiz` are in `js/data/korean.js` (question types `batchim`/`spacing` = choice, `dictation` = ordered cards; `Voice.hasKorean()` / `Speech.has()` decide whether dictation appears).
+- Pre-generated audio: `Speech` in `core.js` loads three banks, `public/audio/dictation/` (normal + slow), `public/audio/lines/` (fixed guidance lines, normal only) and `public/audio/english/` (letter names and words, US voice); `Voice.speakAll([...])` plays several clips in a row; `manifest.json` maps text → files. `Voice.speak(text)` plays the file when the exact (emoji-stripped) text exists, else Web Speech. Fixed lines live in `js/data/lines.js` (`LINES`); build every spoken string from it so it matches a file. Math question text stays on the device voice. The files come from the global skill `dev-korean-tts-generator` (edge-tts, no API key). After changing dictation sentences in `korean.js`, regenerate:
+  ```bash
+  node tools/dictation-lines.mjs
+  python ~/.claude/skills/dev-korean-tts-generator/scripts/tool.py --input tools/dictation-lines.json --out public/audio/dictation
+  # after changing lines.js, the timetable/homework in day.js, or Korean tips:
+  node tools/guide-lines.mjs
+  python ~/.claude/skills/dev-korean-tts-generator/scripts/tool.py --input tools/guide-lines.json --out public/audio/lines --no-slow --pause-words 0
+  # after changing letters/words in english.js:
+  node tools/english-lines.mjs
+  python ~/.claude/skills/dev-korean-tts-generator/scripts/tool.py --input tools/english-lines.json --out public/audio/english --voice en-US-JennyNeural --rate=-15% --no-slow --pause-words 0
+  ```
+  Delete the reported `orphans` afterwards.
+  Never call a TTS service at runtime. `Day.schedule(day)` gives the 6 slots with `place` (class/playground/gym/av/cafeteria) and `game`.
+- `js/scenes/sticker-book.js`: 2D `STICKER_BOOK`, opened with `goto('STICKER_BOOK', { back, arg })` from TITLE, SCHOOL and GAME_OVER; 닫기 does `goto(back, arg)` (SCHOOL gets `{ at }` to restore position and yaw). It edits `save.stickers` in place: `x === null` means in the box, array order is drawing order, and old saves may lack `page/size/rot`.
+- `js/guide.js` (`Guide`, `GUIDE_DEMOS`) + `js/data/guide.js` (`GUIDES`, also loaded by `tools/guide-lines.mjs`, so no DOM code): first-time how-to overlay by the puppy. A scene starts an activity through `Guide.first(id, done)` (calls `done` at once if already in `save.guides`) and returns the id for the ⏸ 「방법 보기」 button from `guideId()`. While `G.guide` is set the loop calls the scene's `update(0)`; scenes whose camera must move set `guideLive: true`. Lesson guide ids are the `LESSON_GAMES` keys, so a new game needs a `GUIDES` entry.
+- All classic scripts share one global scope, so a top-level `const` name must be unique across `public/js` (a clash stops the whole file from loading, and `node --check` does not catch it).
+- `js/wardrobe.js`: outfit parts, unlock thresholds and the day's recommended outfit (bonus star only, never enforced). `js/day.js`: per-day rules (weekday `day % 5` with 1=Mon…0=Fri, weather, difficulty, timetable, required items, homework sentence). Keep both in sync with `design/plan.md`.
+- `js/scenes/commute.js`: rules run on a 2400×1600 plane in px; 3D draws it at 1 unit = 20 px (`w3(x, y, h)`, north = −Z). Collision is AABB on a 48×24 foot box against `walls` and `roadBlocks`; crosswalk entry is refused while the pedestrian light is red (cycle 8 s: red 3 s, green 5 s). Movement is relative to camera `yaw` (joystick or arrow keys; drag elsewhere rotates). Arrival triggers are `SIDE_GATE_ZONE` (then a look-left/right check) and `MAIN_GATE_ZONE`.
+- `js/art.js`: 2D HUD icons (`drawItemIcon`, `drawPedIcon`); its old 2D `drawKid`/room drawings are no longer used.
+- `js/data/neighborhood.js`: the only place with place names. They are pseudonyms on purpose; never put the real home building, school or road names in game code or docs. `design/maps/*.jpg` are real map captures: keep them out of any public repo.

@@ -1,0 +1,199 @@
+'use strict';
+/*
+ * 3D 공통 기반: WebGL 렌더러(화면 전체), 재질 캐시, 화면 좌표 변환, 광선 판정, 장면 정리.
+ * 각 장면은 this.three = { scene, camera }를 가지면 게임 루프가 그려 준다.
+ * 판정·HUD 좌표는 논리 1280×720이고, 3D 캔버스는 레터박스 없이 화면 전체를 채운다.
+ */
+const World3D = {
+  ok: false,
+  renderer: null,
+  matCache: new Map(),
+  gradientMap: null,
+
+  init() {
+    const canvas = document.getElementById('gl');
+    try {
+      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    } catch (e) {
+      this.ok = false;
+      return false;
+    }
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // 카툰 느낌의 3단 명암
+    const g = new Uint8Array([90, 170, 255]);
+    this.gradientMap = new THREE.DataTexture(g, 3, 1, THREE.RedFormat);
+    this.gradientMap.minFilter = THREE.NearestFilter;
+    this.gradientMap.magFilter = THREE.NearestFilter;
+    this.gradientMap.needsUpdate = true;
+    this.ok = true;
+    this.resize();
+    return true;
+  },
+
+  resize() {
+    if (!this.renderer) return;
+    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+  },
+
+  /** 색 하나짜리 카툰 재질 (캐시해서 함께 쓴다) */
+  mat(color, opts = {}) {
+    const key = color + JSON.stringify(opts);
+    let m = this.matCache.get(key);
+    if (!m) {
+      m = new THREE.MeshToonMaterial({ color, gradientMap: this.gradientMap, ...opts });
+      m.userData.cached = true;
+      this.matCache.set(key, m);
+    }
+    return m;
+  },
+  /** 빛을 받지 않는 재질 (신호등 불빛, 하늘 등) */
+  basic(color, opts = {}) {
+    const key = 'basic' + color + JSON.stringify(opts);
+    let m = this.matCache.get(key);
+    if (!m) {
+      m = new THREE.MeshBasicMaterial({ color, ...opts });
+      m.userData.cached = true;
+      this.matCache.set(key, m);
+    }
+    return m;
+  },
+
+  mesh(geo, material, { x = 0, y = 0, z = 0, cast = true, receive = false } = {}) {
+    const m = new THREE.Mesh(geo, material);
+    m.position.set(x, y, z);
+    m.castShadow = cast;
+    m.receiveShadow = receive;
+    return m;
+  },
+
+  /** 기본 조명: 하늘빛 + 해 (그림자) */
+  addLights(scene, { sun = [8, 14, 6], shadowSize = 14, intensity = 1.6 } = {}) {
+    scene.add(new THREE.HemisphereLight(0xfff6e6, 0xb9a88f, 1.6));
+    const d = new THREE.DirectionalLight(0xffffff, intensity);
+    d.position.set(...sun);
+    d.castShadow = true;
+    d.shadow.mapSize.set(2048, 2048);
+    const c = d.shadow.camera;
+    c.left = -shadowSize;
+    c.right = shadowSize;
+    c.top = shadowSize;
+    c.bottom = -shadowSize;
+    c.near = 0.5;
+    c.far = 80;
+    d.shadow.bias = -0.0008;
+    scene.add(d);
+    scene.add(d.target);
+    return d;
+  },
+
+  /** 글자를 그린 텍스처 (이름표·표지판) */
+  textTexture(text, { w = 512, h = 128, size = 64, color = '#2b2d42', bg = null, outline = '#ffffff', radius = 28 } = {}) {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const x = c.getContext('2d');
+    if (bg) {
+      x.fillStyle = bg;
+      x.beginPath();
+      x.roundRect ? x.roundRect(4, 4, w - 8, h - 8, radius) : x.rect(4, 4, w - 8, h - 8);
+      x.fill();
+    }
+    x.font = `800 ${size}px ${FONT}`;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    if (outline) {
+      x.lineJoin = 'round';
+      x.lineWidth = size / 5;
+      x.strokeStyle = outline;
+      x.strokeText(text, w / 2, h / 2 + 4);
+    }
+    x.fillStyle = color;
+    x.fillText(text, w / 2, h / 2 + 4);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  },
+
+  /** 늘 카메라를 보는 이름표 */
+  label(text, width, opts = {}) {
+    const tex = this.textTexture(text, opts);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    const h = width * ((opts.h || 128) / (opts.w || 512));
+    s.scale.set(width, h, 1);
+    return s;
+  },
+
+  /** 이모지 그림 카드 (공원 친구 등) */
+  emojiSprite(emoji, size) {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const x = c.getContext('2d');
+    x.font = `190px ${FONT}`;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.fillText(emoji, 128, 140);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true }));
+    s.scale.set(size, size, 1);
+    return s;
+  },
+
+  /** 3D 위치 → 논리 HUD 좌표. 카메라 뒤면 null */
+  toHud(v3, camera) {
+    const v = v3.clone().project(camera);
+    if (v.z > 1) return null;
+    const cx = ((v.x + 1) / 2) * window.innerWidth;
+    const cy = ((1 - v.y) / 2) * window.innerHeight;
+    return { x: (cx - view.ox) / view.scale, y: (cy - view.oy) / view.scale };
+  },
+
+  /** 물체의 화면 범위(논리 좌표 상자) */
+  hudRect(object, camera, pad = 0) {
+    const box = new THREE.Box3().setFromObject(object);
+    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+      const p = this.toHud(new THREE.Vector3(x, y, z), camera);
+      if (!p) continue;
+      x1 = Math.min(x1, p.x); y1 = Math.min(y1, p.y); x2 = Math.max(x2, p.x); y2 = Math.max(y2, p.y);
+    }
+    return { x: x1 - pad, y: y1 - pad, w: x2 - x1 + pad * 2, h: y2 - y1 + pad * 2 };
+  },
+
+  /** 포인터(p.cx, p.cy: 화면 px)에서 광선을 쏘아 맞은 첫 물체 */
+  pick(p, camera, objects) {
+    const ndc = new THREE.Vector2((p.cx / window.innerWidth) * 2 - 1, -(p.cy / window.innerHeight) * 2 + 1);
+    const rc = new THREE.Raycaster();
+    rc.setFromCamera(ndc, camera);
+    const hit = rc.intersectObjects(objects, true)[0];
+    return hit ? hit.object : null;
+  },
+
+  render(three) {
+    if (!this.ok || !three) return;
+    const aspect = window.innerWidth / window.innerHeight;
+    if (three.camera.aspect !== aspect) {
+      three.camera.aspect = aspect;
+      three.camera.updateProjectionMatrix();
+    }
+    this.renderer.render(three.scene, three.camera);
+  },
+
+  /** 장면을 떠날 때 GPU 자원 정리 (캐시 재질은 남김) */
+  dispose(three) {
+    if (!three) return;
+    three.scene.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+      for (const m of mats) {
+        if (m.userData && m.userData.cached) continue;
+        if (m.map) m.map.dispose();
+        m.dispose();
+      }
+    });
+  },
+};

@@ -1,0 +1,68 @@
+'use strict';
+/*
+ * 게임이 읽어 주는 고정 문장 (plan.md v1.0 「고정 안내 음성」).
+ * 여기 있는 문장과 시간표·국어·알림장에서 만들어지는 문장은 tools/guide-lines.mjs가 모아
+ * dev-korean-tts-generator 스킬로 미리 mp3를 만든다(public/audio/lines/). 목록에 없는 문장은 기기 음성으로 읽는다.
+ * 문장을 바꾸면 음성을 다시 만든다 (CLAUDE.md 「Dictation audio」 참고).
+ */
+/** 받침에 따라 '로' / '으로' (ㄹ 받침과 받침 없음은 '로') */
+const ro = (w) => {
+  const b = (w.charCodeAt(w.length - 1) - 0xac00) % 28;
+  return b === 0 || b === 8 ? '로' : '으로';
+};
+
+/** 시간표 칸 이름: 「1교시 국어」, 교시가 없는 칸(중간놀이·점심)은 이름만 */
+const slotName = (s) => (s.label === s.name ? s.name : `${s.label} ${s.name}`);
+
+const LINES = {
+  wrong: '앗, 다시 골라 봐요!',
+  wrongDict: '앗, 잘 듣고 다시 골라 봐요!',
+  wrongDrop: '앗, 그 칸이 아니에요!',
+  hint: '반짝이는 카드를 눌러 봐요',
+  hintDrop: '반짝이는 칸에 놓아 봐요',
+  wrongSeq: '앗, 다시 한번 볼까요?',
+  hintSeq: '반짝이는 것을 눌러 봐요',
+  yourTurn: '이제 따라 해 봐요!',
+  seqGood: '똑같이 했어요! 최고예요',
+  tidyDone: '교실이 반짝반짝! 정리 끝',
+  potFull: '화분이 물을 다 마셨어요!',
+  hamFull: '햄스터가 배불러요!',
+  grow: ['새싹이 쏙 나왔어요!', '잎이 쑥쑥 자랐어요!', '꽃봉오리가 생겼어요!', '꽃이 활짝 피었어요!'],
+  bloomed: '꽃이 오늘도 활짝 웃어요!',
+  moves: { hop: '깡충깡충!', stomp: '쿵쿵!', fly: '훨훨!', smile: '웃는 얼굴!', cry: '우는 얼굴!', angry: '화난 얼굴!' },
+  book: { start: '스티커를 끌어서 붙여요', empty: '수업을 마치면 스티커를 받아요', edit: '크게, 작게, 돌려 봐요', back: '스티커가 상자로 돌아갔어요' },
+  recessEnd: '중간놀이 끝! 신나게 놀았어요',
+  lunchDone: '골고루 다 담았어요! 잘 먹겠습니다',
+  homeworkStart: '선생님 말씀을 듣고 알림장에 써요',
+  afterNote: '오늘 수업 끝! 집에 갈까요?',
+  ask: {
+    batchim: '바르게 쓴 낱말을 골라요',
+    spacing: '바르게 띄어 쓴 문장을 골라요',
+    dictation: '잘 듣고 카드로 써요',
+    calc: '알맞은 답을 골라요',
+    story: '이야기를 읽고 답을 골라요',
+    clock: '시계를 보고 시각을 골라요',
+    object: '어떤 모양일까요?',
+    pattern: '다음에 올 모양을 골라요',
+    count: ['동그라미는 몇 개일까요?', '세모는 몇 개일까요?', '네모는 몇 개일까요?'],
+    recess: '떨어지는 공을 톡톡 잡아요!',
+    lunch: '음식을 알맞은 칸에 담아요',
+    music: '실로폰 소리를 잘 들어요',
+    drama: '선생님 동작을 잘 봐요',
+    tidy: '알맞은 바구니에 넣어요',
+    care: '화분과 햄스터를 돌봐요',
+    sym1: '오른쪽은 무슨 색일까요?',
+    sym2: '빈칸에 올 색을 골라요',
+    fold: '접는 순서대로 눌러요',
+    english: { listen: '잘 듣고 글자를 골라요', lower: '짝꿍 소문자를 골라요', pic: '그림의 첫 글자를 골라요' },
+  },
+  place: { class: '우리 교실', playground: '운동장', gym: '체육관', av: '시청각실', cafeteria: '식당' },
+  intro: (slot) => `${slotName(slot)} 시간이에요!`,
+  done: (slot) => `${slot.name} 끝! 스티커를 받았어요`,
+  breakNext: (next) => `쉬는 시간이에요. 다음은 ${slotName(next)}`,
+  next: (slot) => `다음은 ${slot.name}! ${LINES.place[slot.place]}${ro(LINES.place[slot.place])} 가요`,
+  notNow: (slot) => `지금은 ${slot.name} 시간이에요`,
+  hwSpeak: (hw) => `알림장에 쓰세요. ${hw.sentence}`,
+  hwDone: (hw) => `${hw.sentence}. 잘 썼어요!`,
+  correct: (q) => (q.say ? `${q.say}. ${q.tip}` : q.tip),
+};

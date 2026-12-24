@@ -1,0 +1,123 @@
+'use strict';
+/*
+ * 3·4교시(통합교과·연극) 데이터: 음악 가락, 연극 동작, 정리할 물건, 미술(대칭·종이접기) 문제.
+ * 화면과 진행은 scenes/lesson-group.js. 이 파일은 tools/guide-lines.mjs도 읽으므로 화면 코드를 넣지 않는다.
+ */
+
+// ───────── 음악: 실로폰 ─────────
+const BARS = [
+  { name: '도', freq: 523.25, color: '#ff6b6b' },
+  { name: '레', freq: 587.33, color: '#ff9f43' },
+  { name: '미', freq: 659.25, color: '#ffd93d' },
+  { name: '파', freq: 698.46, color: '#51cf66' },
+  { name: '솔', freq: 783.99, color: '#4dabf7' },
+];
+/** 난이도별 짧은 가락 (BARS 번호). 한 시간에 3개를 고른다. */
+const MELODIES = {
+  1: [[0, 1, 2], [4, 2, 0], [2, 1, 0], [0, 2, 4], [2, 3, 4], [4, 3, 2]],
+  2: [[0, 1, 2, 0], [2, 3, 4, 4], [4, 3, 2, 1], [0, 0, 4, 4], [2, 1, 0, 0], [4, 2, 4, 2]],
+  3: [[0, 1, 2, 3, 4], [4, 3, 2, 1, 0], [0, 2, 4, 2, 0], [2, 1, 0, 1, 2], [4, 4, 2, 2, 0], [0, 1, 2, 1, 0]],
+};
+const makeMelodies = (diff) => U.shuffle(MELODIES[diff]).slice(0, 3);
+
+// ───────── 연극: 동작 카드 (읽는 말은 LINES.moves) ─────────
+const MOVES = [
+  { id: 'hop', icon: '🐰', name: '깡충깡충' },
+  { id: 'stomp', icon: '🐻', name: '쿵쿵' },
+  { id: 'fly', icon: '🐦', name: '훨훨' },
+  { id: 'smile', icon: '😄', name: '웃는 얼굴' },
+  { id: 'cry', icon: '😢', name: '우는 얼굴' },
+  { id: 'angry', icon: '😠', name: '화난 얼굴' },
+];
+/** 동작 순서 3개 (3·4·5동작, 같은 동작이 바로 이어지지 않는다) */
+function makeDrama(diff) {
+  return [0, 1, 2].map(() => {
+    const seq = [];
+    while (seq.length < diff + 2) {
+      const i = Math.floor(Math.random() * MOVES.length);
+      if (i !== seq[seq.length - 1]) seq.push(i);
+    }
+    return seq;
+  });
+}
+
+// ───────── 교실 정리 ─────────
+const BASKETS = {
+  book: { label: '책', icon: '📚', color: '#74c0fc' },
+  toy: { label: '장난감', icon: '🧸', color: '#ffc078' },
+  trash: { label: '쓰레기', icon: '🗑️', color: '#b2bec3' },
+};
+const TIDY_ITEMS = {
+  book: [['📕', '동화책'], ['📗', '그림책'], ['📘', '수학책'], ['📙', '국어책']],
+  toy: [['🧸', '곰인형'], ['🚗', '자동차'], ['🪀', '요요'], ['🤖', '로봇']],
+  trash: [['🍌', '바나나 껍질'], ['🧻', '쓴 휴지'], ['🥤', '빈 컵'], ['🍬', '사탕 껍질']],
+};
+/** 난이도별 바구니마다 넣을 물건 수: 4개 / 6개 / 8개 */
+const TIDY_COUNT = { 1: { book: 2, toy: 2 }, 2: { book: 2, toy: 2, trash: 2 }, 3: { book: 3, toy: 3, trash: 2 } };
+
+// ───────── 미술 ─────────
+const PAINTS = [
+  { name: '빨강', color: '#ff6b6b' },
+  { name: '주황', color: '#ff9f43' },
+  { name: '노랑', color: '#ffe066' },
+  { name: '초록', color: '#51cf66' },
+  { name: '파랑', color: '#4dabf7' },
+  { name: '보라', color: '#b197fc' },
+];
+const SYM_FIGURES = [
+  { id: 'butterfly', parts: 2 },
+  { id: 'heart', parts: 2 },
+  { id: 'tree', parts: 3 },
+  { id: 'house', parts: 2 },
+  { id: 'cake', parts: 3 },
+];
+const symTip = (name) => `왼쪽이 ${name}, 오른쪽도 ${name}!`;
+const SYM_TIP2 = '가운데를 접으면 같은 색이 만나요';
+/** 종이접기: 접는 순서대로 4단계 이름 (그림은 lesson-group.js의 drawFold) */
+const FOLDS = [
+  { id: 'plane', name: '비행기', steps: ['종이 펴기', '모서리 접기', '더 뾰족하게', '날개 펴기'] },
+  { id: 'boat', name: '배', steps: ['종이 펴기', '반으로 접기', '모서리 접기', '벌려서 배'] },
+  { id: 'dog', name: '강아지', steps: ['종이 펴기', '반으로 접기', '두 귀 접기', '얼굴 그리기'] },
+  { id: 'tulip', name: '튤립', steps: ['종이 펴기', '반으로 접기', '꽃잎 접기', '줄기 붙이기'] },
+  { id: 'heart', name: '하트', steps: ['종이 펴기', '위아래 접기', '올려 접기', '둥글게 접기'] },
+];
+const foldTip = (name) => `${name} 완성! 순서대로 잘 접었어요`;
+
+/** 미술 5문제: 1 대칭 그림 한 칸 / 2 대칭 무늬 두 칸 / 3 종이접기 순서 */
+function makeArtQuiz(diff) {
+  if (diff === 1) {
+    return U.shuffle(SYM_FIGURES).map((fig) => {
+      const colors = U.shuffle([0, 1, 2, 3, 4, 5]);
+      const blank = Math.floor(Math.random() * fig.parts);
+      const ans = colors[blank];
+      const opts = U.shuffle([ans, colors[(blank + 1) % fig.parts], colors[5]]);
+      return {
+        type: 'sym', board: { kind: 'figure', id: fig.id, colors: colors.slice(0, fig.parts), blank }, ask: LINES.ask.sym1,
+        options: opts.map((c) => PAINTS[c].name), swatches: opts.map((c) => [c]), answer: opts.indexOf(ans), tip: symTip(PAINTS[ans].name),
+      };
+    });
+  }
+  if (diff === 2) {
+    return [0, 1, 2, 3, 4].map(() => {
+      const pal = U.shuffle([0, 1, 2, 3, 4, 5]).slice(0, 4);
+      // 왼쪽 반 3줄×2칸. 물어볼 두 칸은 색이 서로 다르다
+      const cells = U.shuffle([...pal, pal[0], pal[1]]);
+      const b1 = Math.floor(Math.random() * 6);
+      const b2 = U.shuffle([0, 1, 2, 3, 4, 5].filter((i) => cells[i] !== cells[b1]))[0];
+      const blanks = [b1, b2].sort((a, b) => a - b);
+      const [a, b] = blanks.map((i) => cells[i]);
+      const other = pal.find((c) => c !== a && c !== b);
+      const good = [a, b];
+      const opts = U.shuffle([good, [b, a], [a, other]]);
+      return {
+        type: 'sym', board: { kind: 'grid', cells, blanks }, ask: LINES.ask.sym2,
+        options: opts.map((o) => o.map((c) => PAINTS[c].name).join('·')), swatches: opts, answer: opts.indexOf(good), tip: SYM_TIP2,
+      };
+    });
+  }
+  return U.shuffle(FOLDS).map((f) => {
+    let order;
+    do order = U.shuffle([0, 1, 2, 3]); while (order.every((v, i) => v === i)); // 처음부터 순서대로면 다시 섞는다
+    return { type: 'fold', fold: f, parts: f.steps, cards: order.map((o) => ({ w: f.steps[o], order: o, used: false })), ask: LINES.ask.fold, wrongLine: LINES.wrong, tip: foldTip(f.name) };
+  });
+}

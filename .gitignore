@@ -1,0 +1,16 @@
+*.log
+.DS_Store
+.env
+_site/
+node_modules/
+test-results/
+Thumbs.db
+
+# 실제 동네 지도 캡처(개인정보): 로컬 참고용, 저장소에 올리지 않음
+design/maps/
+
+# 공개 저장소에 올리지 않는 로컬 문서 (기획·협업 기록, 참고 그림)
+design/
+.handoff/
+TASKS.md
+.claude/

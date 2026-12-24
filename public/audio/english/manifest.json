@@ -1,0 +1,215 @@
+{
+ "voice": "en-US-JennyNeural",
+ "rate": "-15%",
+ "slowRate": null,
+ "items": {
+  "A": {
+   "spoken": "A",
+   "normal": "c14d0d5be913.mp3"
+  },
+  "B": {
+   "spoken": "B",
+   "normal": "49970714bbda.mp3"
+  },
+  "C": {
+   "spoken": "C",
+   "normal": "14cfa3dc6382.mp3"
+  },
+  "D": {
+   "spoken": "D",
+   "normal": "9c7c8d4954a5.mp3"
+  },
+  "E": {
+   "spoken": "E",
+   "normal": "4e0c8caf04db.mp3"
+  },
+  "F": {
+   "spoken": "F",
+   "normal": "216179114095.mp3"
+  },
+  "G": {
+   "spoken": "G",
+   "normal": "d9d35571a643.mp3"
+  },
+  "H": {
+   "spoken": "H",
+   "normal": "6a61828777d0.mp3"
+  },
+  "I": {
+   "spoken": "I",
+   "normal": "0276278bd990.mp3"
+  },
+  "J": {
+   "spoken": "J",
+   "normal": "100f48399929.mp3"
+  },
+  "K": {
+   "spoken": "K",
+   "normal": "7beee1062723.mp3"
+  },
+  "L": {
+   "spoken": "L",
+   "normal": "2d779264b91e.mp3"
+  },
+  "M": {
+   "spoken": "M",
+   "normal": "373177c0902e.mp3"
+  },
+  "N": {
+   "spoken": "N",
+   "normal": "cda7ee67214f.mp3"
+  },
+  "O": {
+   "spoken": "O",
+   "normal": "b79b961d3d0e.mp3"
+  },
+  "P": {
+   "spoken": "P",
+   "normal": "95ff127ecfbc.mp3"
+  },
+  "Q": {
+   "spoken": "Q",
+   "normal": "284543f186fa.mp3"
+  },
+  "R": {
+   "spoken": "R",
+   "normal": "21ed65411865.mp3"
+  },
+  "S": {
+   "spoken": "S",
+   "normal": "1c0f021e9025.mp3"
+  },
+  "T": {
+   "spoken": "T",
+   "normal": "55619c093932.mp3"
+  },
+  "U": {
+   "spoken": "U",
+   "normal": "049b72e206c8.mp3"
+  },
+  "V": {
+   "spoken": "V",
+   "normal": "ad7735adc73b.mp3"
+  },
+  "W": {
+   "spoken": "W",
+   "normal": "4ba18fd49120.mp3"
+  },
+  "X": {
+   "spoken": "X",
+   "normal": "d7636ca49547.mp3"
+  },
+  "Y": {
+   "spoken": "Y",
+   "normal": "ba800d8329fc.mp3"
+  },
+  "Z": {
+   "spoken": "Z",
+   "normal": "06f00c4e9462.mp3"
+  },
+  "apple": {
+   "spoken": "apple",
+   "normal": "9166f0f0e458.mp3"
+  },
+  "bear": {
+   "spoken": "bear",
+   "normal": "ff5985df6808.mp3"
+  },
+  "cat": {
+   "spoken": "cat",
+   "normal": "595ece084ebe.mp3"
+  },
+  "dog": {
+   "spoken": "dog",
+   "normal": "cfaa8ae60dfb.mp3"
+  },
+  "egg": {
+   "spoken": "egg",
+   "normal": "1ef0d172fe3f.mp3"
+  },
+  "fish": {
+   "spoken": "fish",
+   "normal": "6651dbe44f36.mp3"
+  },
+  "grapes": {
+   "spoken": "grapes",
+   "normal": "6e02cd804e0a.mp3"
+  },
+  "hat": {
+   "spoken": "hat",
+   "normal": "3d61f1cdff0a.mp3"
+  },
+  "ice cream": {
+   "spoken": "ice cream",
+   "normal": "22fd49c68fc0.mp3"
+  },
+  "juice": {
+   "spoken": "juice",
+   "normal": "6f7b9acb2c05.mp3"
+  },
+  "key": {
+   "spoken": "key",
+   "normal": "89a513a810af.mp3"
+  },
+  "lion": {
+   "spoken": "lion",
+   "normal": "b5e8f3029238.mp3"
+  },
+  "moon": {
+   "spoken": "moon",
+   "normal": "118acd165cc2.mp3"
+  },
+  "nose": {
+   "spoken": "nose",
+   "normal": "a7d2f4176884.mp3"
+  },
+  "orange": {
+   "spoken": "orange",
+   "normal": "651f9f02c884.mp3"
+  },
+  "pig": {
+   "spoken": "pig",
+   "normal": "dea16afcad9d.mp3"
+  },
+  "queen": {
+   "spoken": "queen",
+   "normal": "9719ad7d8db4.mp3"
+  },
+  "rabbit": {
+   "spoken": "rabbit",
+   "normal": "8602d7134a79.mp3"
+  },
+  "sun": {
+   "spoken": "sun",
+   "normal": "9b2d6de4e267.mp3"
+  },
+  "tree": {
+   "spoken": "tree",
+   "normal": "8ac6f85fa0c1.mp3"
+  },
+  "umbrella": {
+   "spoken": "umbrella",
+   "normal": "0ef590834717.mp3"
+  },
+  "violin": {
+   "spoken": "violin",
+   "normal": "84bf9b332a66.mp3"
+  },
+  "whale": {
+   "spoken": "whale",
+   "normal": "d16f4de7832b.mp3"
+  },
+  "fox": {
+   "spoken": "fox",
+   "normal": "42906dea584b.mp3"
+  },
+  "yo-yo": {
+   "spoken": "yo-yo",
+   "normal": "105d0c42c431.mp3"
+  },
+  "zebra": {
+   "spoken": "zebra",
+   "normal": "17fe71c35506.mp3"
+  }
+ }
+}

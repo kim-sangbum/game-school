@@ -1,0 +1,121 @@
+'use strict';
+/*
+ * 날짜별 규칙: 요일, 날씨, 난이도, 시간표, 준비물, 하교 알림장 문장. (추천 코디는 wardrobe.js)
+ * 기획서 design/plan.md의 「오늘의 시간표」「등교준비」 절과 같은 내용이다.
+ */
+const Day = {
+  // day % 5 → 요일 (1=월 … 4=목, 0=금)
+  WEEK: ['금', '월', '화', '수', '목'],
+  WEATHER: {
+    sunny: { icon: '☀️', name: '맑음' },
+    cloudy: { icon: '☁️', name: '흐림' },
+    rain: { icon: '🌧️', name: '비' },
+  },
+  // 요일별 수학 단원과 3·4교시 (금요일은 시청각실 특별 수업)
+  TIMETABLE: {
+    1: { math: '계산', group: '즐거운 생활', subject: '음악' },
+    2: { math: '시계 보기', group: '바른 생활', subject: '교실 정리' },
+    3: { math: '모양', group: '슬기로운 생활', subject: '돌봄' },
+    4: { math: '계산', group: '즐거운 생활', subject: '미술' },
+    0: { math: '시계 보기', group: '특별 수업', subject: '연극' },
+  },
+  BASE_ITEMS: [
+    { id: 'note', icon: '📒', name: '알림장' },
+    { id: 'pencil', icon: '✏️', name: '필통' },
+    { id: 'water', icon: '🥤', name: '물통' },
+  ],
+  SPECIAL_ITEMS: {
+    1: { id: 'mallet', icon: '🥢', name: '실로폰 채' },
+    2: { id: 'wipes', icon: '🧻', name: '물티슈' },
+    3: { id: 'journal', icon: '📗', name: '관찰 공책' },
+    4: { id: 'crayon', icon: '🖍️', name: '크레파스' },
+    0: { id: 'shoes', icon: '🥿', name: '실내화' },
+  },
+  UMBRELLA: { id: 'umbrella', icon: '☂️', name: '우산' },
+  DISTRACTORS: [
+    { id: 'teddy', icon: '🧸', name: '곰인형' },
+    { id: 'console', icon: '🎮', name: '게임기' },
+    { id: 'pillow', icon: null, name: '베개' },
+    { id: 'candy', icon: '🍭', name: '사탕' },
+    { id: 'toycar', icon: '🚗', name: '장난감 차' },
+  ],
+  weekday(day) {
+    return day % 5;
+  },
+  weekdayName(day) {
+    return this.WEEK[day % 5] + '요일';
+  },
+  weather(day) {
+    const m = day % 4;
+    if (m === 3) return 'rain';
+    if (m === 1) return 'cloudy';
+    return 'sunny';
+  },
+  weatherInfo(day) {
+    return this.WEATHER[this.weather(day)];
+  },
+  difficulty(day) {
+    return Math.min(3, 1 + Math.floor((day - 1) / 5));
+  },
+  timetable(day) {
+    return this.TIMETABLE[day % 5];
+  },
+  /** 알림장에 쓰는 오늘의 5칸 */
+  periods(day) {
+    return this.schedule(day).slice(0, 5).map((s) => ({ label: s.label, name: s.sub ? `${s.name} (${s.sub})` : s.name }));
+  },
+  /**
+   * 오늘 학교에서 할 일 6칸: 5교시 + 종례(알림장 쓰기).
+   * place: class(우리 교실) | playground(운동장) | gym(2층 체육관) | av(시청각실) | cafeteria(식당)
+   */
+  schedule(day) {
+    const t = this.timetable(day);
+    const MATH = { '계산': 'math-calc', '시계 보기': 'math-clock', '모양': 'math-shape' };
+    const P34 = { '음악': 'music', '교실 정리': 'tidy', '돌봄': 'care', '미술': 'art', '연극': 'drama' };
+    const drama = t.subject === '연극';
+    return [
+      { id: 'korean', label: '1교시', name: '국어', sub: '받침·띄어쓰기·받아쓰기', short: '국어', place: 'class', game: 'korean' },
+      { id: 'math', label: '2교시', name: '수학', sub: t.math, short: '수학', place: 'class', game: MATH[t.math] },
+      { id: 'recess', label: '중간놀이', name: '중간놀이', sub: '공 놀이', short: '중간놀이', place: this.weather(day) === 'rain' ? 'gym' : 'playground', game: 'recess' },
+      { id: 'p34', label: '3·4교시', name: drama ? '연극 수업' : t.group, sub: drama ? '강사 선생님' : t.subject, short: drama ? '연극' : t.subject, place: drama ? 'av' : 'class', game: P34[t.subject] },
+      { id: 'lunch', label: '점심', name: '급식', sub: '', short: '급식', place: 'cafeteria', game: 'lunch' },
+      { id: 'closing', label: '종례', name: '알림장 쓰기', sub: '', short: '종례', place: 'class', game: 'homework' },
+    ];
+  },
+  /** 종례 뒤 하고 싶을 때만 하는 방과후 영어 (시간표 6칸에는 들어가지 않는다) */
+  AFTER_ENGLISH: { id: 'english', label: '방과후 영어', name: '방과후 영어', sub: '', short: '영어', place: 'after', game: 'english' },
+  /** 즐거운 생활이 있는 날 (추천 코디: 체육복·운동화) */
+  isActiveDay(day) {
+    return this.timetable(day).group === '즐거운 생활';
+  },
+  neededItems(day) {
+    const items = this.BASE_ITEMS.slice();
+    if (this.difficulty(day) >= 2) items.push(this.SPECIAL_ITEMS[day % 5]);
+    if (this.weather(day) === 'rain') items.push(this.UMBRELLA);
+    return items;
+  },
+  distractorCount(day) {
+    return this.difficulty(day) >= 3 ? 3 : 2;
+  },
+  /** 받침이 있으면 '을', 없으면 '를' */
+  objParticle(word) {
+    const ch = word.charCodeAt(word.length - 1);
+    const batchim = ch >= 0xac00 && ch <= 0xd7a3 && (ch - 0xac00) % 28 !== 0;
+    return word + (batchim ? '을' : '를');
+  },
+  /** 하교 알림장 쓰기: 내일 준비물 문장과 낱말 카드 (난이도 2부터 「꼭」이 들어간 4장) */
+  homework(day) {
+    const item = this.SPECIAL_ITEMS[(day + 1) % 5];
+    const words = ['내일은', this.objParticle(item.name)];
+    if (this.difficulty(day) >= 2) words.push('꼭');
+    words.push('가져오세요');
+    return { item, words, sentence: words.join(' ') };
+  },
+  /** 알림장을 읽어 주는 문장 */
+  noteSpeech(day) {
+    const w = this.weatherInfo(day).name;
+    const t = this.timetable(day);
+    const items = this.neededItems(day).map((i) => i.name).join(', ');
+    return `${this.weekdayName(day)}, 날씨는 ${w}. 오늘은 국어, 수학, 중간놀이, ${t.group}, 급식이 있어요. 준비물은 ${items}.`;
+  },
+};

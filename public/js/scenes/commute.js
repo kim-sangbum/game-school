@@ -1,0 +1,615 @@
+'use strict';
+/*
+ * COMMUTE (등굣길, 3D): 판정은 2400×1600 평면 좌표(px)로 한다. 이동·카메라·조이스틱은 walk3d.js(Walk3D).
+ *  - 가운데 가로 도로 아래쪽: 우리 집(출발)·옆 동·횡단보도 앞 동·편의점
+ *  - 위쪽: 아파트 한 동·공원(숲길·원형 광장)·학교(서쪽 주차장 쪽문, 남쪽 정문·병설유치원)
+ *  - 횡단보도 A(공원 쪽), B(정문 쪽). 보행 신호 빨강 3초 → 초록 5초.
+ *  - 조작: 왼쪽 아래 가상 조이스틱(시점 기준 이동), 그 밖을 끌면 시점 회전, PC는 방향키·WASD.
+ */
+const CW = 2400;
+const CH = 1600;
+const ROAD = { x: 0, y: 860, w: CW, h: 140 };
+const SPEED = 220;
+const SIGNAL_RED = 3;
+const SIGNAL_CYCLE = 8; // 빨강 3초 + 초록 5초
+const CAR_STOP_FROM = 1.7; // 보행 초록 1.3초 전부터 차는 정지선에서 선다
+const SIDE_GATE_ZONE = { x: 1490, y: 540, w: 40, h: 100 };
+const MAIN_GATE_ZONE = { x: 1900, y: 790, w: 160, h: 32 };
+const START = { x: 400, y: 1300 }; // 101동 동쪽 현관 앞 마당 (카메라와 아이 사이에 건물이 없도록)
+
+Scenes.COMMUTE = {
+  ...Walk3D,
+  pausable: true,
+
+  enter() {
+    const N = window.NEIGHBORHOOD;
+    this.t = 0;
+    this.mode = 'walk'; // walk → check(쪽문 좌우 살피기) → done
+    this.speed = SPEED;
+    this.route = null;
+    this.doneT = 0;
+    this.look = { left: false, right: false };
+    this.player = { x: START.x, y: START.y, crossing: null, from: null, moving: false, face: Math.PI };
+    this.buddy = { x: START.x - 50, y: START.y + 40 };
+    this.buddySay = null;
+    this.roadCd = 0;
+    this.joy = null; // { id, dx, dy }
+    this.camDrag = null; // { id, x, sx, sy, moved }
+    this.yaw = 0; // 0 = 북쪽을 바라봄
+    this.cars = [];
+    this.carTimer = [1, 2.5];
+
+    this.buildings = [
+      { kind: 'apt', label: N.buildings.home, x: 60, y: 1260, w: 240, h: 180, start: true },
+      { kind: 'apt', label: N.buildings.neighbor, x: 520, y: 1100, w: 280, h: 130 },
+      { kind: 'apt', label: N.buildings.south, x: 1120, y: 1130, w: 300, h: 200 },
+      { kind: 'store', label: N.store, x: 1700, y: 1110, w: 480, h: 140 },
+      { kind: 'apt', label: N.buildings.north, x: 200, y: 380, w: 360, h: 180 },
+      { kind: 'school', label: N.school, x: 1760, y: 170, w: 540, h: 280 },
+      { kind: 'kinder', label: N.kinder, x: 2180, y: 560, w: 150, h: 220 },
+    ];
+    // 학교 울타리 (쪽문 y 540~640, 정문 x 1900~2060은 비워 둠)
+    this.fences = [
+      { x: 1500, y: 120, w: 860, h: 16 },
+      { x: 2344, y: 120, w: 16, h: 700 },
+      { x: 1500, y: 120, w: 16, h: 420 },
+      { x: 1500, y: 640, w: 16, h: 180 },
+      { x: 1500, y: 804, w: 400, h: 16 },
+      { x: 2060, y: 804, w: 300, h: 16 },
+    ];
+    this.trees = [
+      [700, 330], [820, 300], [700, 470], [760, 720], [900, 320], [860, 580], [1200, 330], [1350, 300],
+      [1330, 450], [1180, 740], [1380, 740], [1160, 450], [80, 320], [100, 690], [620, 250], [380, 690],
+      [620, 1320], [900, 1260], [1000, 1420], [1560, 1420], [1650, 1330], [2300, 1350], [2240, 1470],
+      [100, 1510], [640, 1520], [1480, 1200], [2320, 1150],
+    ];
+    this.walls = [
+      ...this.buildings.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h })),
+      ...this.fences,
+      ...this.trees.map(([x, y]) => ({ x: x - 16, y: y - 10, w: 32, h: 20 })),
+      { x: 1516, y: 136, w: 828, h: 668 }, // 학교 안쪽 (문으로 도착하면 끝나므로 막아 둠)
+    ];
+    this.crosswalks = [
+      { id: 'A', x: 900, y: 860, w: 160, h: 140, offset: 0, violations: 0, cd: 0, hintT: 0, sayT: 0, say: '', whistleT: 0 },
+      { id: 'B', x: 1900, y: 860, w: 160, h: 140, offset: 4, violations: 0, cd: 0, hintT: 0, sayT: 0, say: '', whistleT: 0 },
+    ];
+    this.roadBlocks = [
+      { x: 0, y: ROAD.y, w: 900, h: ROAD.h },
+      { x: 1060, y: ROAD.y, w: 840, h: ROAD.h },
+      { x: 2060, y: ROAD.y, w: CW - 2060, h: ROAD.h },
+    ];
+    this.friends = [
+      { icon: '🐿️', x: 800, y: 640, text: '학교 잘 다녀와!', sayT: 0 },
+      { icon: '🌷', x: 1220, y: 700, text: '오늘도 화이팅!', sayT: 0 },
+      { icon: '🐦', x: 1260, y: 390, text: '짹짹! 안녕!', sayT: 0 },
+    ];
+    this.routeShared = [[400, 1280], [400, 1062], [980, 1062]];
+    this.routeA = [[980, 1062], [980, 820], [980, 700], [1060, 560], [1250, 590], [1480, 590]];
+    this.routeB = [[980, 1062], [1980, 1062], [1980, 830]];
+
+    this.build3D();
+    this.tipT = 4;
+    this.followCamera(1);
+    Guide.first('commute', () => this.speakBuddy(`${U.callName(G.save.avatar.name)}, 학교까지 가 보자!`, true));
+  },
+  guideId: () => 'commute',
+
+  // ───────── 3D 월드 만들기 ─────────
+  build3D() {
+    const N = window.NEIGHBORHOOD;
+    const weather = Day.weather(G.save.day);
+    const scene = new THREE.Scene();
+    const sky = { sunny: '#a5d8ff', cloudy: '#ced4da', rain: '#9fb3c8' }[weather];
+    scene.background = new THREE.Color(sky);
+    scene.fog = new THREE.Fog(sky, 60, 140);
+    this.sun = World3D.addLights(scene, { sun: [20, 40, 18], shadowSize: 34, intensity: weather === 'sunny' ? 1.7 : 1.1 });
+    this.sunOffset = new THREE.Vector3(20, 40, 18);
+
+    const M = (c) => World3D.mat(c);
+    const flat = (x, y, w, h, color, lift = 0.01) => {
+      const m = World3D.mesh(new THREE.PlaneGeometry(w / U3, h / U3), M(color), { cast: false, receive: true });
+      m.rotation.x = -Math.PI / 2;
+      m.position.copy(w3(x + w / 2, y + h / 2, lift));
+      scene.add(m);
+      return m;
+    };
+    const box = (x, y, w, h, height, color, base = 0) => {
+      const m = World3D.mesh(new THREE.BoxGeometry(w / U3, height, h / U3), M(color), { receive: true });
+      m.position.copy(w3(x + w / 2, y + h / 2, base + height / 2));
+      scene.add(m);
+      return m;
+    };
+    const label = (text, x, y, h, width, opts) => {
+      const s = World3D.label(text, width, opts);
+      s.position.copy(w3(x, y, h));
+      scene.add(s);
+      return s;
+    };
+
+    // 땅
+    flat(-1200, -800, CW + 2400, CH + 1600, '#b5d99c', 0);
+    flat(0, 1040, CW, 560, '#ece4d4');
+    flat(640, 250, 810, 570, '#a7d68a', 0.015);
+    flat(1516, 136, 828, 668, '#e7ecef', 0.015);
+    flat(1516, 136, 230, 668, '#ced4da', 0.02);
+    flat(1780, 480, 380, 300, '#f3d9b1', 0.025);
+    label(N.park, 1045, 290, 4.5, 12, { size: 60, color: '#2d6a4f' });
+    label('주차장', 1630, 470, 3, 6, { size: 60, color: '#495057' });
+    label('운동장', 1970, 630, 2.5, 6, { size: 60, color: '#9c6644' });
+    for (const [x, y] of [[1590, 215], [1590, 355], [1590, 565], [1590, 705]]) {
+      const car = buildCar(['#74c0fc', '#ffa94d', '#ffffff', '#e599f7'][Math.floor(y / 200) % 4]);
+      car.position.copy(w3(x, y));
+      car.scale.setScalar(0.8);
+      scene.add(car);
+    }
+    for (let y = 180; y < 800; y += 70) flat(1530, y, 120, 4, '#ffffff', 0.03);
+    // 놀이터
+    flat(30, 1090, 120, 130, '#ffd6a5', 0.02);
+    const slide = box(60, 1120, 60, 30, 1.6, '#ff6b6b', 0.02);
+    slide.rotation.z = 0.4;
+    label('놀이터', 90, 1155, 3.4, 5, { size: 60, color: '#7f5539' });
+
+    // 도로·인도·횡단보도
+    flat(0, 820, CW, 40, '#e9ecef', 0.03);
+    flat(0, 1000, CW, 40, '#e9ecef', 0.03);
+    box(0, 856, CW, 4, 0.15, '#ced4da');
+    box(0, 1000, CW, 4, 0.15, '#ced4da');
+    flat(ROAD.x, ROAD.y, ROAD.w, ROAD.h, '#5c636e', 0.025);
+    flat(0, 926, CW, 3, '#ffd60a', 0.035);
+    flat(0, 932, CW, 3, '#ffd60a', 0.035);
+    label(N.road, 400, 912, 0.3, 10, { size: 64, color: 'rgba(255,255,255,0.7)', outline: null });
+    for (const cw of this.crosswalks) {
+      for (let y = cw.y + 8; y < cw.y + cw.h - 6; y += 22) flat(cw.x, y, cw.w, 12, '#ffffff', 0.04);
+      flat(cw.x - 30, 932, 6, 68, '#ffffff', 0.04);
+      flat(cw.x + cw.w + 24, 860, 6, 66, '#ffffff', 0.04);
+    }
+
+    // 공원 숲길과 원형 광장
+    const strip = (pts, width, color, lift) => {
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [x1, y1] = pts[i];
+        const [x2, y2] = pts[i + 1];
+        const len = Math.hypot(x2 - x1, y2 - y1);
+        const m = World3D.mesh(new THREE.PlaneGeometry(width / U3, (len + width) / U3), M(color), { cast: false, receive: true });
+        m.rotation.x = -Math.PI / 2;
+        m.rotation.z = Math.atan2(x2 - x1, y2 - y1);
+        m.position.copy(w3((x1 + x2) / 2, (y1 + y2) / 2, lift));
+        scene.add(m);
+      }
+    };
+    strip([[980, 820], [980, 700], [1060, 560], [1250, 590], [1500, 590]], 64, '#e6ccb2', 0.03);
+    strip([[1060, 560], [760, 400]], 64, '#e6ccb2', 0.03);
+    strip([[310, 1300], [400, 1300], [400, 1070], [2380, 1070]], 60, '#ddd2bd', 0.03);
+    const plaza = World3D.mesh(new THREE.CircleGeometry(110 / U3, 32), M('#ede0d4'), { cast: false, receive: true });
+    plaza.rotation.x = -Math.PI / 2;
+    plaza.position.copy(w3(1060, 560, 0.04));
+    scene.add(plaza);
+    const fountain = World3D.mesh(new THREE.CylinderGeometry(1.6, 1.8, 0.6, 20), M('#adb5bd'), { receive: true });
+    fountain.position.copy(w3(1060, 560, 0.3));
+    scene.add(fountain);
+    const water = World3D.mesh(new THREE.CylinderGeometry(1.4, 1.4, 0.1, 20), World3D.basic('#74c0fc'), { cast: false });
+    water.position.copy(w3(1060, 560, 0.62));
+    scene.add(water);
+    this.fountainJet = World3D.mesh(new THREE.ConeGeometry(0.35, 1.8, 10), World3D.basic('#d0ebff'), { cast: false });
+    this.fountainJet.position.copy(w3(1060, 560, 1.4));
+    scene.add(this.fountainJet);
+
+    // 발자국 길잡이
+    scene.add(this.footprints(this.routeShared, '#ffffff'), this.footprints(this.routeA, '#ffb703'), this.footprints(this.routeB, '#4dabf7'));
+
+    // 건물
+    this.buildingMeshes = [];
+    const STYLE = {
+      apt: { base: '#f8f9fa', windows: '#a5d8ff', roof: '#ced4da', h: 13 },
+      store: { base: '#ffffff', windows: '#b2f2bb', roof: '#ff9f1c', h: 4.5, floors: 1 },
+      school: { base: '#ffe5b4', windows: '#a5d8ff', roof: '#e76f51', h: 9, floors: 3 },
+      kinder: { base: '#ffc8dd', windows: '#ffffff', roof: '#ff8fab', h: 4.5, floors: 2 },
+    };
+    for (const b of this.buildings) {
+      const st = STYLE[b.kind];
+      const m = buildBuilding({ w: b.w / U3, d: b.h / U3, h: st.h, base: st.base, windows: st.windows, roof: st.roof, floors: st.floors });
+      const c = w3(b.x + b.w / 2, b.y + b.h / 2);
+      m.position.x = c.x;
+      m.position.z = c.z;
+      scene.add(m);
+      this.buildingMeshes.push(m);
+      label(b.label, b.x + b.w / 2, b.y + b.h / 2, st.h + 2.2, b.kind === 'school' ? 16 : 10, { size: 66 });
+      if (b.kind === 'store') {
+        const awn = World3D.mesh(new THREE.BoxGeometry(b.w / U3, 0.3, 1.4), M('#2b9348'));
+        awn.position.copy(w3(b.x + b.w / 2, b.y - 10, 3.2));
+        scene.add(awn);
+      }
+      if (b.start) {
+        label('🏠 우리 집', b.x + b.w + 10, b.y + 70, 4, 8, { size: 60, color: '#e76f51' });
+        const door = World3D.mesh(new THREE.BoxGeometry(0.3, 3, 2.4), M('#7f5539'));
+        door.position.copy(w3(b.x + b.w + 2, START.y, 1.5));
+        scene.add(door);
+      }
+    }
+    // 울타리와 문
+    for (const f of this.fences) box(f.x, f.y, f.w, f.h, 1.6, '#868e96');
+    for (const y of [534, 634]) box(1490, y, 36, 12, 3, '#2b9348');
+    label(N.sideGate, 1440, 590, 4.6, 8, { size: 56, color: '#2b9348' });
+    for (const x of [1884, 2056]) box(x, 792, 24, 30, 4, '#e76f51');
+    const arch = box(1884, 800, 196, 14, 0.8, '#e76f51', 4);
+    arch.castShadow = true;
+    label(N.mainGate, 1980, 806, 6, 6, { size: 66, color: '#e76f51' });
+
+    // 표지판
+    const sign = buildSignpost();
+    sign.position.copy(w3(860, 1112));
+    scene.add(sign);
+    // 나무
+    for (const [x, y] of this.trees) {
+      const t = buildTree(0.9 + ((x * 7 + y) % 5) * 0.08);
+      t.position.copy(w3(x, y));
+      scene.add(t);
+    }
+    // 공원 친구 (그림 카드)
+    for (const f of this.friends) {
+      f.sprite = World3D.emojiSprite(f.icon, 3);
+      f.sprite.position.copy(w3(f.x, f.y, 1.8));
+      scene.add(f.sprite);
+    }
+    // 신호등과 교통지도 선생님
+    for (const cw of this.crosswalks) {
+      cw.signals = [[cw.x - 18, 1000], [cw.x + cw.w + 18, 860]].map(([x, y]) => {
+        const s = buildSignal();
+        s.position.copy(w3(x, y));
+        scene.add(s);
+        return s;
+      });
+      cw.teacher = buildTeacher();
+      cw.teacher.root.position.copy(w3(cw.x + cw.w + 50, 1030));
+      cw.teacher.root.rotation.y = -Math.PI / 2 - 0.5;
+      scene.add(cw.teacher.root);
+    }
+    // 아이와 짝꿍
+    this.avatar = buildAvatar(G.save.avatar.look);
+    scene.add(this.avatar.root);
+    this.puppy = buildPuppy();
+    scene.add(this.puppy.root);
+    // 비
+    this.rain = null;
+    if (weather === 'rain') {
+      const n = 500;
+      const pos = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        pos[i * 3] = U.rand(-25, 25);
+        pos[i * 3 + 1] = U.rand(0, 20);
+        pos[i * 3 + 2] = U.rand(-25, 25);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      this.rain = new THREE.Points(geo, new THREE.PointsMaterial({ color: '#e7f5ff', size: 0.18, transparent: true, opacity: 0.8 }));
+      scene.add(this.rain);
+    }
+    this.carGroup = new THREE.Group();
+    scene.add(this.carGroup);
+
+    const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.5, 300);
+    this.three = { scene, camera };
+    this.fadeMeshes = this.buildingMeshes;
+  },
+
+
+  // ───────── 신호 ─────────
+  phase(cw) {
+    return (this.t + cw.offset) % SIGNAL_CYCLE;
+  },
+  isGreen(cw) {
+    return this.phase(cw) >= SIGNAL_RED;
+  },
+
+  speakBuddy(text, speak) {
+    this.buddySay = { text, t: 3 };
+    if (speak) Voice.speak(text);
+  },
+  teacherSay(cw, text, speak) {
+    cw.say = text;
+    cw.sayT = 3;
+    if (speak) Voice.speak(text);
+  },
+
+  // ───────── 갱신 ─────────
+  update(dt) {
+    this.t += dt;
+    this.roadCd = Math.max(0, this.roadCd - dt);
+    if (this.buddySay) {
+      this.buddySay.t -= dt;
+      if (this.buddySay.t <= 0) this.buddySay = null;
+    }
+    if (this.tipT > 0) {
+      this.tipT -= dt;
+      if (this.tipT <= 0 && this.mode === 'walk') this.speakBuddy('발자국을 따라가 봐!');
+    }
+    for (const cw of this.crosswalks) {
+      cw.cd = Math.max(0, cw.cd - dt);
+      cw.hintT = Math.max(0, cw.hintT - dt);
+      cw.sayT = Math.max(0, cw.sayT - dt);
+      cw.whistleT = Math.max(0, cw.whistleT - dt);
+    }
+    for (const f of this.friends) f.sayT = Math.max(0, f.sayT - dt);
+
+    this.player.moving = false;
+    if (this.mode === 'walk') this.walkStep(dt);
+    if (this.mode === 'done') {
+      this.doneT -= dt;
+      if (this.doneT <= 0) {
+        goto('SCHOOL', { route: this.route });
+        return; // 장면이 바뀌어 3D 자원이 정리됨
+      }
+    }
+    this.updateCars(dt);
+    // 짝꿍은 뒤따라온다
+    const p = this.player;
+    const bx = this.buddy.x;
+    const by = this.buddy.y;
+    const dist = Math.hypot(p.x - bx, p.y - by);
+    if (dist > 60) {
+      const k = Math.min(1, dt * 3);
+      this.buddy.x = U.lerp(bx, p.x, k);
+      this.buddy.y = U.lerp(by, p.y, k);
+    }
+    this.buddyMoving = dist > 62;
+    if (this.buddyMoving) this.buddyFace = Math.atan2(p.x - bx, p.y - by);
+    this.sync3D(dt);
+    this.followCamera(dt);
+  },
+
+
+
+
+  isBlocked(nb) {
+    if (nb.x < 0 || nb.y < 0 || nb.x + nb.w > CW || nb.y + nb.h > CH) return true;
+    for (const r of this.walls) if (U.overlap(nb, r)) return true;
+    for (const r of this.roadBlocks) {
+      if (U.overlap(nb, r)) {
+        this.roadWarn();
+        return true;
+      }
+    }
+    const cur = footBox(this.player.x, this.player.y);
+    for (const cw of this.crosswalks) {
+      if (U.overlap(nb, cw) && !U.overlap(cur, cw) && !this.isGreen(cw)) {
+        this.violation(cw);
+        return true;
+      }
+    }
+    return false;
+  },
+
+  afterMove() {
+    const p = this.player;
+    const box = footBox(p.x, p.y);
+    for (const cw of this.crosswalks) {
+      const on = U.overlap(box, cw);
+      const side = p.y > cw.y + cw.h / 2 ? 'S' : 'N';
+      if (on && p.crossing !== cw) {
+        p.crossing = cw;
+        p.from = side;
+      } else if (!on && p.crossing === cw) {
+        p.crossing = null;
+        if (side !== p.from) this.crossed(cw);
+      }
+    }
+    if (this.mode !== 'walk') return;
+    if (U.overlap(box, SIDE_GATE_ZONE)) {
+      this.route = 'side';
+      this.mode = 'check';
+      this.joy = null;
+      Input.keys.clear();
+      Voice.speak('주차장 차 조심! 왼쪽, 오른쪽을 살펴요');
+    } else if (U.overlap(box, MAIN_GATE_ZONE)) {
+      this.route = 'main';
+      this.finish(`${window.NEIGHBORHOOD.mainGate} 도착!`);
+    }
+  },
+
+  finish(text) {
+    this.mode = 'done';
+    this.doneT = 1.6;
+    this.joy = null;
+    Input.keys.clear();
+    G.dayLog.route = this.route;
+    this.speakBuddy(text, true);
+    Sfx.good();
+  },
+
+  roadWarn() {
+    if (this.roadCd > 0) return;
+    this.roadCd = 2;
+    this.speakBuddy('차도는 위험해요!', true);
+  },
+
+  violation(cw) {
+    if (cw.cd > 0) return;
+    cw.cd = 2;
+    cw.violations++;
+    cw.whistleT = 1;
+    Sfx.whistle();
+    if (cw.violations >= 2) {
+      cw.hintT = 3;
+      this.teacherSay(cw, '초록불에 건너요!', false);
+      Voice.speak('빨간불이에요. 신호등을 보고 초록불에 건너요');
+    } else {
+      this.teacherSay(cw, '빨간불! 초록불을 기다려요', true);
+    }
+  },
+
+  crossed(cw) {
+    cw.violations = 0;
+    G.dayLog.crossings++;
+    const sp = this.hudOf(this.player.x, this.player.y, 3) || { x: 640, y: 300 };
+    addStar(sp.x, sp.y);
+    this.teacherSay(cw, '안전하게 잘 건넜어요!', true);
+  },
+
+  // ───────── 자동차 ─────────
+  updateCars(dt) {
+    const lanes = [
+      { dir: 1, y: 965 }, // 아래 차선: 동쪽으로
+      { dir: -1, y: 895 }, // 위 차선: 서쪽으로
+    ];
+    lanes.forEach((lane, li) => {
+      this.carTimer[li] -= dt;
+      if (this.carTimer[li] <= 0) {
+        this.carTimer[li] = U.rand(2.6, 4.6);
+        const x = lane.dir > 0 ? -160 : CW + 20;
+        const blocked = this.cars.some((c) => c.lane === li && Math.abs(c.x - x) < 220);
+        if (!blocked) {
+          const colors = ['#e63946', '#457b9d', '#f4a261', '#2a9d8f', '#8338ec', '#ffffff'];
+          const c = { lane: li, dir: lane.dir, x, y: lane.y, w: 140, h: 62 };
+          c.mesh = buildCar(colors[Math.floor(Math.random() * colors.length)]);
+          c.mesh.rotation.y = lane.dir > 0 ? 0 : Math.PI;
+          this.carGroup.add(c.mesh);
+          this.cars.push(c);
+        }
+      }
+    });
+    const p = this.player;
+    const pbox = footBox(p.x, p.y);
+    for (const c of this.cars) {
+      let stop = false;
+      const front = c.dir > 0 ? c.x + c.w : c.x;
+      for (const cw of this.crosswalks) {
+        const line = c.dir > 0 ? cw.x - 24 : cw.x + cw.w + 24;
+        const dist = (line - front) * c.dir;
+        const mustStop = this.phase(cw) >= CAR_STOP_FROM || p.crossing === cw;
+        if (dist >= 0 && dist < 40 && mustStop) stop = true;
+      }
+      for (const o of this.cars) {
+        if (o === c || o.lane !== c.lane) continue;
+        const gap = c.dir > 0 ? o.x - (c.x + c.w) : c.x - (o.x + o.w);
+        if (gap >= 0 && gap < 36) stop = true;
+      }
+      const ahead = { x: c.dir > 0 ? c.x + c.w : c.x - 60, y: c.y - c.h / 2, w: 60, h: c.h };
+      if (U.overlap(ahead, pbox)) stop = true;
+      if (!stop) c.x += c.dir * 240 * dt;
+      c.mesh.position.copy(w3(c.x + c.w / 2, c.y));
+    }
+    const keep = [];
+    for (const c of this.cars) {
+      if (c.x > -260 && c.x < CW + 120) keep.push(c);
+      else {
+        this.carGroup.remove(c.mesh);
+        c.mesh.traverse((o) => o.geometry && o.geometry.dispose());
+      }
+    }
+    this.cars = keep;
+  },
+
+  // ───────── 3D 맞추기 ─────────
+  sync3D(dt) {
+    this.syncAvatar(this.avatar, dt);
+    const av = this.avatar.root;
+    const pu = this.puppy.root;
+    pu.position.x = this.buddy.x / U3;
+    pu.position.z = this.buddy.y / U3;
+    if (this.buddyFace !== undefined) pu.rotation.y = this.buddyFace;
+    this.puppy.update(dt, this.buddyMoving);
+    for (const cw of this.crosswalks) {
+      const green = this.isGreen(cw);
+      const blinkOff = green && this.phase(cw) > SIGNAL_CYCLE - 1.5 && Math.sin(this.t * 18) < 0;
+      const hint = cw.hintT > 0 && Math.sin(this.t * 12) > 0;
+      for (const s of cw.signals) s.userData.setState(green, blinkOff, hint);
+      const flag = cw.teacher.root.userData.flag;
+      if (flag) flag.rotation.z = cw.whistleT > 0 ? Math.sin(this.t * 20) * 0.6 : 0;
+      cw.teacher.update(dt, false);
+    }
+    for (const f of this.friends) f.sprite.position.y = 1.8 + Math.abs(Math.sin(this.t * 2 + f.x)) * (f.sayT > 0 ? 0.8 : 0.25);
+    this.fountainJet.scale.y = 1 + Math.sin(this.t * 6) * 0.15;
+    if (this.rain) {
+      const pos = this.rain.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        let y = pos.getY(i) - dt * 22;
+        if (y < 0) y += 20;
+        pos.setY(i, y);
+      }
+      pos.needsUpdate = true;
+      this.rain.position.set(av.position.x, 0, av.position.z);
+    }
+  },
+
+
+
+  onTap(p) {
+    const hit = World3D.pick(p, this.three.camera, this.friends.map((f) => f.sprite));
+    const f = this.friends.find((fr) => fr.sprite === hit);
+    if (!f) return;
+    f.sayT = 2.5;
+    Sfx.tap();
+    Voice.speak(f.text);
+  },
+
+
+  render() {
+    // 말풍선 (3D 위치를 화면에 옮겨서)
+    for (const cw of this.crosswalks) {
+      const sp = this.hudOf(cw.x + cw.w + 50, 1030, 4.2);
+      if (!sp) continue;
+      if (cw.whistleT > 0) D.text('삐익!', sp.x + 60, sp.y - 90, { size: 32, color: '#e63946', outline: '#ffffff' });
+      if (cw.sayT > 0) D.bubble(sp.x, sp.y, cw.say, { size: 28, minX: 10, maxX: 1270 });
+    }
+    for (const f of this.friends) {
+      if (f.sayT <= 0) continue;
+      const sp = this.hudOf(f.x, f.y, 3.8);
+      if (sp) D.bubble(sp.x, sp.y, f.text, { size: 28, minX: 10, maxX: 1270 });
+    }
+    const me = this.hudOf(this.player.x, this.player.y, 0);
+    if (me) D.text(G.save.avatar.name, me.x, me.y + 22, { size: 24, color: '#ffffff', outline: '#2b2d42' });
+    if (this.buddySay) {
+      const sp = this.hudOf(this.buddy.x, this.buddy.y, 2);
+      if (sp) D.bubble(sp.x, sp.y, this.buddySay.text, { size: 30, minX: 10, maxX: 1270 });
+    }
+    this.drawSignalPanel();
+    if (this.mode === 'walk') {
+      this.drawJoystick();
+      if (this.t < 6) D.text('화면을 끌면 둘러봐요 ↔', 1000, 680, { size: 26, color: '#ffffff', outline: '#2b2d42' });
+    }
+    if (this.mode === 'check') this.drawGateCheck();
+  },
+
+  /** 가까운 횡단보도의 신호를 화면 위쪽에 크게 보여 준다. */
+  drawSignalPanel() {
+    const p = this.player;
+    let near = null;
+    for (const cw of this.crosswalks) {
+      const d = Math.hypot(p.x - (cw.x + cw.w / 2), p.y - (cw.y + cw.h / 2));
+      if (d < 330) near = cw;
+    }
+    if (!near) return;
+    const green = this.isGreen(near);
+    const ph = this.phase(near);
+    const left = green ? Math.ceil(SIGNAL_CYCLE - ph) : Math.ceil(SIGNAL_RED - ph);
+    D.rr(560, 12, 300, 96, 24, 'rgba(33,37,41,0.92)', green ? '#2ecc71' : '#ff4d4d', 5);
+    drawPedIcon(612, 64, 1.5, green);
+    D.text(green ? `건너요 ${left}` : `기다려요 ${left}`, 740, 60, { size: 34, color: green ? '#2ecc71' : '#ff6b6b' });
+  },
+
+
+  drawGateCheck() {
+    fillScreen('rgba(20, 24, 40, 0.55)');
+    D.blocker();
+    D.rr(240, 130, 800, 480, 36, '#fffdf7', '#2b2d42', 4);
+    D.text('🚗 주차장 차 조심!', 640, 210, { size: 48 });
+    D.text('왼쪽, 오른쪽을 살펴요', 640, 278, { size: 36, color: '#495057' });
+    const sides = [
+      { key: 'left', x: 320, label: '⬅ 👀' },
+      { key: 'right', x: 700, label: '👀 ➡' },
+    ];
+    for (const s of sides) {
+      const done = this.look[s.key];
+      D.button({
+        id: 'look-' + s.key, x: s.x, y: 340, w: 260, h: 180, fill: done ? '#b7efc5' : '#ffffff', size: 56,
+        label: done ? '✔' : s.label, color: done ? '#2b9348' : '#2b2d42',
+        onTap: () => {
+          if (this.look[s.key]) return;
+          this.look[s.key] = true;
+          Sfx.tap();
+          if (this.look.left && this.look.right) this.finish('좋아요! 안전하게 도착!');
+        },
+      });
+    }
+  },
+};

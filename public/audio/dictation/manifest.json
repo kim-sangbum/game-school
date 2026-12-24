@@ -1,0 +1,107 @@
+{
+ "voice": "ko-KR-SunHiNeural",
+ "rate": "-10%",
+ "slowRate": "-25%",
+ "items": {
+  "꽃병": {
+   "spoken": "꽃병",
+   "normal": "7e9f0a3c180a.mp3",
+   "slow": "03832b0a6e87.mp3"
+  },
+  "옷장": {
+   "spoken": "옷장",
+   "normal": "18ae5ec8e197.mp3",
+   "slow": "d9b3a0c94264.mp3"
+  },
+  "낮잠": {
+   "spoken": "낮잠",
+   "normal": "717f8e005937.mp3",
+   "slow": "9daa108d664f.mp3"
+  },
+  "숲속": {
+   "spoken": "숲속",
+   "normal": "26d3feeb4512.mp3",
+   "slow": "ff8383a7c23c.mp3"
+  },
+  "부엌": {
+   "spoken": "부엌",
+   "normal": "5227432e2923.mp3",
+   "slow": "8e48b74768b4.mp3"
+  },
+  "무릎": {
+   "spoken": "무릎",
+   "normal": "aae9f85136c7.mp3",
+   "slow": "2a55b8b336d8.mp3"
+  },
+  "팥죽": {
+   "spoken": "팥죽",
+   "normal": "6242de71e275.mp3",
+   "slow": "392c43b4cd41.mp3"
+  },
+  "빛나요": {
+   "spoken": "빛나요",
+   "normal": "247f95e0efc6.mp3",
+   "slow": "7203635b0ba6.mp3"
+  },
+  "닭이 울어요": {
+   "spoken": "닭이 울어요",
+   "normal": "f2041d550691.mp3",
+   "slow": "d4fa460ef693.mp3"
+  },
+  "흙을 만져요": {
+   "spoken": "흙을 만져요",
+   "normal": "06076bbcc5a5.mp3",
+   "slow": "4bb7ab814cce.mp3"
+  },
+  "의자에 앉아요": {
+   "spoken": "의자에 앉아요",
+   "normal": "4d5cfb365de5.mp3",
+   "slow": "44c20fcb63e7.mp3"
+  },
+  "꽃이 피었어요": {
+   "spoken": "꽃이 피었어요",
+   "normal": "c40533a3ba27.mp3",
+   "slow": "88da74e31b39.mp3"
+  },
+  "옷을 입어요": {
+   "spoken": "옷을 입어요",
+   "normal": "38e04b77ea77.mp3",
+   "slow": "f071dc7e900e.mp3"
+  },
+  "손을 씻어요": {
+   "spoken": "손을 씻어요",
+   "normal": "7753c9981179.mp3",
+   "slow": "e21018ce2600.mp3"
+  },
+  "동화책을 재미있게 읽었어요": {
+   "spoken": "동화책을, 재미있게 읽었어요",
+   "normal": "0f969884ca97.mp3",
+   "slow": "32d86157a85c.mp3"
+  },
+  "하늘이 정말 맑아요": {
+   "spoken": "하늘이, 정말 맑아요",
+   "normal": "c74d812b24b8.mp3",
+   "slow": "f445bd382aa5.mp3"
+  },
+  "아침에 밥을 먹었어요": {
+   "spoken": "아침에, 밥을 먹었어요",
+   "normal": "23678ace5726.mp3",
+   "slow": "515f925f55bc.mp3"
+  },
+  "창문을 닫아 주세요": {
+   "spoken": "창문을, 닫아 주세요",
+   "normal": "59ed61283dcd.mp3",
+   "slow": "869ffc53148b.mp3"
+  },
+  "밭에서 감자를 캤어요": {
+   "spoken": "밭에서, 감자를 캤어요",
+   "normal": "c974fdcce2e2.mp3",
+   "slow": "49af292e5fe2.mp3"
+  },
+  "동생과 함께 손을 씻었어요": {
+   "spoken": "동생과 함께, 손을 씻었어요",
+   "normal": "1b73df62f4da.mp3",
+   "slow": "003139a06a0a.mp3"
+  }
+ }
+}

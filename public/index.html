@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#1d2433">
+  <title>학교가는길</title>
+  <!-- 모든 자산 경로는 상대 경로로 쓴다 (GitHub Pages 하위 경로 대응). -->
+  <link rel="stylesheet" href="vendor/pretendard/variable/pretendardvariable-dynamic-subset.css">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 3D 세계(아래)와 터치 HUD(위, 투명) 두 겹 -->
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <canvas id="game" aria-label="학교가는길 게임 화면"></canvas>
+
+  <div id="loading" class="overlay">
+    <p id="loading-text">불러오는 중…</p>
+  </div>
+
+  <div id="rotate" class="overlay" hidden>
+    <div class="rotate-icon">📱↻</div>
+    <p>화면을 옆으로 돌려 주세요</p>
+  </div>
+
+  <div id="name-modal" class="overlay" hidden>
+    <form id="name-form" class="name-card">
+      <label id="name-label" for="name-input">내 이름 (1~6글자)</label>
+      <input id="name-input" type="text" maxlength="6" autocomplete="off" enterkeyhint="done">
+      <div class="name-actions">
+        <button type="button" id="name-cancel" class="btn">취소</button>
+        <button type="submit" class="btn primary">확인</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 불러오는 순서: 설정 → 동네 이름 → 코디 → 공통 → 규칙 → 3D 기반 → 그림 → 장면 → 시작.
+       3D 함수는 Three.js 모듈(three-boot.mjs)이 window.THREE를 준비한 뒤에만 불린다. -->
+  <script src="config.js"></script>
+  <script src="js/data/neighborhood.js"></script>
+  <script src="js/wardrobe.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/day.js"></script>
+  <script src="js/world3d.js"></script>
+  <script src="js/avatar3d.js"></script>
+  <script src="js/props3d.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/walk3d.js"></script>
+  <script src="js/scenes/title.js"></script>
+  <script src="js/scenes/prep.js"></script>
+  <script src="js/scenes/commute.js"></script>
+  <script src="js/data/lines.js"></script>
+  <script src="js/data/guide.js"></script>
+  <script src="js/guide.js"></script>
+  <script src="js/data/korean.js"></script>
+  <script src="js/data/math.js"></script>
+  <script src="js/data/group.js"></script>
+  <script src="js/data/english.js"></script>
+  <script src="js/scenes/lesson-play.js"></script>
+  <script src="js/scenes/lesson-group.js"></script>
+  <script src="js/scenes/lesson.js"></script>
+  <script src="js/scenes/school.js"></script>
+  <script src="js/scenes/homework.js"></script>
+  <script src="js/scenes/sticker-book.js"></script>
+  <script src="app.js"></script>
+  <script type="module" src="js/three-boot.mjs"></script>
+</body>
+</html>

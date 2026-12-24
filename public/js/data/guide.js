@@ -1,0 +1,72 @@
+'use strict';
+/*
+ * 짝꿍 안내 말풍선 문장 (plan.md v1.4 「짝꿍 안내」). 놀이마다 1~2장, 한 장은 15자 안팎.
+ * text는 tools/guide-lines.mjs가 모아 mp3로 만든다(DOM 코드를 넣지 않는다). 그림은 js/guide.js의 GUIDE_DEMOS.
+ * 답을 알려 주지 않고 「어떻게 하는지」만 보여 준다.
+ */
+const GUIDES = {
+  // 등교준비·이동
+  note: [
+    { text: '알림장을 눌러 펼쳐요', demo: 'tap', icons: ['📒'] },
+    { text: '오늘 준비물을 잘 봐요', demo: 'look', icons: ['📒', '✏️'] },
+  ],
+  dress: [
+    { text: '마음에 드는 옷을 눌러요', demo: 'tap', icons: ['👕', '👖', '👟'], at: 1 },
+    { text: '추천 옷을 입으면 별을 받아요', demo: 'look', icons: ['👕', '⭐'] },
+  ],
+  bag: [{ text: '준비물을 끌어서 가방에 넣어요', demo: 'drag', icons: ['📒', '🎒'] }],
+  commute: [
+    { text: '동그라미를 밀면 걸어가요', demo: 'joystick' },
+    { text: '초록불일 때만 건너요', demo: 'signal' },
+  ],
+  school: [
+    { text: '발자국을 따라 걸어가요', demo: 'steps' },
+    { text: '별이 있는 문으로 들어가요', demo: 'door' },
+  ],
+  // 수업
+  korean: [
+    { text: '알맞은 글을 골라 눌러요', demo: 'tap', icons: ['가', '나', '다'], at: 1 },
+    { text: '잘 듣고 카드를 차례로 눌러요', demo: 'order', icons: ['1', '2', '3'] },
+  ],
+  'math-calc': [{ text: '문제를 보고 답을 눌러요', demo: 'tap', icons: ['1', '2', '3'], at: 1 }],
+  'math-clock': [
+    { text: '짧은 바늘은 몇 시를 알려 줘요', demo: 'clock', hand: 'short' },
+    { text: '긴 바늘은 몇 분을 알려 줘요', demo: 'clock', hand: 'long' },
+  ],
+  'math-shape': [{ text: '모양을 잘 보고 답을 눌러요', demo: 'tap', icons: ['○', '△', '□'], at: 1 }],
+  recess: [
+    { text: '떨어지는 공을 톡톡 눌러요', demo: 'fall', icons: ['⚽'] },
+    { text: '공 세 개를 잡으면 별 하나!', demo: 'look', icons: ['⚽', '⚽', '⚽', '⭐'] },
+  ],
+  lunch: [{ text: '음식을 끌어서 칸에 담아요', demo: 'drag', icons: ['🍚', '🍽️'] }],
+  music: [
+    { text: '실로폰 소리를 잘 들어요', demo: 'listen', icons: ['🎵'] },
+    { text: '들은 차례대로 눌러요', demo: 'order', icons: ['도', '레', '미'] },
+  ],
+  tidy: [{ text: '물건을 끌어서 바구니에 넣어요', demo: 'drag', icons: ['🧸', '🧺'] }],
+  care: [
+    { text: '화분을 누르면 물을 줘요', demo: 'tap', icons: ['🪴'] },
+    { text: '햄스터를 누르면 먹이를 줘요', demo: 'tap', icons: ['🐹'] },
+  ],
+  art: [
+    { text: '빈칸에 올 색을 골라 눌러요', demo: 'tap', icons: ['🔴', '🟡', '🔵'], at: 1 },
+    { text: '종이는 접는 차례대로 눌러요', demo: 'order', icons: ['1', '2', '3'] },
+  ],
+  drama: [
+    { text: '선생님 동작을 잘 봐요', demo: 'look', icons: ['👀', '👩‍🏫'] },
+    { text: '본 차례대로 눌러요', demo: 'order', icons: ['🐰', '🐻', '🐦'] },
+  ],
+  // 하교·스티커북
+  homework: [
+    { text: '선생님 말씀을 잘 들어요', demo: 'listen', icons: ['👩‍🏫'] },
+    { text: '들은 차례대로 낱말을 눌러요', demo: 'order', icons: ['1', '2', '3'] },
+  ],
+  english: [
+    { text: '영어 소리를 잘 들어요', demo: 'listen', icons: ['🔤'] },
+    { text: '알맞은 글자를 눌러요', demo: 'tap', icons: ['A', 'B', 'C'], at: 1 },
+  ],
+  book: [
+    { text: '스티커를 끌어서 붙여요', demo: 'drag', icons: ['🦄', '🖼️'] },
+    { text: '붙인 스티커를 눌러 꾸며요', demo: 'tap', icons: ['🦄'] },
+  ],
+};

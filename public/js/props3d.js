@@ -1,0 +1,178 @@
+'use strict';
+/*
+ * 3D 소품: 나무, 자동차, 건물(창문 무늬), 신호등, 울타리, 표지판, 그리고 TITLE·도착·하교 화면에서 쓰는 무대.
+ */
+const facadeCache = new Map();
+
+/** 창문 무늬 텍스처 (건물 옆면) */
+function facadeTexture(base, windowColor, cols, rows) {
+  const key = [base, windowColor, cols, rows].join();
+  if (facadeCache.has(key)) return facadeCache.get(key);
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const x = c.getContext('2d');
+  x.fillStyle = base;
+  x.fillRect(0, 0, 256, 256);
+  const cw = 256 / cols;
+  const rh = 256 / rows;
+  x.fillStyle = windowColor;
+  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) x.fillRect(i * cw + cw * 0.22, j * rh + rh * 0.25, cw * 0.56, rh * 0.5);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  facadeCache.set(key, t);
+  return t;
+}
+
+/** 상자 건물: w×d 바닥(단위), 높이 h. 옆면은 창문, 지붕은 단색 */
+function buildBuilding({ w, d, h, base = '#f8f9fa', windows = '#a5d8ff', roof = '#ced4da', floors }) {
+  const rows = floors || Math.max(2, Math.round(h / 2));
+  const side = (len) => {
+    const t = facadeTexture(base, windows, Math.max(2, Math.round(len / 2.2)), rows).clone();
+    t.needsUpdate = true;
+    return new THREE.MeshToonMaterial({ map: t, gradientMap: World3D.gradientMap, transparent: true });
+  };
+  const sx = side(w);
+  const sz = side(d);
+  const top = new THREE.MeshToonMaterial({ color: roof, gradientMap: World3D.gradientMap, transparent: true });
+  const mats = [sz, sz, top, top, sx, sx];
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  m.position.y = h / 2;
+  m.userData.fadeMats = [sx, sz, top];
+  return m;
+}
+
+function buildTree(scale = 1) {
+  const g = new THREE.Group();
+  g.add(World3D.mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.6, 7), World3D.mat('#8d5524'), { y: 0.8 }));
+  const c1 = World3D.mesh(new THREE.IcosahedronGeometry(1.4, 0), World3D.mat('#51cf66'), { y: 2.6 });
+  const c2 = World3D.mesh(new THREE.IcosahedronGeometry(0.9, 0), World3D.mat('#8ce99a'), { x: 0.5, y: 3.4, z: 0.3 });
+  g.add(c1, c2);
+  g.scale.setScalar(scale);
+  return g;
+}
+
+/** 자동차 (정면 +X) */
+function buildCar(color) {
+  const g = new THREE.Group();
+  g.add(World3D.mesh(new THREE.BoxGeometry(6.4, 1.3, 2.9), World3D.mat(color), { y: 1.05 }));
+  g.add(World3D.mesh(new THREE.BoxGeometry(3.6, 1.1, 2.6), World3D.mat('#e7f5ff'), { x: -0.4, y: 2.2 }));
+  g.add(World3D.mesh(new THREE.BoxGeometry(3.8, 0.2, 2.7), World3D.mat(color), { x: -0.4, y: 2.8 }));
+  for (const x of [-2.1, 2.1]) {
+    for (const z of [-1.45, 1.45]) {
+      const wheel = World3D.mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.4, 12), World3D.mat('#343a40'), { x, y: 0.6, z });
+      wheel.rotation.x = Math.PI / 2;
+      g.add(wheel);
+    }
+  }
+  g.add(World3D.mesh(new THREE.BoxGeometry(0.1, 0.35, 0.6), World3D.basic('#fff3bf'), { x: 3.2, y: 1.2, z: 0.9 }));
+  g.add(World3D.mesh(new THREE.BoxGeometry(0.1, 0.35, 0.6), World3D.basic('#fff3bf'), { x: 3.2, y: 1.2, z: -0.9 }));
+  return g;
+}
+
+/** 보행 신호등. setState(green, blinkOff, hint)로 불빛을 바꾼다. */
+function buildSignal() {
+  const g = new THREE.Group();
+  g.add(World3D.mesh(new THREE.CylinderGeometry(0.12, 0.12, 4.2, 8), World3D.mat('#495057'), { y: 2.1 }));
+  g.add(World3D.mesh(new THREE.BoxGeometry(1.0, 2.0, 0.8), World3D.mat('#212529'), { y: 4.6 }));
+  const red = World3D.mesh(new THREE.SphereGeometry(0.34, 14, 10), World3D.basic('#ff4d4d'), { y: 5.1, z: 0.36, cast: false });
+  const green = World3D.mesh(new THREE.SphereGeometry(0.34, 14, 10), World3D.basic('#2ecc71'), { y: 4.1, z: 0.36, cast: false });
+  const red2 = red.clone();
+  red2.position.z = -0.36;
+  const green2 = green.clone();
+  green2.position.z = -0.36;
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(1.5, 16, 12), new THREE.MeshBasicMaterial({ color: '#ffd43b', transparent: true, opacity: 0.35, depthWrite: false }));
+  halo.position.y = 4.6;
+  g.add(red, green, red2, green2, halo);
+  const OFF_R = World3D.basic('#4a1c1c');
+  const OFF_G = World3D.basic('#173d27');
+  const ON_R = World3D.basic('#ff4d4d');
+  const ON_G = World3D.basic('#2ecc71');
+  g.userData.setState = (isGreen, blinkOff, hint) => {
+    const r = isGreen ? OFF_R : ON_R;
+    const gg = isGreen && !blinkOff ? ON_G : OFF_G;
+    red.material = r;
+    red2.material = r;
+    green.material = gg;
+    green2.material = gg;
+    halo.visible = !!hint;
+  };
+  return g;
+}
+
+/** 두 줄 표지판 (쪽문 지름길 / 정문 길) */
+function buildSignpost() {
+  const g = new THREE.Group();
+  g.add(World3D.mesh(new THREE.CylinderGeometry(0.12, 0.12, 4.4, 8), World3D.mat('#8d5524'), { y: 2.2 }));
+  const board = (text, bg, color, y) => {
+    const tex = World3D.textTexture(text, { w: 512, h: 128, size: 60, bg, color, outline: null });
+    const mat = new THREE.MeshBasicMaterial({ map: tex });
+    const m = new THREE.Mesh(new THREE.BoxGeometry(4.8, 1.2, 0.15), [World3D.mat(bg), World3D.mat(bg), World3D.mat(bg), World3D.mat(bg), mat, mat]);
+    m.position.y = y;
+    m.castShadow = true;
+    return m;
+  };
+  g.add(board('↑ 쪽문 지름길', '#ffb703', '#2b2d42', 4.2));
+  g.add(board('정문 길 →', '#4dabf7', '#ffffff', 2.8));
+  return g;
+}
+
+/**
+ * 무대: TITLE·도착·알림장 쓰기·하교 화면의 배경과 아바타.
+ * kind: 'sky'(풀밭과 구름) | 'school'(학교 건물 앞)
+ */
+function buildStage(kind, look) {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(kind === 'school' ? '#bde0fe' : '#a5d8ff');
+  scene.fog = new THREE.Fog(scene.background, 30, 70);
+  World3D.addLights(scene, { sun: [6, 12, 8], shadowSize: 10 });
+  const ground = World3D.mesh(new THREE.CircleGeometry(40, 40), World3D.mat('#b2f2bb'), { cast: false, receive: true });
+  ground.rotation.x = -Math.PI / 2;
+  scene.add(ground);
+  const disc = World3D.mesh(new THREE.CylinderGeometry(2.4, 2.6, 0.3, 32), World3D.mat('#fff3bf'), { y: 0.15, receive: true });
+  scene.add(disc);
+  for (const [x, y, z, s] of [[-12, 9, -18, 1.6], [10, 11, -22, 2], [2, 13, -26, 1.3]]) {
+    const cl = new THREE.Group();
+    for (const [dx, dy, r] of [[0, 0, 1.6], [1.6, 0.3, 1.3], [-1.5, 0.1, 1.2]]) cl.add(World3D.mesh(new THREE.SphereGeometry(r, 12, 10), World3D.mat('#ffffff'), { x: dx, y: dy, cast: false }));
+    cl.position.set(x, y, z);
+    cl.scale.setScalar(s);
+    scene.add(cl);
+  }
+  if (kind === 'school') {
+    const school = buildBuilding({ w: 22, d: 6, h: 9, base: '#ffe5b4', windows: '#a5d8ff', roof: '#e76f51', floors: 3 });
+    school.position.set(3, 4.5, -10);
+    scene.add(school);
+    const sign = World3D.label(window.NEIGHBORHOOD.school, 9, { size: 70 });
+    sign.position.set(3, 11, -9);
+    scene.add(sign);
+    for (const x of [-7, 13]) scene.add(World3D.mesh(new THREE.BoxGeometry(1, 3.2, 1), World3D.mat('#e76f51'), { x, y: 1.6, z: -3 }));
+  } else {
+    for (const [x, z, s] of [[-9, -8, 1.1], [9, -10, 1.3], [-14, -14, 1.5], [14, -6, 1]]) {
+      const t = buildTree(s);
+      t.position.set(x, 0, z);
+      scene.add(t);
+    }
+  }
+  const camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 200);
+  const avatar = buildAvatar(look);
+  avatar.root.position.y = 0.3;
+  scene.add(avatar.root);
+  const puppy = buildPuppy();
+  puppy.root.position.set(2.1, 0.3, 0.6);
+  puppy.root.rotation.y = -0.5;
+  scene.add(puppy.root);
+  return { scene, camera, avatar, puppy };
+}
+
+/** 무대 카메라: 아바타(원점)가 HUD 좌표 hudX(0~1280)에 보이도록 */
+function aimStage(stage, hudX = 400, dist = 9.5) {
+  const cam = stage.camera;
+  const aspect = window.innerWidth / window.innerHeight;
+  const fx = (view.ox + hudX * view.scale) / window.innerWidth;
+  const halfW = Math.tan((cam.fov * Math.PI) / 360) * dist * aspect;
+  const offset = (0.5 - fx) * 2 * halfW;
+  cam.position.set(offset, 2.6, dist);
+  cam.lookAt(offset, 1.6, 0);
+}

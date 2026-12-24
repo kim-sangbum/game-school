@@ -1,0 +1,212 @@
+'use strict';
+/*
+ * HOMEWORK_NOTE (하교 알림장 쓰기): 선생님이 🔊로 내일 준비물 문장을 불러 주면,
+ * 섞인 낱말 카드를 순서대로 눌러 알림장 문장을 완성한다. 학교 종례 칸(SCHOOL)에서 들어온다.
+ * 완성하면 별 +1 → 「방과후 영어」(LESSON, 하루 한 번) / 「집에 가기」 → GAME_OVER.
+ * 종례까지 마치고 나갔다 오면({ done: true }) 고르는 화면부터 보여 준다.
+ * GAME_OVER (하교): 오늘 별·누적 별·칭찬 한마디·휴식 안내, 「내일 또 가기」·「처음으로」.
+ */
+const HW_CARD = { w: 230, h: 110 };
+
+Scenes.HOMEWORK_NOTE = {
+  pausable: true,
+  guideLive: true, // 카메라를 update에서 맞춘다
+  enter(arg = {}) {
+    this.t = 0;
+    this.index = arg.index;
+    this.hw = Day.homework(G.save.day);
+    this.filled = 0;
+    this.wrongStreak = 0;
+    this.doneT = 0;
+    const n = this.hw.words.length;
+    const totalW = n * HW_CARD.w + (n - 1) * 24;
+    const order = U.shuffle(this.hw.words.map((w, i) => i));
+    this.cards = order.map((wi, k) => ({ word: this.hw.words[wi], index: wi, x: 640 - totalW / 2 + k * (HW_CARD.w + 24), y: 486, used: false, shake: 0 }));
+    // 3D: 학교 앞 무대에 선생님
+    this.three = buildStage('school', G.save.avatar.look);
+    this.teacher = buildAvatar({ ...TEACHER_LOOK, top: 'cardigan', headwear: 'none', face: 'round', hair: 'long' }, { noBag: true, scale: 1.2 });
+    // 알림장 판 양옆에 선생님(왼쪽)과 아이(오른쪽)
+    this.teacher.root.position.set(-6.6, 0, 0);
+    this.teacher.root.rotation.y = 0.6;
+    this.three.scene.add(this.teacher.root);
+    this.three.avatar.root.position.set(6.6, 0, 0);
+    this.three.avatar.root.rotation.y = -0.6;
+    this.three.puppy.root.position.set(5.2, 0, 1.6);
+    this.msg = LINES.homeworkStart;
+    this.choose = !!arg.done;
+    if (this.choose) {
+      this.filled = n;
+      for (const c of this.cards) c.used = true;
+      this.msg = LINES.afterNote;
+      Voice.speak(this.msg);
+    } else Guide.first('homework', () => this.speakTeacher());
+  },
+  guideId() {
+    return this.choose || this.doneT > 0 ? null : 'homework';
+  },
+  speakTeacher() {
+    Voice.speak(LINES.hwSpeak(this.hw));
+  },
+  update(dt) {
+    this.t += dt;
+    for (const c of this.cards) c.shake = Math.max(0, c.shake - dt);
+    this.three.avatar.update(dt, false);
+    this.teacher.update(dt, false);
+    this.three.puppy.update(dt, false);
+    // 화면 너비에 맞춰 양옆 인물이 레터박스 안 x≈110 / 1170에 오도록 거리를 정한다
+    const cam = this.three.camera;
+    const aspect = window.innerWidth / window.innerHeight;
+    const frac = (530 * view.scale) / (window.innerWidth / 2); // 가운데에서 530 논리 px
+    const dist = 6.6 / (Math.tan((cam.fov * Math.PI) / 360) * aspect * frac);
+    cam.position.set(0, 2.2, dist);
+    cam.lookAt(0, 1.3, 0);
+    if (this.doneT > 0) {
+      this.doneT -= dt;
+      if (this.doneT <= 0) {
+        // 종례 끝: 방과후 영어 / 집에 가기
+        if (this.index != null) School.complete(this.index);
+        this.choose = true;
+        this.msg = LINES.afterNote;
+        Voice.speak(this.msg);
+      }
+    }
+  },
+  render() {
+    // 알림장
+    D.rr(220, 110, 840, 330, 28, '#fffbe6', '#e09f3e', 5);
+    D.text('📒 알림장 — 내일 준비물', 640, 160, { size: 36, color: '#7f5539' });
+    ctx.strokeStyle = '#f1dca7';
+    ctx.lineWidth = 2;
+    for (const y of [210, 300, 390]) {
+      ctx.beginPath();
+      ctx.moveTo(250, y);
+      ctx.lineTo(1030, y);
+      ctx.stroke();
+    }
+    const n = this.hw.words.length;
+    const slotW = (780 - (n - 1) * 14) / n;
+    this.hw.words.forEach((w, i) => {
+      const x = 250 + i * (slotW + 14);
+      const done = i < this.filled;
+      D.rr(x, 250, slotW, 90, 16, done ? '#d3f9d8' : 'rgba(0,0,0,0.04)', done ? '#2b9348' : '#ced4da', 3);
+      if (done) D.text(w, x + slotW / 2, 297, { size: slotW > 220 ? 38 : 32, color: '#2b2d42' });
+      else D.text(i === this.filled ? '?' : '', x + slotW / 2, 297, { size: 36, color: '#adb5bd' });
+    });
+    drawItemIcon(this.hw.item, 640, 400, 44);
+    // 낱말 카드
+    const nextIdx = this.filled;
+    for (const c of this.cards) {
+      if (c.used) continue;
+      const hint = this.wrongStreak >= 2 && c.index === nextIdx && Math.sin(this.t * 10) > -0.3;
+      const sx = c.shake > 0 ? Math.sin(c.shake * 50) * 8 : 0;
+      if (hint) D.rr(c.x - 8, c.y - 8, HW_CARD.w + 16, HW_CARD.h + 16, 26, 'rgba(255, 214, 10, 0.8)');
+      D.button({
+        id: 'word-' + c.index, x: c.x + sx, y: c.y, w: HW_CARD.w, h: HW_CARD.h, label: c.word, size: 36,
+        stroke: c.shake > 0 ? '#e63946' : null, disabled: this.doneT > 0,
+        onTap: () => this.pick(c),
+      });
+    }
+    if (Voice.ok) D.button({ id: 'teacher-speak', x: 1080, y: 130, w: 180, h: 110, label: '🔊 다시', size: 34, onTap: () => this.speakTeacher() });
+    if (this.choose) this.renderChoose();
+    D.msgBar(this.msg, 20, 740);
+  },
+  /** 종례 뒤: 방과후 영어(하루 한 번) / 집에 가기 */
+  renderChoose() {
+    const did = G.save.englishDay === G.save.day;
+    fillScreen('rgba(20, 24, 40, 0.45)');
+    D.blocker();
+    D.rr(240, 120, 800, 430, 36, '#fffdf7', '#2b2d42', 4);
+    D.text('오늘 수업 끝! 🎉', 640, 195, { size: 48 });
+    D.button({
+      id: 'after-english', x: 290, y: 260, w: 330, h: 220, fill: did ? '#e9ecef' : '#4dabf7', size: 36, disabled: did,
+      draw: (x, y) => {
+        D.emoji('🔤', x + 165, y + 70, 70);
+        D.text('방과후 영어', x + 165, y + 145, { size: 40, color: did ? '#495057' : '#ffffff' });
+        D.text(did ? '✔ 오늘 했어요' : '하고 싶으면 해요', x + 165, y + 190, { size: 26, color: did ? '#495057' : '#ffffff' });
+      },
+      onTap: () => goto('LESSON', { slot: Day.AFTER_ENGLISH }),
+    });
+    D.button({
+      id: 'go-home', x: 660, y: 260, w: 330, h: 220, fill: '#ff9f1c', size: 36,
+      draw: (x, y) => {
+        D.emoji('🏠', x + 165, y + 80, 80);
+        D.text('집에 가기', x + 165, y + 170, { size: 40, color: '#ffffff' });
+      },
+      onTap: () => goto('GAME_OVER'),
+    });
+  },
+  pick(c) {
+    if (c.index === this.filled || c.word === this.hw.words[this.filled]) {
+      // 같은 낱말이 두 번 나와도 순서만 맞으면 정답
+      c.used = true;
+      this.filled++;
+      this.wrongStreak = 0;
+      Sfx.tap();
+      if (this.filled >= this.hw.words.length) {
+        addStar(640, 300);
+        this.msg = '알림장을 다 썼어요! 최고!';
+        Voice.speak(LINES.hwDone(this.hw));
+        this.doneT = 2.2;
+      }
+    } else {
+      c.shake = 0.35;
+      this.wrongStreak++;
+      Sfx.bad();
+      this.msg = this.wrongStreak >= 2 ? '반짝이는 낱말을 눌러 봐요' : '선생님 말씀 순서대로 눌러요';
+      if (this.wrongStreak >= 2) Voice.speak(this.msg);
+    }
+  },
+};
+
+Scenes.GAME_OVER = {
+  pausable: false,
+  enter(arg = {}) {
+    this.t = 0;
+    this.already = !!arg.already;
+    const sv = G.save;
+    if (!this.already) {
+      sv.doneDay = sv.day;
+      Store.persist();
+    }
+    this.praise = this.pickPraise();
+    this.three = buildStage('sky', sv.avatar.look);
+    if (!this.already && !arg.seen) Voice.speak(`오늘도 수고했어요! ${this.praise}`);
+  },
+  pickPraise() {
+    const log = G.dayLog || {};
+    if (this.already) return '오늘은 벌써 하교했어요. 내일 또 만나요!';
+    if (log.bonus) return '추천 코디를 멋지게 입었어요!';
+    if (log.crossings >= 2) return '신호를 잘 지켜 건넜어요!';
+    if (log.route === 'side') return '좌우를 잘 살폈어요!';
+    return '준비물을 잘 챙겼어요!';
+  },
+  update(dt) {
+    this.t += dt;
+    const st = this.three;
+    st.avatar.root.rotation.y = Math.sin(this.t) * 0.3;
+    st.avatar.update(dt, false);
+    st.puppy.update(dt, false);
+    aimStage(st, 330, 9);
+  },
+  render() {
+    const sv = G.save;
+    D.text('하교! 오늘도 수고했어요', 640, 70 + Math.sin(this.t * 2) * 4, { size: 54, color: '#ffffff', outline: '#1d6fa5' });
+    D.rr(680, 130, 570, 300, 30, 'rgba(255,255,255,0.94)', '#2b2d42', 3);
+    D.text(`오늘 ⭐ ${G.stars}개 · 모두 ⭐ ${sv.totalStars}개`, 965, 180, { size: 34 });
+    D.text('👏 ' + this.praise, 965, 250, { size: this.praise.length > 16 ? 26 : 30, color: '#e76f51' });
+    D.text('🥤 물 마시고 쉬어요', 965, 320, { size: 30, color: '#2b9348' });
+    D.text('👀 눈도 쉬게 해 줘요', 965, 375, { size: 30, color: '#2b9348' });
+    D.button({ id: 'next-day', x: 720, y: 460, w: 490, h: 110, label: '☀️ 내일 또 가기', fill: '#ff9f1c', color: '#ffffff', size: 40, onTap: nextDay });
+    D.button({ id: 'over-title', x: 720, y: 590, w: 237, h: 96, label: '처음으로', size: 34, onTap: () => goto('TITLE') });
+    D.button({ id: 'sticker-book', x: 973, y: 590, w: 237, h: 96, label: '📖 스티커북', size: 32, onTap: () => goto('STICKER_BOOK', { back: 'GAME_OVER', arg: { already: this.already, seen: true } }) });
+  },
+};
+
+function nextDay() {
+  G.save.day++;
+  Store.persist();
+  G.stars = 0;
+  G.dayLog = { bonus: false, crossings: 0, route: null };
+  Sfx.init();
+  goto('PREP');
+}
