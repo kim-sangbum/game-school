@@ -37,9 +37,9 @@ const School = {
 // 문제 데이터: 국어 js/data/korean.js, 수학 js/data/math.js, 놀이는 lesson-play.js
 const LESSON_GAMES = {
   korean: { kind: 'quiz', title: '국어 — 받침·띄어쓰기·받아쓰기', sub: '잘 보고, 잘 듣고, 바르게 써요', make: makeKoreanQuiz },
-  'math-calc': { kind: 'quiz', title: '수학 — 계산', sub: '덧셈·뺄셈·곱셈을 해요', make: (d) => makeMathQuiz('calc', d) },
-  'math-clock': { kind: 'quiz', title: '수학 — 시계 보기', sub: '바늘 시계를 읽어요', make: (d) => makeMathQuiz('clock', d) },
-  'math-shape': { kind: 'quiz', title: '수학 — 모양', sub: '○ △ □ 모양을 찾아요', make: (d) => makeMathQuiz('shape', d) },
+  'math-calc': { kind: 'quiz', title: '수학 — 계산', sub: '덧셈·뺄셈을 해요', make: () => makeMathQuiz('calc', Day.level(G.save.day)) },
+  'math-clock': { kind: 'quiz', title: '수학 — 시계 보기', sub: '바늘 시계를 읽어요', make: () => makeMathQuiz('clock', Day.level(G.save.day)) },
+  'math-shape': { kind: 'quiz', title: '수학 — 모양', sub: '○ △ □ 모양을 찾아요', make: () => makeMathQuiz('shape', Day.level(G.save.day)) },
   recess: { kind: 'recess', title: '중간놀이 — 공 잡기', sub: LINES.ask.recess },
   lunch: { kind: 'lunch', title: '점심 — 급식 담기', sub: LINES.ask.lunch },
   music: { kind: 'music', title: '음악 — 실로폰', sub: '듣고 똑같이 쳐 봐요', make: makeMelodies },
@@ -150,6 +150,7 @@ Scenes.LESSON = {
     this.slot = arg.slot || School.slot(this.index);
     this.game = LESSON_GAMES[this.slot.game];
     this.diff = Day.difficulty(G.save.day);
+    Fresh.begin();
     this.t = 0;
     this.stars0 = G.stars;
     this.sticker = null;
@@ -251,6 +252,7 @@ Scenes.LESSON = {
   finish(msg) {
     this.phase = 'result';
     this.sticker = School.giveSticker();
+    Fresh.commit(); // 끝까지 한 수업의 문제만 나온 것으로 친다 (아래에서 저장)
     G.dayLog.mistakes = G.dayLog.mistakes || {};
     G.dayLog.mistakes[this.slot.id] = this.mistakes;
     if (this.index != null) School.complete(this.index);
@@ -382,13 +384,17 @@ Scenes.LESSON = {
   renderChoice(q) {
     const b = q.board;
     if (b.kind === 'expr') {
-      D.text(b.text.replace('?', this.solved ? q.options[q.answer] : '?'), 640, 220, { size: 110, color: '#ffffff' });
+      D.text(b.text.replace('?', this.solved ? q.options[q.answer] : '?'), 640, 220, { size: b.text.length > 12 ? 92 : 110, color: '#ffffff' });
     } else if (b.kind === 'story') {
       D.rr(240, 120, 170, 170, 24, '#ffffff', '#2b2d42', 4);
       D.emoji(b.pic, 325, 210, 110);
       this.wrapText(b.text, 750, 200, 600, 40, '#ffffff');
     } else if (b.kind === 'clock') {
       drawClock(640, 222, 128, b.h, b.m);
+      if (b.shift) {
+        D.rr(810, 176, 230, 92, 24, '#ffd166', '#2b2d42', 4);
+        D.text(`${b.shift}${b.shift.endsWith('전') ? '은' : '는'}?`, 925, 224, { size: 38 });
+      }
     } else if (b.kind === 'object') {
       D.rr(520, 96, 240, 200, 26, '#ffffff', '#2b2d42', 4);
       D.emoji(b.pic, 640, 186, 130);
@@ -396,11 +402,17 @@ Scenes.LESSON = {
     } else if (b.kind === 'shapes') {
       for (const it of b.items) drawShape(it.s, it.x, it.y, 38);
     } else if (b.kind === 'pattern') {
-      b.seq.forEach((s, i) => drawShape(s, 300 + i * 120, 220, 42));
-      D.rr(300 + b.seq.length * 120 - 50, 170, 100, 100, 20, 'rgba(255,255,255,0.25)', '#ffffff', 3);
+      // seq의 null이 빈칸
+      const gap = b.seq.length > 6 ? 98 : 120;
+      const x0 = 640 - ((b.seq.length - 1) * gap) / 2;
+      const r = b.seq.length > 6 ? 34 : 42;
       const ans = this.solved ? SHAPE_IDS.find((id) => shapeLabel(id) === q.options[q.answer]) : null;
-      if (ans) drawShape(ans, 300 + b.seq.length * 120, 220, 42);
-      else D.text('?', 300 + b.seq.length * 120, 222, { size: 64, color: '#ffffff' });
+      b.seq.forEach((s, i) => {
+        const x = x0 + i * gap;
+        if (!s) D.rr(x - r - 8, 220 - r - 8, r * 2 + 16, r * 2 + 16, 20, 'rgba(255,255,255,0.25)', '#ffffff', 3);
+        if (s || ans) drawShape(s || ans, x, 220, r);
+        else D.text('?', x, 222, { size: 64, color: '#ffffff' });
+      });
     }
     this.optionRow(q, q.options[0].length > 4 ? 38 : null);
   },

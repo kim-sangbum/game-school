@@ -4,6 +4,9 @@
  * 기획서 design/plan.md의 「오늘의 시간표」「등교준비」 절과 같은 내용이다.
  */
 const Day = {
+  // 한 학기 = 100일(20주). 한 달은 4주(20일), 달마다 난이도 한 단계
+  TERM: 100,
+  MONTHS: ['3월', '4월', '5월', '6월', '7월'],
   // day % 5 → 요일 (1=월 … 4=목, 0=금)
   WEEK: ['금', '월', '화', '수', '목'],
   WEATHER: {
@@ -54,8 +57,18 @@ const Day = {
   weatherInfo(day) {
     return this.WEATHER[this.weather(day)];
   },
+  /** 학습 단계 1~5 (수학) */
+  level(day) {
+    return Math.min(5, 1 + Math.floor((day - 1) / 20));
+  },
+  /** 놀이 난이도 1~3: 3·4월 / 5·6월 / 7월 */
   difficulty(day) {
-    return Math.min(3, 1 + Math.floor((day - 1) / 5));
+    return [1, 1, 2, 2, 3][this.level(day) - 1];
+  },
+  /** 「3월 1주」. 한 학기가 지나면 「자유 등교」 */
+  weekLabel(day) {
+    if (day > this.TERM) return '자유 등교';
+    return `${this.MONTHS[Math.floor((day - 1) / 20)]} ${Math.floor(((day - 1) % 20) / 5) + 1}주`;
   },
   timetable(day) {
     return this.TIMETABLE[day % 5];

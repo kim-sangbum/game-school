@@ -99,16 +99,16 @@ const KOREAN = {
 };
 
 function makeKoreanQuiz(diff) {
-  const pick = (list, n, skip = () => false) => U.shuffle(list.filter((x) => !skip(x))).slice(0, n);
+  const pick = (kind, list, n, keyOf, skip = () => false) => Fresh.pick(kind, list.filter((x) => !skip(x)), n, keyOf);
   const choice = (answer, wrong) => {
     const options = U.shuffle([answer, ...wrong]);
     return { options, answer: options.indexOf(answer) };
   };
   const batchim = (n) =>
-    pick(KOREAN.batchim[diff], n).map(([pic, prompt, ans, w1, w2, tip]) => ({
+    pick('batchim', KOREAN.batchim[diff], n, (x) => x[2]).map(([pic, prompt, ans, w1, w2, tip]) => ({
       type: 'batchim', ask: LINES.ask.batchim, pic, prompt, ...choice(ans, [w1, w2]), say: prompt ? prompt.replace('___', ans) : ans, tip,
     }));
-  const spacing = pick(KOREAN.spacing[diff], 1).map(([pic, ans, w1, w2, tip]) => ({
+  const spacing = pick('spacing', KOREAN.spacing[diff], 1, (x) => x[1]).map(([pic, ans, w1, w2, tip]) => ({
     type: 'spacing', ask: LINES.ask.spacing, pic, ...choice(ans, [w1, w2]), say: ans, tip,
   }));
   // 받아쓰기는 음성 파일(Speech)이나 한국어 기기 음성이 있어야 낸다. 없으면 받침 문제로 대신한다.
@@ -119,7 +119,7 @@ function makeKoreanQuiz(diff) {
   const b = batchim(hearable ? 2 : 4);
   const seen = b.map((q) => q.options[q.answer].replace(/이$/, ''));
   const dictation = hearable
-    ? pick(KOREAN.dictation[diff], 2, (d) => !canHear(d) || seen.some((w) => d[0].join('').includes(w))).map(([parts, traps]) => {
+    ? pick('dictation', KOREAN.dictation[diff], 2, (d) => d[0].join(' '), (d) => !canHear(d) || seen.some((w) => d[0].join('').includes(w))).map(([parts, traps]) => {
         const cards = U.shuffle([...parts.map((w, i) => ({ w, order: i })), ...traps.map((w) => ({ w, order: -1 }))]);
         return { type: 'dictation', ask: LINES.ask.dictation, parts, cards, join, say: parts.join(join), tip: '받아쓰기 성공! 받침을 잘 들었어요' };
       })

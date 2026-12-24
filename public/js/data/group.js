@@ -18,7 +18,7 @@ const MELODIES = {
   2: [[0, 1, 2, 0], [2, 3, 4, 4], [4, 3, 2, 1], [0, 0, 4, 4], [2, 1, 0, 0], [4, 2, 4, 2]],
   3: [[0, 1, 2, 3, 4], [4, 3, 2, 1, 0], [0, 2, 4, 2, 0], [2, 1, 0, 1, 2], [4, 4, 2, 2, 0], [0, 1, 2, 1, 0]],
 };
-const makeMelodies = (diff) => U.shuffle(MELODIES[diff]).slice(0, 3);
+const makeMelodies = (diff) => Fresh.pick('melody', MELODIES[diff], 3, (m) => m.join('-'));
 
 // ───────── 연극: 동작 카드 (읽는 말은 LINES.moves) ─────────
 const MOVES = [
@@ -31,14 +31,14 @@ const MOVES = [
 ];
 /** 동작 순서 3개 (3·4·5동작, 같은 동작이 바로 이어지지 않는다) */
 function makeDrama(diff) {
-  return [0, 1, 2].map(() => {
+  return [0, 1, 2].map(() => Fresh.make('drama', () => {
     const seq = [];
     while (seq.length < diff + 2) {
       const i = Math.floor(Math.random() * MOVES.length);
       if (i !== seq[seq.length - 1]) seq.push(i);
     }
     return seq;
-  });
+  }, (seq) => seq.join('-')));
 }
 
 // ───────── 교실 정리 ─────────

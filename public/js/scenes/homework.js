@@ -196,6 +196,13 @@ Scenes.GAME_OVER = {
     D.text('👏 ' + this.praise, 965, 250, { size: this.praise.length > 16 ? 26 : 30, color: '#e76f51' });
     D.text('🥤 물 마시고 쉬어요', 965, 320, { size: 30, color: '#2b9348' });
     D.text('👀 눈도 쉬게 해 줘요', 965, 375, { size: 30, color: '#2b9348' });
+    if (sv.day <= Day.TERM) {
+      // 한 학기 가운데 어디쯤인지
+      D.rr(60, 610, 560, 86, 26, 'rgba(255,255,255,0.94)', '#2b2d42', 3);
+      D.text(`${Day.weekLabel(sv.day)} · ${sv.day}일 / ${Day.TERM}일`, 340, 638, { size: 28 });
+      D.rr(90, 662, 500, 18, 9, '#dee2e6');
+      D.rr(90, 662, Math.max(18, (500 * sv.day) / Day.TERM), 18, 9, '#ff9f1c');
+    }
     D.button({ id: 'next-day', x: 720, y: 460, w: 490, h: 110, label: '☀️ 내일 또 가기', fill: '#ff9f1c', color: '#ffffff', size: 40, onTap: nextDay });
     D.button({ id: 'over-title', x: 720, y: 590, w: 237, h: 96, label: '처음으로', size: 34, onTap: () => goto('TITLE') });
     D.button({ id: 'sticker-book', x: 973, y: 590, w: 237, h: 96, label: '📖 스티커북', size: 32, onTap: () => goto('STICKER_BOOK', { back: 'GAME_OVER', arg: { already: this.already, seen: true } }) });

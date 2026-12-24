@@ -45,7 +45,7 @@ export default async (t) => {
 
   for (const d of [1, 2, 3]) {
     if (DIFF && +DIFF !== d) continue;
-    const day = { 1: 1, 2: 9, 3: 15 }[d]; // 월 / 목 / 금(X 포함)
+    const day = { 1: 1, 2: 44, 3: 85 }[d]; // 월 / 목 / 금(X 포함)
     await t.step(`난이도 ${d} (${day}일째)`, async () => {
       await t.js(`(Object.assign(G.save, { day: ${day}, arrivedDay: ${day}, doneDay: 0, todayDay: ${day}, todayPeriod: 6, englishDay: 0, stickers: [] }), Store.persist(), goto('TITLE'), true)`);
       await tap(t, 'go');

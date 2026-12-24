@@ -81,7 +81,7 @@ export default async (t) => {
     for (const d of [1, 2, 3]) {
       if (PHONE && d !== 3) continue;
       await t.step(`${game} 난이도 ${d}`, async () => {
-        await t.js(`(G.save.day = ${base + (d - 1) * 5}, G.save.todayDay = 0, G.stars = 0, goto('LESSON', { index: 3 }), true)`);
+        await t.js(`(G.save.day = ${base + (d - 1) * 40}, G.save.todayDay = 0, G.stars = 0, goto('LESSON', { index: 3 }), true)`);
         await t.check(`${game}: 요일 과목·난이도`, `G.scene.slot.game === '${game}' && G.scene.diff === ${d}`);
         await doGroup(t, { tapButton, dragL }, { tag: `${game}-d${d}` });
         if (d === 1) await t.shot(`${game}-result`, `${game} 결과`);
@@ -93,7 +93,7 @@ export default async (t) => {
   }
   if (!PHONE && (!ONLY || ONLY === 'care')) {
     await t.step('화분: 4단계에서 멈춤 · 같은 날 두 번 안 자람 · 저장', async () => {
-      for (const [day, want] of [[13, 3], [18, 4], [23, 4]]) {
+      for (const [day, want] of [[83, 3], [88, 4], [93, 4]]) {
         await t.js(`(G.save.day = ${day}, G.save.todayDay = 0, goto('LESSON', { index: 3 }), true)`);
         await tapButton(t, 'lesson-start');
         for (let n = 0; n < 3; n++) for (const k of ['pot', 'ham']) {

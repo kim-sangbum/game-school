@@ -73,6 +73,7 @@ function defaultSave() {
     plantStage: 0, // 돌봄 화분: 0 씨앗 → 1 새싹 → 2 잎 → 3 꽃봉오리 → 4 꽃
     englishDay: 0, // 방과후 영어를 마친 날 (하루 한 번)
     plantDay: 0, // 화분이 마지막으로 자란 날 (하루 한 번)
+    used: {}, // 수업에서 이미 나온 문제 { 종류: [이름, 나온 순서대로] } (fresh.js)
     guides: {}, // 이미 본 짝꿍 안내 { 안내 이름: true } (guide.js)
   };
 }
@@ -86,7 +87,7 @@ const Store = {
       const s = JSON.parse(raw);
       const avatar = { ...d.avatar, ...(s.avatar || {}) };
       avatar.look = { ...Wardrobe.DEFAULT_LOOK, ...((s.avatar && s.avatar.look) || {}) };
-      return { ...d, ...s, avatar, unlockedItems: s.unlockedItems || [], stickers: s.stickers || [], guides: s.guides || {} };
+      return { ...d, ...s, avatar, unlockedItems: s.unlockedItems || [], stickers: s.stickers || [], guides: s.guides || {}, used: s.used || {} };
     } catch (e) {
       return d; // 저장 값이 깨졌으면 처음부터
     }

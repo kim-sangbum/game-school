@@ -1,5 +1,5 @@
 // 게임이 읽어 주는 고정 문장 목록을 모아 JSON으로 쓴다 → dev-korean-tts-generator 스킬로 mp3 생성.
-//  - public/js/data/lines.js 의 문장, 시간표(30일치)에서 만들어지는 안내, 알림장 문장, 국어 정답 설명, 아침 알림장 읽기
+//  - public/js/data/lines.js 의 문장, 시간표(한 학기 100일치)에서 만들어지는 안내, 알림장 문장, 국어 정답 설명, 아침 알림장 읽기
 // 실행: node tools/guide-lines.mjs [출력 경로, 기본 tools/guide-lines.json]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -29,7 +29,7 @@ const walk = (v, key) => {
 walk(LINES);
 for (const pages of Object.values(GUIDES)) pages.forEach((p) => add(p.text)); // 짝꿍 안내 말풍선
 
-for (let day = 1; day <= 30; day++) {
+for (let day = 1; day <= Day.TERM; day++) {
   const sched = Day.schedule(day);
   sched.forEach((s, i) => {
     add(LINES.intro(s));
