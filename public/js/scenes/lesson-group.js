@@ -234,7 +234,7 @@ const LessonGroup = {
     if (!Object.values(this.care).every((c) => c.n >= CARE_NEED && c.t === 0)) return;
     // 다 돌봤다: 화분 한 단계 (같은 날 다시 해도 한 번만)
     const before = G.save.plantStage;
-    if (G.save.plantDay !== G.save.day) {
+    if (!G.replay && G.save.plantDay !== G.save.day) {
       G.save.plantDay = G.save.day;
       G.save.plantStage = Math.min(4, before + 1);
     }

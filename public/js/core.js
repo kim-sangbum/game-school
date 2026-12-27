@@ -27,6 +27,7 @@ const G = {
   pressed: new Map(), // pointerId → 버튼 key
   fx: [],
   toast: null, // { text, t }
+  replay: null, // 지나간 날 활동을 다시 하는 중이면 { day, home: 원래 날짜 } (calendar.js)
   guide: null, // 짝꿍 안내 중이면 { id, i, t, done } (guide.js)
   dayLog: { bonus: false, crossings: 0, route: null }, // 하교 화면 칭찬용 오늘 기록
 };
@@ -60,6 +61,7 @@ const SAVE_KEY = 'hakgyo-ganeun-gil.save.v1';
 function defaultSave() {
   return {
     day: 1,
+    maxDay: 1, // 가 본 날 가운데 가장 뒤 (달력에서 여기까지 다시 할 수 있다)
     totalStars: 0,
     arrivedDay: 0, // 등굣길을 마친 날 (같은 날 다시 시작하면 도착 화면으로)
     doneDay: 0, // 하교까지 마친 날
@@ -87,14 +89,14 @@ const Store = {
       const s = JSON.parse(raw);
       const avatar = { ...d.avatar, ...(s.avatar || {}) };
       avatar.look = { ...Wardrobe.DEFAULT_LOOK, ...((s.avatar && s.avatar.look) || {}) };
-      return { ...d, ...s, avatar, unlockedItems: s.unlockedItems || [], stickers: s.stickers || [], guides: s.guides || {}, used: s.used || {} };
+      return { ...d, ...s, maxDay: Math.max(s.maxDay || 1, s.day || 1), avatar, unlockedItems: s.unlockedItems || [], stickers: s.stickers || [], guides: s.guides || {}, used: s.used || {} };
     } catch (e) {
       return d; // 저장 값이 깨졌으면 처음부터
     }
   },
   persist() {
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(G.save));
+      localStorage.setItem(SAVE_KEY, JSON.stringify(G.replay ? { ...G.save, day: G.replay.home } : G.save));
     } catch (e) {
       /* 저장 공간을 못 쓰는 브라우저: 이번 실행 동안만 유지 */
     }
@@ -352,6 +354,7 @@ const D = {
 
 // ───────────────────────── 장면·일시정지 ─────────────────────────
 function goto(name, arg) {
+  if (G.replay && name !== 'LESSON') Replay.end(); // 다시 하기는 수업 화면 안에서만
   const prev = G.scene;
   if (prev && prev.three) {
     World3D.dispose(prev.three);

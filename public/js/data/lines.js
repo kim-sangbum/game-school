@@ -39,6 +39,10 @@ const LINES = {
   lunchDone: '골고루 다 담았어요! 잘 먹겠습니다',
   homeworkStart: '선생님 말씀을 듣고 알림장에 써요',
   afterNote: '오늘 수업 끝! 집에 갈까요?',
+  calendar: {
+    start: '다시 하고 싶은 날을 눌러요', pick: '하고 싶은 활동을 골라요', today: '오늘은 학교 가기로 시작해요',
+    locked: '아직 안 가 본 날이에요', sure: '한 번 더 누르면 이 날부터 다시 시작해요', done: '다시 해 보기 끝! 참 잘했어요',
+  },
   restart: '한 번 더 누르면 1일째부터 다시 시작해요',
   ask: {
     batchim: '바르게 쓴 낱말을 골라요',

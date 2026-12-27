@@ -25,10 +25,17 @@ Scenes.TITLE = {
     D.button({ id: 'buddy', x: 760, y: 342, w: 460, h: 96, label: `🐶 짝꿍: ${sv.avatar.buddy}`, size: 36, onTap: () => openNameModal('buddy') });
     D.button({ id: 'go', x: 760, y: 470, w: 460, h: 120, label: '🎒 학교 가기', fill: '#ff9f1c', color: '#ffffff', size: 50, onTap: startDay });
     D.button({
-      id: 'sticker-book', x: 760, y: 608, w: 460, h: 96, label: '📖 스티커북', size: 36,
+      id: 'sticker-book', x: 760, y: 608, w: 224, h: 96, label: '📖 스티커북', size: 32,
       onTap: () => {
         Sfx.init();
         goto('STICKER_BOOK', { back: 'TITLE' });
+      },
+    });
+    D.button({
+      id: 'calendar', x: 996, y: 608, w: 224, h: 96, label: '📅 달력', size: 34,
+      onTap: () => {
+        Sfx.init();
+        goto('CALENDAR');
       },
     });
     const sp = Day.special(sv.day);

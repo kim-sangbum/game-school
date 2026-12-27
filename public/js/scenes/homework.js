@@ -238,12 +238,18 @@ Scenes.GAME_OVER = {
 
 /** 새 학기: 별·스티커·옷은 그대로, 날짜·나온 문제·화분만 처음으로 */
 function restartTerm() {
-  Object.assign(G.save, { day: 0, used: {}, arrivedDay: 0, doneDay: 0, todayDay: 0, todayPeriod: 0, bonusDay: 0, englishDay: 0, plantDay: 0, plantStage: 0 });
+  Object.assign(G.save, { used: {}, plantStage: 0 });
+  startFrom(1);
+}
+/** 고른 날부터 다시: 날짜와 「그날 했음」 기록만 바꾼다. 나온 문제는 기억하므로 안 나온 것, 오래된 것부터 나온다 */
+function startFrom(day) {
+  Object.assign(G.save, { day: day - 1, arrivedDay: 0, doneDay: 0, todayDay: 0, todayPeriod: 0, bonusDay: 0, englishDay: 0, plantDay: 0 });
   nextDay();
 }
 
 function nextDay() {
   G.save.day++;
+  G.save.maxDay = Math.max(G.save.maxDay, G.save.day);
   Store.persist();
   G.stars = 0;
   G.dayLog = { bonus: false, crossings: 0, route: null };

@@ -258,6 +258,16 @@ Scenes.LESSON = {
   /** 활동 끝: 스티커 1장, 진행 기록 */
   finish(msg) {
     this.phase = 'result';
+    if (G.replay) {
+      // 지나간 날 다시 하기: 진행은 그대로, 스티커는 아직 없는 기념 스티커만
+      const { special, icon } = this.slot;
+      this.sticker = special && !G.save.stickers.some((s) => s.id === icon) ? School.giveSticker(icon) : null;
+      Fresh.commit();
+      Store.persist();
+      this.msg = LINES.calendar.done;
+      Voice.speak(this.msg);
+      return;
+    }
     this.sticker = School.giveSticker(this.slot.special && this.slot.icon);
     Fresh.commit(); // 끝까지 한 수업의 문제만 나온 것으로 친다 (아래에서 저장)
     G.dayLog.mistakes = G.dayLog.mistakes || {};
@@ -272,6 +282,10 @@ Scenes.LESSON = {
   },
   /** 다음 칸이 같은 장소면 쉬는 시간 카드, 아니면 학교로 나간다 */
   leave() {
+    if (G.replay) {
+      goto('CALENDAR', { day: G.replay.day });
+      return;
+    }
     if (this.index == null) {
       goto('HOMEWORK_NOTE', { done: true }); // 방과후 영어 끝 → 집에 가는 방법 고르기
       return;
@@ -525,9 +539,9 @@ Scenes.LESSON = {
     D.text(`${this.slot.name} 끝!`, 640, 232, { size: 52 }); // 위쪽 118~188은 해금 알림 자리
     D.text(`이번 시간 ⭐ ${G.stars - this.stars0}개`, 640, 296, { size: 34 });
     D.rr(570, 330, 140, 140, 70, '#fff3bf', '#f59f00', 5);
-    D.emoji(this.sticker, 640, 402, 90);
-    D.text(this.slot.special ? '기념 스티커를 받았어요!' : '스티커를 받았어요!', 640, 520, { size: 30, color: '#e76f51' });
-    D.button({ id: 'lesson-next', x: 1000, y: 610, w: 260, h: 96, label: '다음 →', fill: '#06d6a0', color: '#ffffff', size: 38, onTap: () => this.leave() });
+    D.emoji(this.sticker || '👏', 640, 402, 90);
+    D.text(!this.sticker ? '다시 해 보기 성공!' : this.slot.special ? '기념 스티커를 받았어요!' : '스티커를 받았어요!', 640, 520, { size: 30, color: '#e76f51' });
+    D.button({ id: 'lesson-next', x: 1000, y: 610, w: 260, h: 96, label: G.replay ? '📅 달력' : '다음 →', fill: '#06d6a0', color: '#ffffff', size: 38, onTap: () => this.leave() });
   },
 
   renderBreak() {

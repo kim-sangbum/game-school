@@ -589,7 +589,7 @@ function makeKoreanQuiz(level) {
   // 받침 문제의 낱말이 든 문장은 되도록 피해 답이 미리 보이지 않게 한다 (새 문장이 모자라면 그냥 낸다)
   const seen = b.map((q) => q.options[q.answer]);
   const clean = pool.filter((parts) => !seen.some((w) => parts.join('').includes(w)));
-  const list = clean.filter((parts) => Fresh.isNew('dictation', text(parts))).length >= 2 ? clean : pool;
+  const list = clean.filter((parts) => Fresh.fits('dictation', text(parts))).length >= 2 ? clean : pool;
   const dictation = Fresh.pick('dictation', list, 2, text).map((parts) => {
     const cards = U.shuffle([...parts.map((w, i) => ({ w, order: i })), ...dictationTraps(parts, level).map((w) => ({ w, order: -1 }))]);
     return { type: 'dictation', ask: LINES.ask.dictation, parts, cards, join: level === 1 ? '' : ' ', say: text(parts), tip: LINES.tip.dictation, tipVoice: [text(parts), LINES.tip.dictation] };
