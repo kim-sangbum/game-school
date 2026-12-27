@@ -13,6 +13,9 @@ const Fresh = {
     if (!this.now.has(kind)) this.now.set(kind, new Set());
     this.now.get(kind).add(key);
   },
+  isNew(kind, key) {
+    return !(G.save.used[kind] || []).includes(key);
+  },
   /** 정해진 목록에서 n개 */
   pick(kind, list, n, keyOf = String) {
     const used = new Map((G.save.used[kind] || []).map((k, i) => [k, i]));

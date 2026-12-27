@@ -116,12 +116,19 @@ const Day = {
     const batchim = ch >= 0xac00 && ch <= 0xd7a3 && (ch - 0xac00) % 28 !== 0;
     return word + (batchim ? '을' : '를');
   },
-  /** 하교 알림장 쓰기: 내일 준비물 문장과 낱말 카드 (난이도 2부터 「꼭」이 들어간 4장) */
+  /** 주마다 다른 알림장 문장. *는 「준비물+을/를」 카드, 띄어쓰기로 카드를 나눈다 */
+  HOMEWORK: [
+    '내일은 * 가져오세요', '내일 * 챙기세요', '* 꼭 가져오세요', '* 가방에 넣으세요',
+    '내일은 * 꼭 챙기세요', '가방에 * 꼭 넣으세요', '내일 쓸 * 챙기세요', '이름을 쓴 * 가져오세요',
+    '* 미리 가방에 넣으세요', '오늘 저녁에 * 챙기세요', '내일 수업에 * 가져오세요', '* 잊지 말고 가져오세요',
+    '아침에 * 다시 확인하세요', '가족과 함께 * 챙기세요', '자기 전에 * 확인하세요', '깨끗한 * 꼭 가져오세요',
+    '* 빠뜨리지 말고 챙기세요', '내일 아침에 * 챙기세요', '집에서 * 꼭 챙기세요', '마지막으로 * 꼭 확인하세요',
+  ],
+  /** 하교 알림장 쓰기: 내일 준비물 문장과 낱말 카드 (3~4장) */
   homework(day) {
     const item = this.SPECIAL_ITEMS[(day + 1) % 5];
-    const words = ['내일은', this.objParticle(item.name)];
-    if (this.difficulty(day) >= 2) words.push('꼭');
-    words.push('가져오세요');
+    const form = this.HOMEWORK[Math.floor((day - 1) / 5) % this.HOMEWORK.length];
+    const words = form.split(' ').map((w) => (w === '*' ? this.objParticle(item.name) : w));
     return { item, words, sentence: words.join(' ') };
   },
   /** 알림장을 읽어 주는 문장 */

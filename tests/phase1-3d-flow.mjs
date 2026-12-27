@@ -242,7 +242,7 @@ async function doKorean(t, { checks = true } = {}) {
     await t.waitFor('G.scene.solved');
     if (checks && i === 0) {
       await t.check('정답 뒤 받침 설명', "G.scene.quiz[0].tip.includes('받침')");
-      await t.check('정답 설명: 미리 만든 안내 음성으로 읽음', 'Speech.last && Speech.last.src.startsWith("audio/lines/") && Speech.last.text.includes(G.scene.quiz[0].tip.slice(0, 6))');
+      await t.check('정답 설명: 미리 만든 안내 음성으로 읽음', 'Speech.last && Speech.last.src.startsWith("audio/") && G.scene.quiz[0].tipVoice.includes(Speech.last.text)');
       await t.shot('korean-tip', '정답 + 설명');
     }
     if (checks && i === 4 && voice) await t.shot('korean-dictation-done', '받아쓰기 완성');

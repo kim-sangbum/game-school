@@ -45,7 +45,7 @@ Scenes.HOMEWORK_NOTE = {
     return this.choose || this.doneT > 0 ? null : 'homework';
   },
   speakTeacher() {
-    Voice.speak(LINES.hwSpeak(this.hw));
+    Voice.speakAll([LINES.hwStart, this.hw.sentence]);
   },
   update(dt) {
     this.t += dt;
@@ -145,7 +145,7 @@ Scenes.HOMEWORK_NOTE = {
       if (this.filled >= this.hw.words.length) {
         addStar(640, 300);
         this.msg = '알림장을 다 썼어요! 최고!';
-        Voice.speak(LINES.hwDone(this.hw));
+        Voice.speakAll([this.hw.sentence, LINES.hwGood]);
         this.doneT = 2.2;
       }
     } else {

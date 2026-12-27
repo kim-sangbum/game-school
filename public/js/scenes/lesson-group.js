@@ -172,12 +172,11 @@ const LessonGroup = {
 
   // ───────── 교실 정리 ─────────
   startTidy() {
-    const count = TIDY_COUNT[this.diff];
-    const cats = Object.keys(count);
+    const { cats, items: chosen } = makeTidy(this.diff);
     const gap = 60;
     const x0 = 640 - (cats.length * BASKET.w + (cats.length - 1) * gap) / 2;
     this.cells = cats.map((cat, i) => ({ cat, x: x0 + i * (BASKET.w + gap), ...BASKET, label: BASKETS[cat].label, count: 0 }));
-    const items = U.shuffle(cats.flatMap((cat) => U.shuffle(TIDY_ITEMS[cat]).slice(0, count[cat]).map(([e, name]) => ({ e, name, cat }))));
+    const items = U.shuffle(chosen);
     const perRow = Math.ceil(items.length / 2);
     this.foods = items.map((f, i) => {
       const hx = 640 + ((i % perRow) - (perRow - 1) / 2) * 190 - FOOD_SIZE / 2;

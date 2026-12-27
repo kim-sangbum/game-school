@@ -66,6 +66,43 @@ export default async (t) => {
     await t.check('반복 0, 정답·보기·음성 모두 맞음 ' + bad.join(' / '), String(bad.length === 0));
   });
 
+  await t.step('모든 과목 100일 (실제 시간표대로 수업을 열어 문제를 모은다)', async () => {
+    const got = await t.js(`(() => {
+      const keep = { ...G.save }, V = { speak: Voice.speak, speakAll: Voice.speakAll, say: Speech.say };
+      Voice.speak = Voice.speakAll = () => {}; Speech.say = () => true;
+      const bad = new Set(), count = {}, hw = new Set();
+      try {
+        G.save.used = {}; G.save.stickers = []; G.save.todayDay = 0;
+        const seen = new Set();
+        for (let day = 1; day <= 100; day++) {
+          G.save.day = day;
+          const h = Day.homework(day);
+          if (hw.has(h.sentence) || !Speech.has(h.sentence) || h.words.length > 4 || h.words.length < 3) bad.add('homework ' + h.sentence);
+          hw.add(h.sentence);
+          for (const arg of [0, 1, 3, 4, 'en']) {
+            goto('LESSON', arg === 'en' ? { slot: Day.AFTER_ENGLISH } : { index: arg });
+            G.scene.phase = 'play'; G.scene.act('start');
+            for (const [kind, keys] of Fresh.now) for (const k of keys) {
+              count[kind] = (count[kind] || 0) + 1;
+              if (seen.has(kind + k)) bad.add('repeat ' + kind + ' ' + k);
+              seen.add(kind + k);
+            }
+            for (const q of G.scene.quiz && G.scene.game.kind === 'quiz' ? G.scene.quiz : []) {
+              if (q.options && (new Set(q.options).size !== 3 || q.answer < 0)) bad.add('options ' + q.type + q.options);
+              for (const s of [q.ask, ...(q.tipVoice || [])]) if (!Speech.has(Voice.clean(s))) bad.add('voice ' + s);
+              if (q.type === 'dictation' && (!Speech.items[q.say].slow || q.cards.length > 8 || new Set(q.cards.map(c => c.w)).size !== q.cards.length || !q.cards.some(c => c.order < 0))) bad.add('cards ' + q.say);
+              if (q.type === 'spacing' && !q.options.every(o => o.replace(/ /g, '') === q.options[q.answer].replace(/ /g, ''))) bad.add('spacing ' + q.say);
+            }
+            Fresh.commit();
+          }
+        }
+        count.homework = hw.size;
+        count.saveKB = Math.round(JSON.stringify(G.save).length / 1024);
+      } finally { Object.assign(G.save, keep); Voice.speak = V.speak; Voice.speakAll = V.speakAll; Speech.say = V.say; Fresh.begin(); goto('TITLE'); }
+      return { bad: [...bad].slice(0, 15), n: bad.size, count }; })()`);
+    await t.check('반복 0, 보기·음성·카드 모두 맞음 ' + JSON.stringify(got), String(got.n === 0));
+  });
+
   await t.step('나온 문제 기억하기', async () => {
     await t.js("(G.save.used = {}, G.save.day = 1, G.save.todayDay = 0, G.stars = 0, goto('LESSON', { index: 1 }), true)");
     await tap(t, 'lesson-start');
@@ -97,6 +134,25 @@ export default async (t) => {
       await sleep(250);
       await t.shot(name, name);
     }
+    // 국어·영어 단계별 화면: [날, 문제 종류, 영어인지]
+    for (const [day, type, en] of [[1, 'spacing'], [21, 'batchim'], [41, 'dictation'], [61, 'batchim'], [81, 'dictation'], [83, 'spacing'], [99, 'batchim'], [45, 'upper', 1], [62, 'word', 1]]) {
+      await t.js(`(G.save.day = ${day}, goto('LESSON', ${en ? '{ slot: Day.AFTER_ENGLISH }' : '{ index: 0 }'}), (() => { const q = G.scene.quiz; const i = q.findIndex(x => (x.mode || x.type) === '${type}'); if (i > 0) q.unshift(q.splice(i, 1)[0]); })(), G.scene.start(), true)`);
+      await sleep(250);
+      await t.shot(`${type}-day${day}`, `${day}일째 ${type}`);
+      if (type === 'batchim') {
+        await tap(t, 'opt-' + (await t.js('G.scene.quiz[0].answer')));
+        await t.shot(`${type}-day${day}-solved`, '정답 설명');
+      }
+    }
+    await t.js("(G.save.day = 1, goto('LESSON', { index: 4 }), G.scene.start(), true)");
+    await sleep(250);
+    await t.shot('lunch', '급식');
+    await t.js("(G.save.day = 82, goto('LESSON', { index: 3 }), G.scene.start(), true)");
+    await sleep(250);
+    await t.shot('tidy', '교실 정리 3단계');
+    await t.js("(G.save.day = 65, goto('HOMEWORK_NOTE'), true)");
+    await sleep(400);
+    await t.shot('homework', '알림장 13주');
     await t.js("(G.save.day = 47, goto('GAME_OVER', { already: true }), true)");
     await sleep(300);
     await t.shot('over', '한 학기 막대');

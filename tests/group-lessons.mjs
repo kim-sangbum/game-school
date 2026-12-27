@@ -72,7 +72,7 @@ export default async (t) => {
           if (q.swatches.filter(s => s.join() === want.join()).length !== 1 || q.swatches[q.answer].join() !== want.join()) return false;
         }
         return true; })()`);
-      await t.check('종이접기: 카드 4장이 섞여 나옴', "[...Array(300)].every(() => makeArtQuiz(3).every(q => q.cards.map(c => c.order).sort().join() === '0,1,2,3' && q.cards.some((c, i) => c.order !== i)))");
+      await t.check('종이접기: 카드 4장이 섞여 나옴', "[...Array(300)].every(() => makeArtQuiz(3).slice(0, 1).every(q => q.type === 'fold' && q.cards.map(c => c.order).sort().join() === '0,1,2,3' && q.cards.some((c, i) => c.order !== i)))");
       await t.check('연극: 같은 동작이 이어지지 않음', '[...Array(300)].every(() => [1, 2, 3].every(d => makeDrama(d).every(s => s.length === d + 2 && s.every((v, i) => v !== s[i - 1]))))');
     });
   }

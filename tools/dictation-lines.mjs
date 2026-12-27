@@ -8,11 +8,9 @@ import vm from 'node:vm';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const src = readFileSync(root + 'public/js/data/korean.js', 'utf8');
 const ctx = {};
-vm.runInNewContext(`${src}\nthis.KOREAN = KOREAN;`, ctx);
+vm.runInNewContext(`${src}\nthis.KOREAN = KOREAN; this.text = dictationText;`, ctx);
 const lines = [];
-for (const diff of [1, 2, 3]) {
-  for (const [parts] of ctx.KOREAN.dictation[diff]) lines.push(parts.join(diff === 1 ? '' : ' '));
-}
+for (const [level, list] of Object.entries(ctx.KOREAN.dictation)) for (const parts of list) lines.push(ctx.text(parts, level));
 const out = process.argv[2] || root + 'tools/dictation-lines.json';
 writeFileSync(out, JSON.stringify(lines, null, 1) + '\n', 'utf8');
 console.log(JSON.stringify({ ok: true, lines: lines.length, out }));

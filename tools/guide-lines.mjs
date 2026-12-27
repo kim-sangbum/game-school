@@ -10,7 +10,7 @@ const load = (f) => readFileSync(root + 'public/js/' + f, 'utf8');
 const ctx = { window: {} };
 vm.createContext(ctx);
 for (const f of ['data/neighborhood.js', 'data/lines.js', 'data/guide.js', 'day.js', 'data/korean.js', 'data/group.js']) vm.runInContext(load(f), ctx);
-vm.runInContext('this.LINES = LINES; this.GUIDES = GUIDES; this.Day = Day; this.KOREAN = KOREAN; this.artTips = [...PAINTS.map((p) => symTip(p.name)), SYM_TIP2, ...FOLDS.map((f) => foldTip(f.name))];', ctx);
+vm.runInContext('this.LINES = LINES; this.GUIDES = GUIDES; this.Day = Day; this.KOREAN = KOREAN; this.spacingAnswer = spacingAnswer; this.batchimSay = batchimSay; this.artTips = [...PAINTS.map((p) => symTip(p.name)), SYM_TIP2, ...FOLDS.map((f) => foldTip(f.name))];', ctx);
 const { LINES, GUIDES, Day, KOREAN } = ctx;
 
 // Voice.clean과 같게: 그림 글자 빼고 빈칸 정리
@@ -40,18 +40,18 @@ for (let day = 1; day <= Day.TERM; day++) {
     if (next) add(LINES.breakNext(next));
   });
   const hw = Day.homework(day);
-  add(LINES.hwSpeak(hw));
-  add(LINES.hwDone(hw));
+  add(hw.sentence);
   add(Day.noteSpeech(day));
 }
 add(LINES.intro(Day.AFTER_ENGLISH)); // 방과후 영어
 add(LINES.done(Day.AFTER_ENGLISH));
-// 국어 정답 설명 (정답 + 설명)
-for (const d of [1, 2, 3]) {
-  for (const [, prompt, ans, , , tip] of KOREAN.batchim[d]) add(LINES.correct({ say: prompt ? prompt.replace('___', ans) : ans, tip }));
-  for (const [, ans, , , tip] of KOREAN.spacing[d]) add(LINES.correct({ say: ans, tip }));
-  for (const [parts] of KOREAN.dictation[d]) add(LINES.correct({ say: parts.join(d === 1 ? '' : ' '), tip: '받아쓰기 성공! 받침을 잘 들었어요' }));
+// 국어 정답 읽기와 설명 (받아쓰기 정답은 audio/dictation의 파일을 그대로 쓴다)
+for (const rows of Object.values(KOREAN.batchim)) for (const [, prompt, ans] of rows) add(ctx.batchimSay(prompt, ans));
+for (const src of Object.values(KOREAN.spacing).flat()) {
+  add(ctx.spacingAnswer(src));
+  for (const [, j] of src.matchAll(/\+([가-힣]+)/g)) add(LINES.tip.josa(j));
 }
+for (const [, ans] of KOREAN.meaning) add(ans);
 
 ctx.artTips.forEach(add); // 미술 정답 설명
 

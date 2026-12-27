@@ -62,7 +62,7 @@ const LINES = {
     sym1: '오른쪽은 무슨 색일까요?',
     sym2: '빈칸에 올 색을 골라요',
     fold: '접는 순서대로 눌러요',
-    english: { listen: '잘 듣고 글자를 골라요', lower: '짝꿍 소문자를 골라요', pic: '그림의 첫 글자를 골라요' },
+    english: { listen: '잘 듣고 글자를 골라요', lower: '짝꿍 소문자를 골라요', upper: '짝꿍 대문자를 골라요', word: '낱말을 듣고 그림을 골라요', pic: '그림의 첫 글자를 골라요' },
   },
   place: { class: '우리 교실', playground: '운동장', gym: '체육관', av: '시청각실', cafeteria: '식당' },
   intro: (slot) => `${slotName(slot)} 시간이에요!`,
@@ -70,7 +70,20 @@ const LINES = {
   breakNext: (next) => `쉬는 시간이에요. 다음은 ${slotName(next)}`,
   next: (slot) => `다음은 ${slot.name}! ${LINES.place[slot.place]}${ro(LINES.place[slot.place])} 가요`,
   notNow: (slot) => `지금은 ${slot.name} 시간이에요`,
-  hwSpeak: (hw) => `알림장에 쓰세요. ${hw.sentence}`,
-  hwDone: (hw) => `${hw.sentence}. 잘 썼어요!`,
+  hwStart: '알림장에 쓰세요.',
+  hwGood: '잘 썼어요!',
+  // 국어 정답 설명: 정답을 읽은 뒤 이어서 읽는다. ㅊ 같은 글자는 음성이 틀리게 읽을 수 있어 이름으로 쓴다
+  tip: {
+    batchim: Object.fromEntries(
+      Object.entries({
+        'ㄱ': '기역', 'ㄲ': '쌍기역', 'ㄳ': '기역 시옷', 'ㄴ': '니은', 'ㄵ': '니은 지읒', 'ㄶ': '니은 히읗', 'ㄷ': '디귿', 'ㄹ': '리을', 'ㄺ': '리을 기역',
+        'ㄻ': '리을 미음', 'ㄼ': '리을 비읍', 'ㄾ': '리을 티읕', 'ㅀ': '리을 히읗', 'ㅁ': '미음', 'ㅂ': '비읍', 'ㅄ': '비읍 시옷', 'ㅅ': '시옷', 'ㅆ': '쌍시옷',
+        'ㅇ': '이응', 'ㅈ': '지읒', 'ㅊ': '치읓', 'ㅋ': '키읔', 'ㅌ': '티읕', 'ㅍ': '피읖', 'ㅎ': '히읗',
+      }).map(([jong, name]) => [jong, `${name} 받침으로 써요`]),
+    ),
+    josa: (j) => `'${j}'${(j.charCodeAt(j.length - 1) - 0xac00) % 28 ? '은' : '는'} 앞말에 붙여 써요`,
+    meaning: '띄어 쓰는 곳이 바뀌면 뜻이 달라져요',
+    dictation: '받아쓰기 성공! 받침을 잘 들었어요',
+  },
   correct: (q) => (q.say ? `${q.say}. ${q.tip}` : q.tip),
 };

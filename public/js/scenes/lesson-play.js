@@ -11,10 +11,13 @@ const BALL_R = 40;
 const BALLS = ['⚽', '🏀', '🏐', '🎾'];
 
 const FOODS = {
-  rice: [['🍚', '밥']],
-  soup: [['🍲', '된장국'], ['🥣', '미역국']],
-  side: [['🥬', '김치'], ['🍳', '달걀말이'], ['🥦', '브로콜리'], ['🍗', '닭다리'], ['🐟', '생선구이'], ['🥕', '당근볶음']],
-  dessert: [['🍎', '사과'], ['🍊', '귤'], ['🍌', '바나나']],
+  rice: [['🍚', '밥'], ['🍛', '카레밥'], ['🍙', '주먹밥']],
+  soup: [['🍲', '된장국'], ['🥣', '미역국'], ['🥘', '김칫국']],
+  side: [
+    ['🥬', '김치'], ['🍳', '달걀말이'], ['🥦', '브로콜리'], ['🍗', '닭다리'], ['🐟', '생선구이'], ['🥕', '당근볶음'], ['🥒', '오이무침'],
+    ['🍄', '버섯볶음'], ['🥔', '감자조림'], ['🌽', '옥수수'], ['🍖', '갈비'], ['🍤', '새우튀김'], ['🍆', '가지나물'], ['🥩', '불고기'],
+  ],
+  dessert: [['🍎', '사과'], ['🍊', '귤'], ['🍌', '바나나'], ['🍇', '포도'], ['🍓', '딸기'], ['🍉', '수박'], ['🍑', '복숭아'], ['🍐', '배']],
 };
 const TRAY = { x: 330, y: 110, w: 620, h: 430 };
 const CELLS = {
@@ -98,11 +101,9 @@ const LessonPlay = {
   // ───────── 급식: 식판 담기 ─────────
   startLunch() {
     const pickF = (cat, n) => U.shuffle(FOODS[cat]).slice(0, n).map(([e, name]) => ({ e, name, cat }));
-    const foods = {
-      1: [...pickF('rice', 1), ...pickF('soup', 1), ...pickF('side', 1)],
-      2: [...pickF('rice', 1), ...pickF('soup', 1), ...pickF('side', 4)],
-      3: [...pickF('rice', 1), ...pickF('soup', 1), ...pickF('side', 3), ...pickF('dessert', 1)],
-    }[this.diff];
+    const [sides, desserts] = { 1: [1, 0], 2: [4, 0], 3: [3, 1] }[this.diff];
+    // 같은 식단은 다시 나오지 않는다
+    const foods = Fresh.make('menu', () => [...pickF('rice', 1), ...pickF('soup', 1), ...pickF('side', sides), ...pickF('dessert', desserts)], (list) => list.map((f) => f.name).sort().join());
     this.cells = Object.entries(CELLS).filter(([k]) => k !== 'dessert' || this.diff === 3).map(([k, c]) => ({ ...c, cat: k, count: 0 }));
     if (this.diff < 3) {
       // 후식 칸이 없으면 밥·국 칸을 넓힌다

@@ -9,8 +9,8 @@ export default async (t) => {
   await t.waitFor("G.state === 'TITLE' && World3D.ok && !!G.scene.three", { timeout: 10000 });
   await t.js("(Object.keys(GUIDES).forEach(id => { G.save.guides[id] = true; }), Store.persist(), true)"); // 짝꿍 안내는 guide.mjs에서 시험한다
   await t.step('금요일 준비물: 실내화', async () => {
-    await t.check('난이도 2 금요일 가방에 실내화, 수요일은 관찰 공책', "Day.neededItems(10).some(i => i.name === '실내화') && Day.neededItems(8).some(i => i.name === '관찰 공책')");
-    await t.check('목요일 알림장 문장과 음성', "Day.homework(4).sentence === '내일은 실내화를 가져오세요' && Speech.has(LINES.hwSpeak(Day.homework(4)))");
+    await t.check('난이도 2 금요일 가방에 실내화, 수요일은 관찰 공책', "Day.neededItems(45).some(i => i.name === '실내화') && Day.neededItems(43).some(i => i.name === '관찰 공책')");
+    await t.check('목요일 알림장 문장과 음성', "Day.homework(4).sentence === '내일은 실내화를 가져오세요' && Speech.has(Day.homework(4).sentence) && Speech.has(LINES.hwStart)");
   });
   await t.step('걸어서 시청각실 → 연극', async () => {
     await t.js("(G.save.day = 5, G.save.todayDay = 5, G.save.todayPeriod = 3, goto('SCHOOL', { from: Day.schedule(5)[2].place }), true)");

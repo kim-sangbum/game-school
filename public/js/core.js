@@ -163,6 +163,7 @@ const Speech = {
         if (!res.ok) return;
         const items = (await res.json()).items || {};
         for (const [text, it] of Object.entries(items)) {
+          if (!it.slow && this.items[text] && this.items[text].slow) continue; // 받아쓰기에도 있는 말은 느린 음성이 있는 쪽을 쓴다
           this.items[text] = { normal: `audio/${bank}/${it.normal}`, slow: it.slow ? `audio/${bank}/${it.slow}` : null };
         }
       } catch (e) {

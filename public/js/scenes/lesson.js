@@ -36,7 +36,7 @@ const School = {
 
 // 문제 데이터: 국어 js/data/korean.js, 수학 js/data/math.js, 놀이는 lesson-play.js
 const LESSON_GAMES = {
-  korean: { kind: 'quiz', title: '국어 — 받침·띄어쓰기·받아쓰기', sub: '잘 보고, 잘 듣고, 바르게 써요', make: makeKoreanQuiz },
+  korean: { kind: 'quiz', title: '국어 — 받침·띄어쓰기·받아쓰기', sub: '잘 보고, 잘 듣고, 바르게 써요', make: () => makeKoreanQuiz(Day.level(G.save.day)) },
   'math-calc': { kind: 'quiz', title: '수학 — 계산', sub: '덧셈·뺄셈을 해요', make: () => makeMathQuiz('calc', Day.level(G.save.day)) },
   'math-clock': { kind: 'quiz', title: '수학 — 시계 보기', sub: '바늘 시계를 읽어요', make: () => makeMathQuiz('clock', Day.level(G.save.day)) },
   'math-shape': { kind: 'quiz', title: '수학 — 모양', sub: '○ △ □ 모양을 찾아요', make: () => makeMathQuiz('shape', Day.level(G.save.day)) },
@@ -46,7 +46,7 @@ const LESSON_GAMES = {
   tidy: { kind: 'tidy', title: '바른 생활 — 교실 정리', sub: LINES.ask.tidy },
   care: { kind: 'care', title: '슬기로운 생활 — 돌봄', sub: LINES.ask.care },
   art: { kind: 'quiz', title: '미술 — 색과 종이접기', sub: '똑같은 짝을 찾고 순서를 맞춰요', make: makeArtQuiz },
-  english: { kind: 'quiz', title: '방과후 영어 — 알파벳', sub: '듣고, 보고, 글자를 찾아요', make: makeEnglishQuiz },
+  english: { kind: 'quiz', title: '방과후 영어 — 알파벳', sub: '듣고, 보고, 글자를 찾아요', make: () => makeEnglishQuiz(Day.level(G.save.day)) },
   drama: { kind: 'drama', title: '연극 — 따라 하기', sub: '보고 똑같이 해 봐요', make: makeDrama },
 };
 /** 활동 종류별 함수 이름 (lesson.js, lesson-play.js, lesson-group.js에 있다) */
@@ -424,7 +424,7 @@ Scenes.LESSON = {
       D.text(q.letter + ' ' + q.letter.toLowerCase(), 460, 205, { size: 130, ...white });
       D.rr(690, 106, 200, 200, 26, '#ffffff', '#2b2d42', 4);
       D.emoji(q.pic, 790, 212, 130);
-    } else if (q.mode === 'listen') {
+    } else if (q.mode === 'listen' || q.mode === 'word') {
       D.button({
         id: 'eng-listen', x: 510, y: 120, w: 260, h: 220, fill: '#ffd166',
         draw: (x, y) => {
@@ -435,6 +435,8 @@ Scenes.LESSON = {
       });
     } else if (q.mode === 'lower') {
       D.text(q.letter, 640, 225, { size: 200, ...white });
+    } else if (q.mode === 'upper') {
+      D.text(q.letter.toLowerCase(), 640, 215, { size: 200, ...white });
     } else {
       D.rr(540, 92, 200, 190, 26, '#ffffff', '#2b2d42', 4);
       D.emoji(q.pic, 640, 192, 130);
@@ -444,7 +446,7 @@ Scenes.LESSON = {
     const gap = 80;
     q.options.forEach((opt, i) => {
       const x = 640 - (3 * w + 2 * gap) / 2 + i * (w + gap);
-      this.optButton('opt-' + i, i, x, 424, w, 160, opt, opt.length > 1 ? 76 : 100, () => this.pick(i, x + w / 2, 504), i === q.answer);
+      this.optButton('opt-' + i, i, x, 424, w, 160, opt, q.mode === 'word' ? 110 : opt.length > 1 ? 76 : 100, () => this.pick(i, x + w / 2, 504), i === q.answer);
     });
   },
 

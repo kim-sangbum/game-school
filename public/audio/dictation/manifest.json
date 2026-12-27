@@ -43,6 +43,166 @@
    "normal": "247f95e0efc6.mp3",
    "slow": "7203635b0ba6.mp3"
   },
+  "숟가락": {
+   "spoken": "숟가락",
+   "normal": "834f36b8e66e.mp3",
+   "slow": "0b81d2edf750.mp3"
+  },
+  "젓가락": {
+   "spoken": "젓가락",
+   "normal": "242600416140.mp3",
+   "slow": "8527dd8e66ab.mp3"
+  },
+  "빗자루": {
+   "spoken": "빗자루",
+   "normal": "932245cfd185.mp3",
+   "slow": "571e9eadaaa8.mp3"
+  },
+  "꽃밭": {
+   "spoken": "꽃밭",
+   "normal": "1e99b80938ce.mp3",
+   "slow": "dbbd6d1264f4.mp3"
+  },
+  "꽃잎": {
+   "spoken": "꽃잎",
+   "normal": "33f626a0bd30.mp3",
+   "slow": "b6da77791423.mp3"
+  },
+  "숫자": {
+   "spoken": "숫자",
+   "normal": "98702383a8da.mp3",
+   "slow": "99378c2f5eae.mp3"
+  },
+  "햇빛": {
+   "spoken": "햇빛",
+   "normal": "826260e801e6.mp3",
+   "slow": "a5bbf03cbfa8.mp3"
+  },
+  "밥솥": {
+   "spoken": "밥솥",
+   "normal": "b5079af243e1.mp3",
+   "slow": "d19012019ebf.mp3"
+  },
+  "책상": {
+   "spoken": "책상",
+   "normal": "5970f0ddb2bf.mp3",
+   "slow": "ffff03b84e46.mp3"
+  },
+  "학교": {
+   "spoken": "학교",
+   "normal": "3678feb92371.mp3",
+   "slow": "c31ecaf32eeb.mp3"
+  },
+  "수박": {
+   "spoken": "수박",
+   "normal": "f64622a32597.mp3",
+   "slow": "b48d75d3c310.mp3"
+  },
+  "가족": {
+   "spoken": "가족",
+   "normal": "9d11b8b56230.mp3",
+   "slow": "fc00523ec8ef.mp3"
+  },
+  "약속": {
+   "spoken": "약속",
+   "normal": "9e91819400a0.mp3",
+   "slow": "b0816a5f7705.mp3"
+  },
+  "떡국": {
+   "spoken": "떡국",
+   "normal": "28b331db58bd.mp3",
+   "slow": "8a00696bf5e1.mp3"
+  },
+  "국수": {
+   "spoken": "국수",
+   "normal": "b52b8f1785b5.mp3",
+   "slow": "34f872307b74.mp3"
+  },
+  "박수": {
+   "spoken": "박수",
+   "normal": "051275cdecd4.mp3",
+   "slow": "6ca51fe3a3ba.mp3"
+  },
+  "호박": {
+   "spoken": "호박",
+   "normal": "d2c90d9b2478.mp3",
+   "slow": "b046c41bc796.mp3"
+  },
+  "치약": {
+   "spoken": "치약",
+   "normal": "f5b03323ae30.mp3",
+   "slow": "762097b1a186.mp3"
+  },
+  "축구": {
+   "spoken": "축구",
+   "normal": "46cb1ed6dbb8.mp3",
+   "slow": "b0df4d566562.mp3"
+  },
+  "목도리": {
+   "spoken": "목도리",
+   "normal": "09c9a0e684cb.mp3",
+   "slow": "83b2cd2b2bf3.mp3"
+  },
+  "입술": {
+   "spoken": "입술",
+   "normal": "8a443adb6ddb.mp3",
+   "slow": "088f4b8d6c60.mp3"
+  },
+  "손톱": {
+   "spoken": "손톱",
+   "normal": "3383d4937766.mp3",
+   "slow": "db6908d28935.mp3"
+  },
+  "발톱": {
+   "spoken": "발톱",
+   "normal": "9a17c59d88b8.mp3",
+   "slow": "8abdd73c208d.mp3"
+  },
+  "지갑": {
+   "spoken": "지갑",
+   "normal": "6fba1cf8b1fd.mp3",
+   "slow": "d1e472d29f1d.mp3"
+  },
+  "장갑": {
+   "spoken": "장갑",
+   "normal": "1fe981a0707a.mp3",
+   "slow": "f3c604df35e8.mp3"
+  },
+  "김밥": {
+   "spoken": "김밥",
+   "normal": "b6df463a8c76.mp3",
+   "slow": "0b05ab03d8df.mp3"
+  },
+  "앞치마": {
+   "spoken": "앞치마",
+   "normal": "594c31bf8238.mp3",
+   "slow": "5e54660e65f7.mp3"
+  },
+  "옆집": {
+   "spoken": "옆집",
+   "normal": "f33742a2efeb.mp3",
+   "slow": "9bbf55afe3ea.mp3"
+  },
+  "숲길": {
+   "spoken": "숲길",
+   "normal": "52a7dff43b1c.mp3",
+   "slow": "0d745cf6cd54.mp3"
+  },
+  "돗자리": {
+   "spoken": "돗자리",
+   "normal": "8bb54105f2ab.mp3",
+   "slow": "3880967af5e0.mp3"
+  },
+  "촛불": {
+   "spoken": "촛불",
+   "normal": "b6c553a28413.mp3",
+   "slow": "9415f2625f13.mp3"
+  },
+  "늦잠": {
+   "spoken": "늦잠",
+   "normal": "0c2d4036821f.mp3",
+   "slow": "49031e5eb8d5.mp3"
+  },
   "닭이 울어요": {
    "spoken": "닭이 울어요",
    "normal": "f2041d550691.mp3",
@@ -73,10 +233,175 @@
    "normal": "7753c9981179.mp3",
    "slow": "e21018ce2600.mp3"
   },
-  "동화책을 재미있게 읽었어요": {
-   "spoken": "동화책을, 재미있게 읽었어요",
-   "normal": "0f969884ca97.mp3",
-   "slow": "32d86157a85c.mp3"
+  "밥을 먹어요": {
+   "spoken": "밥을 먹어요",
+   "normal": "f3cf69e2a4e1.mp3",
+   "slow": "fd18fbef03ae.mp3"
+  },
+  "책을 읽어요": {
+   "spoken": "책을 읽어요",
+   "normal": "a747e689000c.mp3",
+   "slow": "cc0fc4a6d507.mp3"
+  },
+  "문을 닫아요": {
+   "spoken": "문을 닫아요",
+   "normal": "7d037608af0e.mp3",
+   "slow": "5ce7d42288d4.mp3"
+  },
+  "창문을 열어요": {
+   "spoken": "창문을 열어요",
+   "normal": "4fd8089229da.mp3",
+   "slow": "ec9c4c1506e9.mp3"
+  },
+  "손을 잡아요": {
+   "spoken": "손을 잡아요",
+   "normal": "8813ff27fa45.mp3",
+   "slow": "724c7ca9f080.mp3"
+  },
+  "짝꿍이 웃어요": {
+   "spoken": "짝꿍이 웃어요",
+   "normal": "009b8e9ce710.mp3",
+   "slow": "65c233bd749c.mp3"
+  },
+  "신발을 찾아요": {
+   "spoken": "신발을 찾아요",
+   "normal": "45fb4ad2676f.mp3",
+   "slow": "8e980885a859.mp3"
+  },
+  "길을 걸어요": {
+   "spoken": "길을 걸어요",
+   "normal": "11cd8d4ba6b7.mp3",
+   "slow": "3828c94ea1f8.mp3"
+  },
+  "서랍에 넣어요": {
+   "spoken": "서랍에 넣어요",
+   "normal": "cdcd390b79ba.mp3",
+   "slow": "8e40360cfae3.mp3"
+  },
+  "꽃을 심어요": {
+   "spoken": "꽃을 심어요",
+   "normal": "4757bd45039f.mp3",
+   "slow": "1b3be3c6ca3a.mp3"
+  },
+  "양말을 신어요": {
+   "spoken": "양말을 신어요",
+   "normal": "0ae3fee3c476.mp3",
+   "slow": "43e73bc49289.mp3"
+  },
+  "연필을 깎아요": {
+   "spoken": "연필을 깎아요",
+   "normal": "afae15557a52.mp3",
+   "slow": "a5be7e2c0769.mp3"
+  },
+  "바닥을 닦아요": {
+   "spoken": "바닥을 닦아요",
+   "normal": "6a0abef96198.mp3",
+   "slow": "801ccdf09346.mp3"
+  },
+  "끈을 묶어요": {
+   "spoken": "끈을 묶어요",
+   "normal": "bbd28037de52.mp3",
+   "slow": "4ce9f5c788c0.mp3"
+  },
+  "반죽을 섞어요": {
+   "spoken": "반죽을 섞어요",
+   "normal": "a27f1e0dd35e.mp3",
+   "slow": "12db016c30a6.mp3"
+  },
+  "블록을 쌓아요": {
+   "spoken": "블록을 쌓아요",
+   "normal": "151bdc12f078.mp3",
+   "slow": "9b2971db2c0f.mp3"
+  },
+  "산이 높아요": {
+   "spoken": "산이 높아요",
+   "normal": "2d70530615bc.mp3",
+   "slow": "551badff57da.mp3"
+  },
+  "물이 깊어요": {
+   "spoken": "물이 깊어요",
+   "normal": "8554f0586f81.mp3",
+   "slow": "8ac6fe9049bc.mp3"
+  },
+  "사람이 많아요": {
+   "spoken": "사람이 많아요",
+   "normal": "488602c29778.mp3",
+   "slow": "295cd6a9e2ec.mp3"
+  },
+  "기분이 좋아요": {
+   "spoken": "기분이 좋아요",
+   "normal": "a9298c4fc21d.mp3",
+   "slow": "5eb8ec3ae7c6.mp3"
+  },
+  "구름이 없어요": {
+   "spoken": "구름이 없어요",
+   "normal": "491d0eddca85.mp3",
+   "slow": "4d4aada22741.mp3"
+  },
+  "물이 맑아요": {
+   "spoken": "물이 맑아요",
+   "normal": "a7be4ac55f89.mp3",
+   "slow": "af2bc70a76c9.mp3"
+  },
+  "들판이 넓어요": {
+   "spoken": "들판이 넓어요",
+   "normal": "e2583ad6fc59.mp3",
+   "slow": "67bc256954f6.mp3"
+  },
+  "낙엽을 밟아요": {
+   "spoken": "낙엽을 밟아요",
+   "normal": "429f7e8d85db.mp3",
+   "slow": "e589a0625f93.mp3"
+  },
+  "달걀을 삶아요": {
+   "spoken": "달걀을 삶아요",
+   "normal": "e734fffa42fe.mp3",
+   "slow": "74ecb2fcd3a8.mp3"
+  },
+  "집에 있어요": {
+   "spoken": "집에 있어요",
+   "normal": "1b868c20322a.mp3",
+   "slow": "d887dfc8b2f5.mp3"
+  },
+  "숲에 들어가요": {
+   "spoken": "숲에 들어가요",
+   "normal": "2dc1b47b1add.mp3",
+   "slow": "8495739563ca.mp3"
+  },
+  "눈을 감아요": {
+   "spoken": "눈을 감아요",
+   "normal": "2673b832d72c.mp3",
+   "slow": "0ba72c08558e.mp3"
+  },
+  "선물을 받아요": {
+   "spoken": "선물을 받아요",
+   "normal": "f2ac8d1537a0.mp3",
+   "slow": "17f17d85bb6e.mp3"
+  },
+  "짐을 들어요": {
+   "spoken": "짐을 들어요",
+   "normal": "2d10801da515.mp3",
+   "slow": "9395dd585e11.mp3"
+  },
+  "옷을 접어요": {
+   "spoken": "옷을 접어요",
+   "normal": "52887bcf272d.mp3",
+   "slow": "5c514f44abcb.mp3"
+  },
+  "강물이 얼어요": {
+   "spoken": "강물이 얼어요",
+   "normal": "b186f0fd4a9f.mp3",
+   "slow": "18d1fafbca32.mp3"
+  },
+  "별이 떨어져요": {
+   "spoken": "별이 떨어져요",
+   "normal": "73b7c0c6ec55.mp3",
+   "slow": "bd2e3fdee4eb.mp3"
+  },
+  "눈이 녹아요": {
+   "spoken": "눈이 녹아요",
+   "normal": "3168466f8617.mp3",
+   "slow": "870808c199b6.mp3"
   },
   "하늘이 정말 맑아요": {
    "spoken": "하늘이, 정말 맑아요",
@@ -98,10 +423,585 @@
    "normal": "c974fdcce2e2.mp3",
    "slow": "49af292e5fe2.mp3"
   },
+  "나는 책을 읽어요": {
+   "spoken": "나는, 책을 읽어요",
+   "normal": "07d7af5c09c1.mp3",
+   "slow": "b2f1a77e27fd.mp3"
+  },
+  "동생이 밥을 먹어요": {
+   "spoken": "동생이, 밥을 먹어요",
+   "normal": "9d6983ea5ef4.mp3",
+   "slow": "660f691b0d20.mp3"
+  },
+  "친구와 손을 잡아요": {
+   "spoken": "친구와, 손을 잡아요",
+   "normal": "b495ab87d808.mp3",
+   "slow": "e2869be0eae7.mp3"
+  },
+  "엄마가 옷을 입어요": {
+   "spoken": "엄마가, 옷을 입어요",
+   "normal": "a753fa551e98.mp3",
+   "slow": "3da7861fcb5b.mp3"
+  },
+  "아빠가 문을 닫아요": {
+   "spoken": "아빠가, 문을 닫아요",
+   "normal": "9e7171c9364d.mp3",
+   "slow": "feaedea36bba.mp3"
+  },
+  "언니가 끈을 묶어요": {
+   "spoken": "언니가, 끈을 묶어요",
+   "normal": "8e8037c6d3ce.mp3",
+   "slow": "933a9b8ce669.mp3"
+  },
+  "산에 눈이 쌓여요": {
+   "spoken": "산에, 눈이 쌓여요",
+   "normal": "ce71dcbce07a.mp3",
+   "slow": "d646cad61551.mp3"
+  },
+  "숲에 꽃이 피었어요": {
+   "spoken": "숲에, 꽃이 피었어요",
+   "normal": "ced53d5bfc96.mp3",
+   "slow": "d6ce8fbfa8da.mp3"
+  },
+  "공원에 사람이 많아요": {
+   "spoken": "공원에, 사람이 많아요",
+   "normal": "464c669efaed.mp3",
+   "slow": "f3ff8d4315db.mp3"
+  },
+  "밤에 별이 떠요": {
+   "spoken": "밤에, 별이 떠요",
+   "normal": "ceff86c84a3b.mp3",
+   "slow": "2003fae21bca.mp3"
+  },
+  "연못에 얼음이 얼어요": {
+   "spoken": "연못에, 얼음이 얼어요",
+   "normal": "087cc7dbebdf.mp3",
+   "slow": "49d716baf2f2.mp3"
+  },
+  "시장에 사람이 없어요": {
+   "spoken": "시장에, 사람이 없어요",
+   "normal": "618d8f1a5d47.mp3",
+   "slow": "84681bd56492.mp3"
+  },
+  "책상에 책을 놓아요": {
+   "spoken": "책상에, 책을 놓아요",
+   "normal": "e96cbe23f2b3.mp3",
+   "slow": "5cb2c046710a.mp3"
+  },
+  "신발을 벗고 앉아요": {
+   "spoken": "신발을, 벗고 앉아요",
+   "normal": "5c314471ae4b.mp3",
+   "slow": "d9c9b1747dab.mp3"
+  },
+  "바람이 많이 불어요": {
+   "spoken": "바람이, 많이 불어요",
+   "normal": "a0bab6889609.mp3",
+   "slow": "068c972c5558.mp3"
+  },
+  "우산을 들고 걸어요": {
+   "spoken": "우산을, 들고 걸어요",
+   "normal": "35a882c568a7.mp3",
+   "slow": "9d3d5e811324.mp3"
+  },
+  "냇물이 아주 맑아요": {
+   "spoken": "냇물이, 아주 맑아요",
+   "normal": "1e05de22bd40.mp3",
+   "slow": "92c3c126176a.mp3"
+  },
+  "엄마 손을 잡아요": {
+   "spoken": "엄마, 손을 잡아요",
+   "normal": "7dd749e212e9.mp3",
+   "slow": "1197addb9088.mp3"
+  },
+  "빵을 같이 먹어요": {
+   "spoken": "빵을, 같이 먹어요",
+   "normal": "f6e085045bef.mp3",
+   "slow": "e68a686a7a73.mp3"
+  },
+  "감을 깎아 먹어요": {
+   "spoken": "감을, 깎아 먹어요",
+   "normal": "e61f01bbfb93.mp3",
+   "slow": "aa7e892d6b46.mp3"
+  },
+  "달걀을 삶아 먹어요": {
+   "spoken": "달걀을, 삶아 먹어요",
+   "normal": "7eeaf18abbc3.mp3",
+   "slow": "cbf20dbefae8.mp3"
+  },
+  "의자에 앉아 있어요": {
+   "spoken": "의자에, 앉아 있어요",
+   "normal": "769819b16e02.mp3",
+   "slow": "c142d8a4a2e0.mp3"
+  },
+  "그림을 벽에 걸어요": {
+   "spoken": "그림을, 벽에 걸어요",
+   "normal": "88021a670aec.mp3",
+   "slow": "d026a281cd7b.mp3"
+  },
+  "인형을 안고 웃어요": {
+   "spoken": "인형을, 안고 웃어요",
+   "normal": "de9813882b7d.mp3",
+   "slow": "b4dd7a0fa819.mp3"
+  },
+  "낙엽을 모아 담아요": {
+   "spoken": "낙엽을, 모아 담아요",
+   "normal": "08bf53f2aa21.mp3",
+   "slow": "62591b886a2c.mp3"
+  },
+  "목욕을 하고 웃어요": {
+   "spoken": "목욕을, 하고 웃어요",
+   "normal": "2cad8e48a464.mp3",
+   "slow": "54a6d5dc2746.mp3"
+  },
+  "연필로 글을 적어요": {
+   "spoken": "연필로, 글을 적어요",
+   "normal": "4dbfba67e4ed.mp3",
+   "slow": "1a1d0800b8a3.mp3"
+  },
+  "씨앗을 땅에 심어요": {
+   "spoken": "씨앗을, 땅에 심어요",
+   "normal": "a38b16ca0bf8.mp3",
+   "slow": "e4181ecb20c6.mp3"
+  },
+  "주스를 컵에 담아요": {
+   "spoken": "주스를, 컵에 담아요",
+   "normal": "d3a1c8b2fc88.mp3",
+   "slow": "dbf4f4ca944d.mp3"
+  },
+  "마당에 친구들이 있어요": {
+   "spoken": "마당에, 친구들이 있어요",
+   "normal": "e32e809a66f0.mp3",
+   "slow": "aea9d2d172d5.mp3"
+  },
+  "토끼가 풀을 뜯어요": {
+   "spoken": "토끼가, 풀을 뜯어요",
+   "normal": "ac91e0d3d7e5.mp3",
+   "slow": "6290e60322e3.mp3"
+  },
+  "아기가 방긋 웃어요": {
+   "spoken": "아기가, 방긋 웃어요",
+   "normal": "11e9de282de4.mp3",
+   "slow": "728f7eff56c1.mp3"
+  },
+  "곰이 잠을 자요": {
+   "spoken": "곰이, 잠을 자요",
+   "normal": "5c2415f74f3b.mp3",
+   "slow": "c004623e5c0a.mp3"
+  },
+  "떡을 나누어 먹어요": {
+   "spoken": "떡을, 나누어 먹어요",
+   "normal": "a903f4a5f15c.mp3",
+   "slow": "c146353ccbd5.mp3"
+  },
+  "종이를 접고 놀아요": {
+   "spoken": "종이를, 접고 놀아요",
+   "normal": "f4b3737fc8d5.mp3",
+   "slow": "a93b4955e0ba.mp3"
+  },
+  "달이 높이 떴어요": {
+   "spoken": "달이, 높이 떴어요",
+   "normal": "1fba901de746.mp3",
+   "slow": "2da2ce4d95c8.mp3"
+  },
+  "닭이 알을 낳았어요": {
+   "spoken": "닭이, 알을 낳았어요",
+   "normal": "1cda7f9e38b7.mp3",
+   "slow": "f973f5492c71.mp3"
+  },
+  "동생이 신발을 잃었어요": {
+   "spoken": "동생이, 신발을 잃었어요",
+   "normal": "40fd84570bf7.mp3",
+   "slow": "4028100404cb.mp3"
+  },
+  "언니가 책을 읽었어요": {
+   "spoken": "언니가, 책을 읽었어요",
+   "normal": "c6f5a20a0162.mp3",
+   "slow": "ac37cc657c47.mp3"
+  },
+  "흙을 밟고 걸었어요": {
+   "spoken": "흙을, 밟고 걸었어요",
+   "normal": "5f3634630c06.mp3",
+   "slow": "88e8367a5cd6.mp3"
+  },
+  "국이 보글보글 끓어요": {
+   "spoken": "국이, 보글보글 끓어요",
+   "normal": "6abe15e144c4.mp3",
+   "slow": "f6ae2f55d4a9.mp3"
+  },
+  "들판이 아주 넓어요": {
+   "spoken": "들판이, 아주 넓어요",
+   "normal": "d63fa76f5478.mp3",
+   "slow": "b3665fdf4f32.mp3"
+  },
+  "값이 많이 올랐어요": {
+   "spoken": "값이, 많이 올랐어요",
+   "normal": "9d5f1601ef11.mp3",
+   "slow": "42fe4875d85d.mp3"
+  },
+  "하늘이 붉게 물들었어요": {
+   "spoken": "하늘이, 붉게 물들었어요",
+   "normal": "ee5c4aea0fd3.mp3",
+   "slow": "e55d00e84e86.mp3"
+  },
+  "여덟 명이 앉았어요": {
+   "spoken": "여덟, 명이 앉았어요",
+   "normal": "e50d6b715a8b.mp3",
+   "slow": "ca0eca0e4ac1.mp3"
+  },
+  "친구를 찾아 걸었어요": {
+   "spoken": "친구를, 찾아 걸었어요",
+   "normal": "35ae62c38993.mp3",
+   "slow": "7f43f4b12e38.mp3"
+  },
+  "길을 잃고 울었어요": {
+   "spoken": "길을, 잃고 울었어요",
+   "normal": "185ebd752a2f.mp3",
+   "slow": "8c15a98d3ad0.mp3"
+  },
+  "짧은 줄을 묶었어요": {
+   "spoken": "짧은, 줄을 묶었어요",
+   "normal": "8047dad06cdc.mp3",
+   "slow": "6faa6d642698.mp3"
+  },
+  "밝은 달이 떴어요": {
+   "spoken": "밝은, 달이 떴어요",
+   "normal": "10d6e5b6f368.mp3",
+   "slow": "b6ef38bc7985.mp3"
+  },
+  "맑은 물에 씻었어요": {
+   "spoken": "맑은, 물에 씻었어요",
+   "normal": "3b8f5ff4cda3.mp3",
+   "slow": "76e0bbe9997e.mp3"
+  },
+  "넓은 들에 앉았어요": {
+   "spoken": "넓은, 들에 앉았어요",
+   "normal": "c3c3f82e7c7b.mp3",
+   "slow": "5b6d4e52de98.mp3"
+  },
+  "젊은 삼촌이 웃었어요": {
+   "spoken": "젊은, 삼촌이 웃었어요",
+   "normal": "9798bce8fdc0.mp3",
+   "slow": "6050903d70d9.mp3"
+  },
+  "책을 옮겨 놓았어요": {
+   "spoken": "책을, 옮겨 놓았어요",
+   "normal": "16486269281a.mp3",
+   "slow": "5524ed6a36d4.mp3"
+  },
+  "강아지가 손을 핥았어요": {
+   "spoken": "강아지가, 손을 핥았어요",
+   "normal": "70fdf3d41cb3.mp3",
+   "slow": "b13087c6f3aa.mp3"
+  },
+  "형은 아빠를 닮았어요": {
+   "spoken": "형은, 아빠를 닮았어요",
+   "normal": "59b691db007a.mp3",
+   "slow": "dbb9f4fead71.mp3"
+  },
+  "땀을 닦고 앉았어요": {
+   "spoken": "땀을, 닦고 앉았어요",
+   "normal": "51c5414e2914.mp3",
+   "slow": "02ce4b49a026.mp3"
+  },
+  "문을 꼭 닫았어요": {
+   "spoken": "문을, 꼭 닫았어요",
+   "normal": "62f00267cf32.mp3",
+   "slow": "1a3fea7ed4ad.mp3"
+  },
+  "숙제를 잊지 않았어요": {
+   "spoken": "숙제를, 잊지 않았어요",
+   "normal": "3c8f90b7aca2.mp3",
+   "slow": "528a8dae12fa.mp3"
+  },
+  "늦잠을 자지 않았어요": {
+   "spoken": "늦잠을, 자지 않았어요",
+   "normal": "403ecdb8e41d.mp3",
+   "slow": "55ed0492beff.mp3"
+  },
+  "약속을 잊어 미안해요": {
+   "spoken": "약속을, 잊어 미안해요",
+   "normal": "27d299f69b35.mp3",
+   "slow": "958946ea2a86.mp3"
+  },
+  "눈을 밟으며 걸었어요": {
+   "spoken": "눈을, 밟으며 걸었어요",
+   "normal": "aeb465d473c0.mp3",
+   "slow": "1ab6ae1c0761.mp3"
+  },
+  "창밖을 보고 웃었어요": {
+   "spoken": "창밖을, 보고 웃었어요",
+   "normal": "8e61b011bf03.mp3",
+   "slow": "4f82cac2dd43.mp3"
+  },
+  "얇은 옷을 입었어요": {
+   "spoken": "얇은, 옷을 입었어요",
+   "normal": "0656958cd8cb.mp3",
+   "slow": "69c5c721898a.mp3"
+  },
+  "굵은 밤을 주웠어요": {
+   "spoken": "굵은, 밤을 주웠어요",
+   "normal": "acde0d1957c1.mp3",
+   "slow": "43e79049774f.mp3"
+  },
+  "전화를 끊고 앉았어요": {
+   "spoken": "전화를, 끊고 앉았어요",
+   "normal": "b44eac59935b.mp3",
+   "slow": "ca52dde2fd48.mp3"
+  },
+  "등을 긁어 주었어요": {
+   "spoken": "등을, 긁어 주었어요",
+   "normal": "0b171dcf36ef.mp3",
+   "slow": "635febe6c5de.mp3"
+  },
+  "괜찮은 옷을 찾았어요": {
+   "spoken": "괜찮은, 옷을 찾았어요",
+   "normal": "1967c34914bf.mp3",
+   "slow": "7c69b1395a6a.mp3"
+  },
+  "할머니 무릎에 앉았어요": {
+   "spoken": "할머니, 무릎에 앉았어요",
+   "normal": "66786abd4b0b.mp3",
+   "slow": "0035ee5a8d2a.mp3"
+  },
+  "빵이 하나도 없었어요": {
+   "spoken": "빵이, 하나도 없었어요",
+   "normal": "190e4d173397.mp3",
+   "slow": "412cb5885db7.mp3"
+  },
+  "많은 사람이 모였어요": {
+   "spoken": "많은, 사람이 모였어요",
+   "normal": "956195025fb4.mp3",
+   "slow": "668246ac7830.mp3"
+  },
+  "밥을 많이 먹었어요": {
+   "spoken": "밥을, 많이 먹었어요",
+   "normal": "d1e49a559b33.mp3",
+   "slow": "2f760a310e0b.mp3"
+  },
+  "떡볶이를 먹고 싶어요": {
+   "spoken": "떡볶이를, 먹고 싶어요",
+   "normal": "5e8e7040cf52.mp3",
+   "slow": "ceb66109285c.mp3"
+  },
+  "부엌에서 물을 마셨어요": {
+   "spoken": "부엌에서, 물을 마셨어요",
+   "normal": "558eec42999e.mp3",
+   "slow": "a8caf7e94eec.mp3"
+  },
+  "꽃밭에 물을 주었어요": {
+   "spoken": "꽃밭에, 물을 주었어요",
+   "normal": "a4a489c6146f.mp3",
+   "slow": "9b5b7191c9a9.mp3"
+  },
+  "햇볕이 아주 좋아요": {
+   "spoken": "햇볕이, 아주 좋아요",
+   "normal": "021748bac95b.mp3",
+   "slow": "b82be100fcac.mp3"
+  },
+  "작은 새가 앉았어요": {
+   "spoken": "작은, 새가 앉았어요",
+   "normal": "1d25d18a1964.mp3",
+   "slow": "863c52cecff9.mp3"
+  },
+  "동화책을 아주 재미있게 읽었어요": {
+   "spoken": "동화책을 아주, 재미있게 읽었어요",
+   "normal": "c169140fc495.mp3",
+   "slow": "d816ced8c0a9.mp3"
+  },
   "동생과 함께 손을 씻었어요": {
    "spoken": "동생과 함께, 손을 씻었어요",
    "normal": "1b73df62f4da.mp3",
    "slow": "003139a06a0a.mp3"
+  },
+  "나는 친구와 함께 웃었어요": {
+   "spoken": "나는 친구와, 함께 웃었어요",
+   "normal": "ec68763a856f.mp3",
+   "slow": "5588e2f10b4b.mp3"
+  },
+  "아침에 일찍 일어나 씻었어요": {
+   "spoken": "아침에 일찍, 일어나 씻었어요",
+   "normal": "07e6f7387b19.mp3",
+   "slow": "501470a4e0d4.mp3"
+  },
+  "엄마와 같이 꽃을 심었어요": {
+   "spoken": "엄마와 같이, 꽃을 심었어요",
+   "normal": "0e39e9c256c1.mp3",
+   "slow": "a9ffc5cc1a36.mp3"
+  },
+  "친구와 운동장에서 공을 찼어요": {
+   "spoken": "친구와 운동장에서, 공을 찼어요",
+   "normal": "a7aadbc5680e.mp3",
+   "slow": "d4343d75b209.mp3"
+  },
+  "비가 와서 우산을 썼어요": {
+   "spoken": "비가 와서, 우산을 썼어요",
+   "normal": "d7eb8c08e7c7.mp3",
+   "slow": "487a81c65b36.mp3"
+  },
+  "우리는 큰 소리로 웃었어요": {
+   "spoken": "우리는 큰, 소리로 웃었어요",
+   "normal": "5e2833b7a83b.mp3",
+   "slow": "8cc4cdca52b5.mp3"
+  },
+  "책을 읽고 그림을 그렸어요": {
+   "spoken": "책을 읽고, 그림을 그렸어요",
+   "normal": "a3caa082ee65.mp3",
+   "slow": "1255d2f757ed.mp3"
+  },
+  "할머니 집에 가서 놀았어요": {
+   "spoken": "할머니 집에, 가서 놀았어요",
+   "normal": "2d09f7ddcdd9.mp3",
+   "slow": "08384dd2246a.mp3"
+  },
+  "마당에서 눈사람을 크게 만들었어요": {
+   "spoken": "마당에서 눈사람을, 크게 만들었어요",
+   "normal": "8ebc72bd191c.mp3",
+   "slow": "3c827c9141da.mp3"
+  },
+  "강아지가 내 손을 핥았어요": {
+   "spoken": "강아지가 내, 손을 핥았어요",
+   "normal": "8f17a2e8474e.mp3",
+   "slow": "334ecd0c99d2.mp3"
+  },
+  "숲에서 작은 새를 보았어요": {
+   "spoken": "숲에서 작은, 새를 보았어요",
+   "normal": "8350bfc567d7.mp3",
+   "slow": "ff62bdca0157.mp3"
+  },
+  "횡단보도 앞에 서서 기다렸어요": {
+   "spoken": "횡단보도 앞에, 서서 기다렸어요",
+   "normal": "96f1cef73eb4.mp3",
+   "slow": "d14eb9922824.mp3"
+  },
+  "동생이 넘어져서 울고 있어요": {
+   "spoken": "동생이 넘어져서, 울고 있어요",
+   "normal": "84b5c917dd3e.mp3",
+   "slow": "602a501da024.mp3"
+  },
+  "바닷가에서 예쁜 조개를 주웠어요": {
+   "spoken": "바닷가에서 예쁜, 조개를 주웠어요",
+   "normal": "b18472617f4a.mp3",
+   "slow": "118bb53624b5.mp3"
+  },
+  "생일에 친구들을 집에 불렀어요": {
+   "spoken": "생일에 친구들을, 집에 불렀어요",
+   "normal": "f60c8f0bd19d.mp3",
+   "slow": "9aaf71a91527.mp3"
+  },
+  "김밥을 싸서 소풍을 갔어요": {
+   "spoken": "김밥을 싸서, 소풍을 갔어요",
+   "normal": "aa260eee1365.mp3",
+   "slow": "1f87c92e0356.mp3"
+  },
+  "도서관에서 책을 많이 읽었어요": {
+   "spoken": "도서관에서 책을, 많이 읽었어요",
+   "normal": "b0d35b63ee69.mp3",
+   "slow": "601bb1f72e22.mp3"
+  },
+  "토끼가 깡충깡충 숲으로 뛰었어요": {
+   "spoken": "토끼가 깡충깡충, 숲으로 뛰었어요",
+   "normal": "621fd3838395.mp3",
+   "slow": "6d68491ed179.mp3"
+  },
+  "밤하늘에 별이 많이 떴어요": {
+   "spoken": "밤하늘에 별이, 많이 떴어요",
+   "normal": "471ee8112e56.mp3",
+   "slow": "327483a76c36.mp3"
+  },
+  "우리는 손을 잡고 걸었어요": {
+   "spoken": "우리는 손을, 잡고 걸었어요",
+   "normal": "abfe04e452dd.mp3",
+   "slow": "fbf8e4446fcc.mp3"
+  },
+  "아빠가 맛있는 밥을 지었어요": {
+   "spoken": "아빠가 맛있는, 밥을 지었어요",
+   "normal": "6bbd5f30f5ef.mp3",
+   "slow": "3e482fd2a8bb.mp3"
+  },
+  "감기에 걸려 약을 먹었어요": {
+   "spoken": "감기에 걸려, 약을 먹었어요",
+   "normal": "22939c0f46cf.mp3",
+   "slow": "14063cc0abb1.mp3"
+  },
+  "버스에 앉아 창밖을 보았어요": {
+   "spoken": "버스에 앉아, 창밖을 보았어요",
+   "normal": "c6f8d3a8e052.mp3",
+   "slow": "624bbceef490.mp3"
+  },
+  "노란 나뭇잎이 바람에 떨어졌어요": {
+   "spoken": "노란 나뭇잎이, 바람에 떨어졌어요",
+   "normal": "f3a5dde0a1ef.mp3",
+   "slow": "134a81cc3e92.mp3"
+  },
+  "시장에서 싱싱한 귤을 샀어요": {
+   "spoken": "시장에서 싱싱한, 귤을 샀어요",
+   "normal": "5ff8bdf8567c.mp3",
+   "slow": "cd38a86f3db4.mp3"
+  },
+  "친구에게 고마운 마음을 말했어요": {
+   "spoken": "친구에게 고마운, 마음을 말했어요",
+   "normal": "cca72948bd1e.mp3",
+   "slow": "37658bc7839a.mp3"
+  },
+  "수업이 끝나고 집에 왔어요": {
+   "spoken": "수업이 끝나고, 집에 왔어요",
+   "normal": "46d6459ae3c2.mp3",
+   "slow": "a9716d8935c4.mp3"
+  },
+  "연못에 작은 물고기가 있어요": {
+   "spoken": "연못에 작은, 물고기가 있어요",
+   "normal": "201ba3c6b09a.mp3",
+   "slow": "95f5f22006b3.mp3"
+  },
+  "찬물을 마시고 배가 아팠어요": {
+   "spoken": "찬물을 마시고, 배가 아팠어요",
+   "normal": "8e90d8d0abb7.mp3",
+   "slow": "64d614635def.mp3"
+  },
+  "급식을 먹고 이를 닦았어요": {
+   "spoken": "급식을 먹고, 이를 닦았어요",
+   "normal": "ce45e1997b39.mp3",
+   "slow": "770f31f1dafb.mp3"
+  },
+  "교실을 깨끗이 쓸고 닦았어요": {
+   "spoken": "교실을 깨끗이, 쓸고 닦았어요",
+   "normal": "599abce2f9d7.mp3",
+   "slow": "aab6cecc7a3f.mp3"
+  },
+  "봄이 오면 꽃이 피어요": {
+   "spoken": "봄이 오면, 꽃이 피어요",
+   "normal": "ba91d9da384c.mp3",
+   "slow": "fd649478bdc6.mp3"
+  },
+  "여름에 바다에서 수영을 했어요": {
+   "spoken": "여름에 바다에서, 수영을 했어요",
+   "normal": "fdf39da23bdd.mp3",
+   "slow": "9423f84e5efa.mp3"
+  },
+  "가을에 밤을 많이 주웠어요": {
+   "spoken": "가을에 밤을, 많이 주웠어요",
+   "normal": "23b102c31c2f.mp3",
+   "slow": "f1c0c54685b0.mp3"
+  },
+  "겨울에 눈이 펑펑 내렸어요": {
+   "spoken": "겨울에 눈이, 펑펑 내렸어요",
+   "normal": "761174841ece.mp3",
+   "slow": "41987b9f5b41.mp3"
+  },
+  "삼촌과 함께 연을 날렸어요": {
+   "spoken": "삼촌과 함께, 연을 날렸어요",
+   "normal": "a5a7ea1abf98.mp3",
+   "slow": "0023371cfdfc.mp3"
+  },
+  "언니와 나는 많이 닮았어요": {
+   "spoken": "언니와 나는, 많이 닮았어요",
+   "normal": "c24bbfaf5f74.mp3",
+   "slow": "841e00431b14.mp3"
+  },
+  "방학에 할머니를 만나러 갔어요": {
+   "spoken": "방학에 할머니를, 만나러 갔어요",
+   "normal": "52a5e979d536.mp3",
+   "slow": "500cc00eda6e.mp3"
   }
  }
 }
