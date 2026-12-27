@@ -37,27 +37,34 @@ const LessonPlay = {
     this.caught = 0;
     this.recessStars = 0;
     this.pops = [];
-    this.msg = LINES.ask.recess;
+    this.msg = this.game.ask || LINES.ask.recess;
     Voice.speak(this.msg);
   },
   updateRecess(dt) {
     this.timeLeft -= dt;
     if (this.timeLeft <= 0) {
       this.balls = [];
-      this.finish(LINES.recessEnd);
+      this.finish(this.game.end || LINES.recessEnd);
       return;
     }
     const speed = { 1: 240, 2: 300, 3: 360 }[this.diff];
     this.spawnT -= dt;
     if (this.spawnT <= 0) {
       this.spawnT = 0.75 + Math.random() * 0.35;
-      this.balls.push({ x: 120 + Math.random() * 1040, y: -BALL_R, vy: speed * (0.85 + Math.random() * 0.3), e: BALLS[Math.floor(Math.random() * BALLS.length)], spin: 0 });
+      const v = speed * (0.85 + Math.random() * 0.3);
+      const toys = this.game.toys || BALLS;
+      const e = toys[Math.floor(Math.random() * toys.length)];
+      // 떨어지는 공 / 올라가는 풍선(up) / 옆으로 떠가는 장난감(side)
+      if (this.game.move === 'up') this.balls.push({ x: 120 + Math.random() * 1040, y: 600 + BALL_R, vx: 0, vy: -v, e, spin: 0 });
+      else if (this.game.move === 'side') this.balls.push({ x: W + BALL_R, y: 270 + Math.random() * 260, vx: -v, vy: 0, e, spin: 0 }); // 그림이 왼쪽을 보므로 왼쪽으로 간다
+      else this.balls.push({ x: 120 + Math.random() * 1040, y: -BALL_R, vx: 0, vy: v, e, spin: 0 });
     }
     for (const b of this.balls) {
+      b.x += b.vx * dt;
       b.y += b.vy * dt;
       b.spin += dt * 4;
     }
-    this.balls = this.balls.filter((b) => b.y < 600 + BALL_R);
+    this.balls = this.balls.filter((b) => b.y <= 600 + BALL_R && b.y >= -BALL_R && b.x >= -BALL_R);
     for (const p of this.pops) p.t -= dt;
     this.pops = this.pops.filter((p) => p.t > 0);
   },
@@ -82,10 +89,25 @@ const LessonPlay = {
     }
   },
   renderRecess() {
+    const { move } = this.game;
+    if (move === 'side') {
+      // 물놀이장
+      ctx.fillStyle = '#74c0fc';
+      ctx.fillRect(-2000, 200, 5000, 390);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-2000, 190, 5000, 14);
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+      ctx.lineWidth = 5;
+      for (let r = 0; r < 4; r++) for (let x = -80; x < 1360; x += 160) {
+        ctx.beginPath();
+        ctx.arc(x + (r % 2) * 80 + Math.sin(this.t + r) * 14, 262 + r * 90, 36, Math.PI * 0.2, Math.PI * 0.8);
+        ctx.stroke();
+      }
+    }
     for (const b of this.balls) {
       ctx.save();
       ctx.translate(b.x, b.y);
-      ctx.rotate(b.spin);
+      ctx.rotate(move ? Math.sin(b.spin) * 0.15 : b.spin);
       D.emoji(b.e, 0, 0, BALL_R * 2);
       ctx.restore();
     }
@@ -95,7 +117,7 @@ const LessonPlay = {
     D.rr(344, 104, 592 * Math.max(0, this.timeLeft / RECESS_TIME), 26, 13, this.timeLeft < 8 ? '#ff6b6b' : '#51cf66');
     D.text(`⏱ ${Math.ceil(this.timeLeft)}초`, 640, 160, { size: 30, color: '#2b2d42', outline: '#ffffff' });
     D.rr(960, 96, 200, 70, 35, 'rgba(255,255,255,0.92)', '#2b2d42', 3);
-    D.text(`⚽ ${this.caught}개`, 1060, 132, { size: 32 });
+    D.text(`${move ? this.game.toys[0] : '⚽'} ${this.caught}개`, 1060, 132, { size: 32 });
   },
 
   // ───────── 급식: 식판 담기 ─────────
@@ -163,9 +185,9 @@ const LessonPlay = {
       f.placed = true;
       this.wrongStreak = 0;
       const tidy = this.game.kind === 'tidy';
-      this.msg = `${f.name}${josa(f.name, '은', '는')} ${cell.label} ${tidy ? '바구니' : '칸'}!`;
+      this.msg = `${f.name}${josa(f.name, '은', '는')} ${cell.label} ${this.game.unit || (tidy ? '바구니' : '칸')}!`;
       addStar(center.x, center.y);
-      if (this.foods.every((x) => x.placed)) this.finish(tidy ? LINES.tidyDone : LINES.lunchDone);
+      if (this.foods.every((x) => x.placed)) this.finish(tidy ? this.game.end || LINES.tidyDone : LINES.lunchDone);
       return;
     }
     f.wrong++;

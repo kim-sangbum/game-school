@@ -372,7 +372,7 @@ async function doSchoolDay(t, { checks = true, from = 0 } = {}) {
       await doLunch(t, { checks });
       await tapButton(t, 'lesson-next');
     } else {
-      await doGroup(t, { tapButton, dragL }, { checks });
+      await doGroup(t, { tapButton, dragL, clickL }, { checks });
       await tapButton(t, 'lesson-next');
     }
     const next = await t.js(`Day.schedule(G.save.day)[${i + 1}]`);

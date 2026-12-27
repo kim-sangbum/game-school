@@ -305,7 +305,7 @@ Scenes.PREP = {
       ctx.stroke();
     }
     const wi = Day.weatherInfo(day);
-    D.text(`📒 ${Day.weekdayName(day)} · ${wi.icon} ${wi.name}`, 640, 126, { size: 44 });
+    D.text(`📒 ${Day.weekdayName(day)} · ${wi.icon} ${wi.name}${Day.special(day) ? ` · ${Day.special(day).icon} ${Day.special(day).name}` : ''}`, 640, 126, { size: Day.special(day) ? 38 : 44 });
     D.text('오늘 시간표', 410, 210, { size: 30, color: '#e76f51' });
     Day.periods(day).forEach((p, i) => D.text(`${p.label}  ${p.name}`, 240, 262 + i * 52, { size: 28, align: 'left' }));
     D.text('준비물', 860, 210, { size: 30, color: '#e76f51' });

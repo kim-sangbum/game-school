@@ -235,7 +235,7 @@ Scenes.STICKER_BOOK = {
     fillScreen('#ffe8cc');
     const kinds = new Set(G.save.stickers.map((s) => s.id)).size;
     D.rr(560, 16, 600, 70, 35, 'rgba(255,255,255,0.92)', '#2b2d42', 3);
-    D.text(`📖 모은 스티커 ${kinds} / ${STICKERS.length}`, 860, 52, { size: 32 });
+    D.text(`📖 모은 스티커 ${kinds} / ${STICKERS.length + SPECIAL_STICKERS.length}`, 860, 52, { size: 32 });
 
     // 도화지
     D.rr(SHEET.x - 6, SHEET.y - 2, SHEET.w + 12, SHEET.h + 12, 26, 'rgba(0,0,0,0.15)');

@@ -31,7 +31,11 @@ Scenes.TITLE = {
         goto('STICKER_BOOK', { back: 'TITLE' });
       },
     });
-    D.text('옷은 집에서 갈아입어요', 330, 680, { size: 26, color: '#1d3557' });
+    const sp = Day.special(sv.day);
+    if (sp) {
+      D.rr(120, 640, 420, 66, 33, '#fff3bf', '#f59f00', 4);
+      D.text(`오늘은 ${sp.icon} ${sp.name}!`, 330, 675, { size: 32, color: '#1d3557' });
+    } else D.text('옷은 집에서 갈아입어요', 330, 680, { size: 26, color: '#1d3557' });
   },
 };
 

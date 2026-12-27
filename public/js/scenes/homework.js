@@ -5,6 +5,7 @@
  * 완성하면 별 +1 → 「방과후 영어」(LESSON, 하루 한 번) / 「걸어서 집에 가기」(COMMUTE home) / 「바로 집에 가기」 → GAME_OVER.
  * 종례까지 마치고 나갔다 오면({ done: true }) 고르는 화면부터 보여 준다.
  * GAME_OVER (하교): 오늘 별·누적 별·칭찬 한마디·휴식 안내, 「내일 또 가기」·「처음으로」.
+ * 학기가 끝나면(100일째부터) 「자유롭게 다니기」 / 「1일째부터 다시」(두 번 눌러야 시작)를 고른다.
  */
 const HW_CARD = { w: 230, h: 110 };
 
@@ -74,7 +75,7 @@ Scenes.HOMEWORK_NOTE = {
   render() {
     // 알림장
     D.rr(220, 110, 840, 330, 28, '#fffbe6', '#e09f3e', 5);
-    D.text('📒 알림장 — 내일 준비물', 640, 160, { size: 36, color: '#7f5539' });
+    D.text(`📒 알림장 — ${this.hw.title}`, 640, 160, { size: 36, color: '#7f5539' });
     ctx.strokeStyle = '#f1dca7';
     ctx.lineWidth = 2;
     for (const y of [210, 300, 390]) {
@@ -163,6 +164,7 @@ Scenes.GAME_OVER = {
   enter(arg = {}) {
     this.t = 0;
     this.already = !!arg.already;
+    this.sure = false; // 「1일째부터 다시」를 한 번 눌렀는지
     const sv = G.save;
     if (!this.already) {
       sv.doneDay = sv.day;
@@ -174,7 +176,9 @@ Scenes.GAME_OVER = {
   },
   pickPraise() {
     const log = G.dayLog || {};
+    if (G.save.day === Day.TERM) return '100일 동안 정말 멋졌어요!';
     if (this.already) return '오늘은 벌써 하교했어요. 내일 또 만나요!';
+    if (Day.special(G.save.day)) return `${Day.special(G.save.day).name}, 즐거웠지요?`;
     if (log.bonus) return '추천 코디를 멋지게 입었어요!';
     if (log.crossings >= 2) return '신호를 잘 지켜 건넜어요!';
     if (log.route === 'side') return '좌우를 잘 살폈어요!';
@@ -190,12 +194,18 @@ Scenes.GAME_OVER = {
   },
   render() {
     const sv = G.save;
-    D.text('하교! 오늘도 수고했어요', 640, 70 + Math.sin(this.t * 2) * 4, { size: 54, color: '#ffffff', outline: '#1d6fa5' });
+    D.text(sv.day === Day.TERM ? '여름방학이에요! 정말 수고했어요' : '하교! 오늘도 수고했어요', 640, 70 + Math.sin(this.t * 2) * 4, { size: 54, color: '#ffffff', outline: '#1d6fa5' });
     D.rr(680, 130, 570, 300, 30, 'rgba(255,255,255,0.94)', '#2b2d42', 3);
     D.text(`오늘 ⭐ ${G.stars}개 · 모두 ⭐ ${sv.totalStars}개`, 965, 180, { size: 34 });
     D.text('👏 ' + this.praise, 965, 250, { size: this.praise.length > 16 ? 26 : 30, color: '#e76f51' });
-    D.text('🥤 물 마시고 쉬어요', 965, 320, { size: 30, color: '#2b9348' });
-    D.text('👀 눈도 쉬게 해 줘요', 965, 375, { size: 30, color: '#2b9348' });
+    const next = Day.special(sv.day + 1);
+    if (next) {
+      D.text('🥤 물 마시고 👀 눈도 쉬어요', 965, 320, { size: 30, color: '#2b9348' });
+      D.text(`내일은 ${next.icon} ${next.name}!`, 965, 378, { size: 34, color: '#e8590c' });
+    } else {
+      D.text('🥤 물 마시고 쉬어요', 965, 320, { size: 30, color: '#2b9348' });
+      D.text('👀 눈도 쉬게 해 줘요', 965, 375, { size: 30, color: '#2b9348' });
+    }
     if (sv.day <= Day.TERM) {
       // 한 학기 가운데 어디쯤인지
       D.rr(60, 610, 560, 86, 26, 'rgba(255,255,255,0.94)', '#2b2d42', 3);
@@ -203,11 +213,34 @@ Scenes.GAME_OVER = {
       D.rr(90, 662, 500, 18, 9, '#dee2e6');
       D.rr(90, 662, Math.max(18, (500 * sv.day) / Day.TERM), 18, 9, '#ff9f1c');
     }
-    D.button({ id: 'next-day', x: 720, y: 460, w: 490, h: 110, label: '☀️ 내일 또 가기', fill: '#ff9f1c', color: '#ffffff', size: 40, onTap: nextDay });
+    if (sv.day < Day.TERM) D.button({ id: 'next-day', x: 720, y: 460, w: 490, h: 110, label: '☀️ 내일 또 가기', fill: '#ff9f1c', color: '#ffffff', size: 40, onTap: nextDay });
+    else {
+      const two = (a, b, color) => (x, y) => {
+        D.text(a, x + 118, y + 38, { size: 30, color });
+        D.text(b, x + 118, y + 78, { size: 30, color });
+      };
+      D.button({ id: 'next-day', x: 720, y: 460, w: 237, h: 110, fill: '#ff9f1c', draw: two('🌈 자유롭게', '다니기', '#ffffff'), onTap: nextDay });
+      D.button({
+        id: 'restart-term', x: 973, y: 460, w: 237, h: 110, fill: this.sure ? '#e63946' : '#4dabf7', draw: this.sure ? two('한 번 더', '누르면 시작', '#ffffff') : two('🔁 1일째부터', '다시', '#ffffff'),
+        onTap: () => {
+          if (this.sure) restartTerm();
+          else {
+            this.sure = true;
+            Voice.speak(LINES.restart);
+          }
+        },
+      });
+    }
     D.button({ id: 'over-title', x: 720, y: 590, w: 237, h: 96, label: '처음으로', size: 34, onTap: () => goto('TITLE') });
     D.button({ id: 'sticker-book', x: 973, y: 590, w: 237, h: 96, label: '📖 스티커북', size: 32, onTap: () => goto('STICKER_BOOK', { back: 'GAME_OVER', arg: { already: this.already, seen: true } }) });
   },
 };
+
+/** 새 학기: 별·스티커·옷은 그대로, 날짜·나온 문제·화분만 처음으로 */
+function restartTerm() {
+  Object.assign(G.save, { day: 0, used: {}, arrivedDay: 0, doneDay: 0, todayDay: 0, todayPeriod: 0, bonusDay: 0, englishDay: 0, plantDay: 0, plantStage: 0 });
+  nextDay();
+}
 
 function nextDay() {
   G.save.day++;

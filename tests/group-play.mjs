@@ -98,7 +98,88 @@ async function doArt(t, io, { checks, tag }) {
   return 5;
 }
 
-const PLAY = { music: doSeq, drama: doSeq, tidy: doTidy, care: doCare, art: doArt };
+/** 특별한 날: 고르기 (입학식·과학·안전) */
+async function doSpecialQuiz(t, io, { checks, tag }) {
+  const stars0 = await t.js('G.stars');
+  for (let i = 0; i < 5; i++) {
+    await t.waitFor(`G.scene.qi === ${i} && !G.scene.solved`);
+    const a = await t.js('G.scene.quiz[G.scene.qi].answer');
+    if (checks && i === 0) {
+      for (let k = 0; k < 2; k++) {
+        await io.tapButton(t, 'opt-' + ((a + 1) % 3));
+        await sleep(400);
+      }
+      await t.check(`${tag}: 오답 2번 → 별 그대로 + 힌트`, `G.stars === ${stars0} && G.scene.wrongStreak === 2 && G.scene.msg === LINES.hint`);
+    }
+    if (checks && i < 2) await t.shot(`${tag}-q${i + 1}`, `${tag} ${i + 1}번`);
+    await io.tapButton(t, 'opt-' + a);
+    await t.check(`${tag}: ${i + 1}번 정답 → 별 +1, 설명 음성`, `G.scene.solved && G.stars === ${stars0} + ${i + 1} && Speech.has(G.scene.quiz[${i}].tip) && Speech.has(G.scene.quiz[${i}].ask)`);
+    if (checks && i === 0) await t.shot(`${tag}-solved`, `${tag} 정답`);
+    await io.tapButton(t, 'quiz-next');
+  }
+  return 5;
+}
+/** 특별한 날: 톡톡 누르기 (생일 촛불·보물찾기·박) */
+async function doSpots(t, io, { checks, tag }) {
+  const stars0 = await t.js('G.stars');
+  const spots = await t.js('G.scene.spots');
+  if (checks) await t.shot(`${tag}-start`, `${tag} 시작`);
+  const order = spots.map((s, i) => i).sort((a, b) => !!spots[a].prize - !!spots[b].prize); // 빈 나무부터
+  let stars = 0;
+  for (const i of order) {
+    for (let n = 0; n < spots[i].need; n++) await io.clickL(t, spots[i].x, spots[i].y);
+    if (spots[i].prize) stars++;
+    await t.check(`${tag}: ${i + 1}번 ${spots[i].prize ? '→ 별 +1' : '빈 나무 → 별 그대로'}`, `G.scene.spots[${i}].hits === ${spots[i].need} && G.stars === ${stars0} + ${stars}`);
+    if (checks && stars === 2 && spots[i].prize) await t.shot(`${tag}-mid`, `${tag} 중간`);
+  }
+  await sleep(700);
+  if (checks) await t.shot(`${tag}-all`, `${tag} 모두 끝`);
+  return stars;
+}
+/** 특별한 날: 풍선·물놀이 장난감 잡기 (30초) */
+async function doCatch(t, io, { checks, tag }) {
+  const stars0 = await t.js('G.stars');
+  let shot = !checks;
+  while (await t.js("G.scene.phase === 'play'")) {
+    const b = await t.js('(() => { const b = (G.scene.balls || []).filter(b => b.x > 80 && b.x < 1150 && b.y > 180 && b.y < 570)[0]; return b ? { x: b.x + b.vx * 0.05, y: b.y + b.vy * 0.05, n: G.scene.caught } : null; })()');
+    if (!b) {
+      await sleep(60);
+      continue;
+    }
+    if (!shot && b.n >= 2) {
+      shot = true;
+      await t.shot(`${tag}-play`, `${tag} 놀이`);
+      continue;
+    }
+    await io.clickL(t, b.x, b.y);
+  }
+  await t.check(`${tag}: 움직이는 것을 잡아 별을 받음 (최대 5)`, `G.scene.caught >= 6 && G.stars - ${stars0} === Math.min(5, Math.floor(G.scene.caught / 3))`);
+  return t.js(`G.stars - ${stars0}`);
+}
+async function doShelf(t, io, { checks, tag }) {
+  const stars0 = await t.js('G.stars');
+  if (checks) await t.shot(`${tag}-start`, `${tag} 시작`);
+  for (let i = 0; i < 8; i++) {
+    const p = await t.js(`(() => { const f = G.scene.foods[${i}], c = G.scene.cells.find(c => c.cat === f.cat); return { a: { x: f.x + 60, y: f.y + 60 }, b: { x: c.x + c.w / 2, y: c.y + c.h / 2 } }; })()`);
+    await io.dragL(t, p.a, p.b);
+    await t.check(`${tag}: ${i + 1}번째 책 → 별 +1`, `G.scene.foods[${i}].placed && G.stars === ${stars0} + ${i + 1}`);
+    if (checks && i === 5) await t.shot(`${tag}-mid`, `${tag} 중간`);
+  }
+  return 8;
+}
+async function doCeremony(t, io, { tag }) {
+  await sleep(300);
+  await t.shot(`${tag}-certificate`, '수료증');
+  await io.tapButton(t, 'cert-take');
+  return 1;
+}
+
+const PLAY = {
+  music: doSeq, drama: doSeq, tidy: doTidy, care: doCare, art: doArt,
+  'sp-enter': doSpecialQuiz, 'sp-science': doSpecialQuiz, 'sp-safety': doSpecialQuiz,
+  'sp-birthday': doSpots, 'sp-picnic': doSpots, 'sp-sports': doSpots,
+  'sp-children': doCatch, 'sp-water': doCatch, 'sp-library': doShelf, 'sp-finish': doCeremony,
+};
 
 /** 시작 카드 → 활동 → 결과. 끝나면 결과 화면에 있다. */
 export async function doGroup(t, io, { checks = true, tag = null } = {}) {
@@ -113,5 +194,5 @@ export async function doGroup(t, io, { checks = true, tag = null } = {}) {
   await t.check(`${name}: 안내 말이 미리 만든 음성`, "Speech.last && Speech.last.src.startsWith('audio/lines/') && Speech.last.text === G.scene.msg");
   const gained = await PLAY[game](t, io, { checks, tag: name });
   await t.waitFor("G.scene.phase === 'result'", { timeout: 8000 });
-  await t.check(`${name}: 끝 → 별 +${gained}, 스티커 1장, 진행 기록`, `G.stars === ${stars0} + ${gained} && G.save.stickers.length === ${stickers0} + 1 && G.save.todayPeriod === 4`);
+  await t.check(`${name}: 끝 → 별 +${gained}, 스티커 1장, 진행 기록`, `G.stars === ${stars0} + ${gained} && G.save.stickers.length === ${stickers0} + 1 && G.save.todayPeriod === G.scene.index + 1`);
 }

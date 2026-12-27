@@ -52,7 +52,7 @@ async function tapButton(t, key) {
   await clickL(t, b.x, b.y);
 }
 
-const DAY = { music: 1, tidy: 2, care: 3, art: 4, drama: 5 };
+const DAY = { music: 6, tidy: 2, care: 3, art: 4, drama: 5 };
 const { ONLY, PHONE } = process.env;
 
 export default async (t) => {
@@ -112,7 +112,7 @@ export default async (t) => {
   }
   if (!PHONE && (!ONLY || ONLY === 'music')) {
     await t.step('음악 시범 중 일시정지', async () => {
-      await t.js("(G.save.day = 1, G.save.todayDay = 0, goto('LESSON', { index: 3 }), true)");
+      await t.js("(G.save.day = 6, G.save.todayDay = 0, goto('LESSON', { index: 3 }), true)");
       await tapButton(t, 'lesson-start');
       await t.waitFor('G.scene.demoI === 0');
       await tapButton(t, 'pause');

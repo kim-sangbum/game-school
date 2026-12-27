@@ -172,10 +172,10 @@ const LessonGroup = {
 
   // ───────── 교실 정리 ─────────
   startTidy() {
-    const { cats, items: chosen } = makeTidy(this.diff);
+    const { cats, items: chosen } = this.game.make ? this.game.make() : makeTidy(this.diff);
     const gap = 60;
     const x0 = 640 - (cats.length * BASKET.w + (cats.length - 1) * gap) / 2;
-    this.cells = cats.map((cat, i) => ({ cat, x: x0 + i * (BASKET.w + gap), ...BASKET, label: BASKETS[cat].label, count: 0 }));
+    this.cells = cats.map((cat, i) => ({ cat, x: x0 + i * (BASKET.w + gap), ...BASKET, label: (this.game.baskets || BASKETS)[cat].label, count: 0 }));
     const items = U.shuffle(chosen);
     const perRow = Math.ceil(items.length / 2);
     this.foods = items.map((f, i) => {
@@ -184,14 +184,14 @@ const LessonGroup = {
       return { ...f, x: hx, y: hy, hx, hy, placed: false, wrong: 0, shake: 0 };
     });
     this.drag = null;
-    this.msg = LINES.ask.tidy;
+    this.msg = this.game.ask || LINES.ask.tidy;
     Voice.speak(this.msg);
   },
   renderTidy() {
     D.rr(170, 98, 920, 282, 30, '#d8f3dc', '#74c69d', 5); // 바닥 놀이 매트
     const hintItem = this.foods.find((f) => !f.placed && f.wrong >= 2);
     for (const c of this.cells) {
-      const b = BASKETS[c.cat];
+      const b = (this.game.baskets || BASKETS)[c.cat];
       const flash = hintItem && hintItem.cat === c.cat && Math.sin(this.t * 10) > -0.3;
       if (flash) D.rr(c.x - 10, c.y - 10, c.w + 20, c.h + 20, 34, '#ffe066', '#f59f00', 4);
       // 담긴 물건은 바구니 위로 조금 보인다

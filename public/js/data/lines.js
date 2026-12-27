@@ -39,6 +39,7 @@ const LINES = {
   lunchDone: '골고루 다 담았어요! 잘 먹겠습니다',
   homeworkStart: '선생님 말씀을 듣고 알림장에 써요',
   afterNote: '오늘 수업 끝! 집에 갈까요?',
+  restart: '한 번 더 누르면 1일째부터 다시 시작해요',
   ask: {
     batchim: '바르게 쓴 낱말을 골라요',
     spacing: '바르게 띄어 쓴 문장을 골라요',

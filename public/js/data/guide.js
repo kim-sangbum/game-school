@@ -56,6 +56,16 @@ const GUIDES = {
     { text: '선생님 동작을 잘 봐요', demo: 'look', icons: ['👀', '👩‍🏫'] },
     { text: '본 차례대로 눌러요', demo: 'order', icons: ['🐰', '🐻', '🐦'] },
   ],
+  // 특별한 날 (방학식은 안내 없음)
+  'sp-enter': [{ text: '알맞은 행동을 골라 눌러요', demo: 'tap', icons: ['🏃', '✋', '😴'], at: 1 }],
+  'sp-birthday': [{ text: '촛불을 하나씩 눌러 꺼요', demo: 'order', icons: ['🔥', '🔥', '🔥'] }],
+  'sp-picnic': [{ text: '나무를 눌러 보물을 찾아요', demo: 'tap', icons: ['🌳', '🎁', '🌳'], at: 1 }],
+  'sp-science': [{ text: '섞으면 나올 색을 골라 눌러요', demo: 'tap', icons: ['🟠', '🟢', '🟣'], at: 1 }],
+  'sp-children': [{ text: '올라가는 풍선을 톡톡 눌러요', demo: 'tap', icons: ['🎈'] }],
+  'sp-sports': [{ text: '같은 박을 여러 번 눌러요', demo: 'tap', icons: ['🎊'] }],
+  'sp-safety': [{ text: '안전한 행동을 골라 눌러요', demo: 'tap', icons: ['🏃', '🚪', '👀'], at: 1 }],
+  'sp-library': [{ text: '책을 끌어서 칸에 꽂아요', demo: 'drag', icons: ['📕', '🗄️'] }],
+  'sp-water': [{ text: '떠가는 장난감을 톡톡 눌러요', demo: 'tap', icons: ['🦆'] }],
   // 하교·스티커북
   homework: [
     { text: '선생님 말씀을 잘 들어요', demo: 'listen', icons: ['👩‍🏫'] },

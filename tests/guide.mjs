@@ -27,7 +27,7 @@ export default async (t) => {
   await t.waitFor(ready, { timeout: 15000 });
 
   await t.step('문장·음성·연결', async () => {
-    await t.check('수업마다 안내가 있음', 'Object.keys(LESSON_GAMES).every(id => GUIDES[id]) && Object.keys(GUIDES).length === 19');
+    await t.check('수업마다 안내가 있음', 'Object.keys(LESSON_GAMES).every(id => GUIDES[id] || LESSON_GAMES[id].kind === "ceremony") && Object.keys(GUIDES).length === 28');
     await t.check('1~2장, 빈칸 빼고 15자 이내, 그림 있음', "Object.values(GUIDES).every(ps => ps.length >= 1 && ps.length <= 2 && ps.every(p => p.text.replace(/ /g, '').length <= 15 && GUIDE_DEMOS[p.demo]))");
     await t.check('문장이 말풍선 안에 들어감', 'Object.values(GUIDES).flat().every(p => { ctx.font = D.font(48); return ctx.measureText(p.text).width < 810; })');
     const ok = await t.js("Promise.all(Object.values(GUIDES).flat().map(p => Speech.has(p.text) ? fetch(Speech.items[p.text].normal).then(r => r.blob()).then(b => b.size > 3000) : false)).then(a => a.every(Boolean))");

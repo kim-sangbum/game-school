@@ -24,10 +24,11 @@ const School = {
   slot(index) {
     return Day.schedule(G.save.day)[index];
   },
-  giveSticker() {
+  /** 스티커 1장. special을 주면 그 기념 스티커 */
+  giveSticker(special) {
     const own = new Set(G.save.stickers.map((s) => s.id));
     const fresh = STICKERS.filter((e) => !own.has(e));
-    const id = fresh.length ? fresh[Math.floor(Math.random() * fresh.length)] : STICKERS[Math.floor(Math.random() * STICKERS.length)];
+    const id = special || (fresh.length ? fresh[Math.floor(Math.random() * fresh.length)] : STICKERS[Math.floor(Math.random() * STICKERS.length)]);
     G.save.stickers.push({ id, x: null, y: null });
     Store.persist();
     return id;
@@ -48,6 +49,7 @@ const LESSON_GAMES = {
   art: { kind: 'quiz', title: '미술 — 색과 종이접기', sub: '똑같은 짝을 찾고 순서를 맞춰요', make: makeArtQuiz },
   english: { kind: 'quiz', title: '방과후 영어 — 알파벳', sub: '듣고, 보고, 글자를 찾아요', make: () => makeEnglishQuiz(Day.level(G.save.day)) },
   drama: { kind: 'drama', title: '연극 — 따라 하기', sub: '보고 똑같이 해 봐요', make: makeDrama },
+  ...SPECIAL_GAMES, // 특별한 날 10개 (data/special.js)
 };
 /** 활동 종류별 함수 이름 (lesson.js, lesson-play.js, lesson-group.js에 있다) */
 const LESSON_KINDS = {
@@ -58,6 +60,8 @@ const LESSON_KINDS = {
   music: { start: 'startSeq', update: 'updateSeq', render: 'renderMusic' },
   drama: { start: 'startSeq', update: 'updateSeq', render: 'renderDrama' },
   care: { start: 'startCare', update: 'updateCare', render: 'renderCare' },
+  spots: { start: 'startSpots', update: 'updateSpots', render: 'renderSpots', down: 'tapSpot' },
+  ceremony: { start: 'startCeremony', render: 'renderCeremony' },
 };
 const LESSON_ICONS = { recess: '⚽', lunch: '🍱', music: '🎵', tidy: '🧹', care: '🌱', art: '🎨', drama: '🎭', english: '🔤' };
 
@@ -143,6 +147,7 @@ function drawClock(cx, cy, r, h, m) {
 Scenes.LESSON = {
   ...LessonPlay,
   ...LessonGroup,
+  ...LessonSpecial,
   pausable: true,
 
   enter(arg = {}) {
@@ -176,13 +181,15 @@ Scenes.LESSON = {
 
   // ───────── 진행 ─────────
   start() {
-    Guide.first(this.slot.game, () => {
+    const go = () => {
       this.phase = 'play';
       this.act('start');
-    });
+    };
+    if (GUIDES[this.slot.game]) Guide.first(this.slot.game, go);
+    else go(); // 방학식은 안내가 없다
   },
   guideId() {
-    return this.phase === 'intro' || this.phase === 'play' ? this.slot.game : null;
+    return GUIDES[this.slot.game] && (this.phase === 'intro' || this.phase === 'play') ? this.slot.game : null;
   },
   /** 활동 중이면 지금 활동의 함수(start/update/render/down/move/up)를 부른다 */
   act(step, arg) {
@@ -251,7 +258,7 @@ Scenes.LESSON = {
   /** 활동 끝: 스티커 1장, 진행 기록 */
   finish(msg) {
     this.phase = 'result';
-    this.sticker = School.giveSticker();
+    this.sticker = School.giveSticker(this.slot.special && this.slot.icon);
     Fresh.commit(); // 끝까지 한 수업의 문제만 나온 것으로 친다 (아래에서 저장)
     G.dayLog.mistakes = G.dayLog.mistakes || {};
     G.dayLog.mistakes[this.slot.id] = this.mistakes;
@@ -318,7 +325,7 @@ Scenes.LESSON = {
 
   renderIntro() {
     this.card(290, 130, 700, 440);
-    D.emoji(LESSON_ICONS[this.slot.game] || '👩‍🏫', 640, 240, 120);
+    D.emoji(this.slot.icon || LESSON_ICONS[this.slot.game] || '👩‍🏫', 640, 240, 120);
     D.text(this.game.title, 640, 360, { size: 44 });
     D.text(this.game.sub, 640, 420, { size: 30, color: '#495057' });
     D.button({ id: 'lesson-start', x: 470, y: 460, w: 340, h: 96, label: '시작! ▶', fill: '#ff9f1c', color: '#ffffff', size: 40, onTap: () => this.start() });
@@ -334,6 +341,7 @@ Scenes.LESSON = {
     else if (q.type === 'sym') this.renderSym(q);
     else if (q.type === 'fold') this.renderFold(q);
     else if (q.type === 'english') this.renderEnglish(q);
+    else if (q.type === 'special') this.renderSpecialQuiz(q);
     else this.renderChoice(q);
     if (this.solved) {
       const ty = q.type === 'spacing' ? 474 : 336;
@@ -518,7 +526,7 @@ Scenes.LESSON = {
     D.text(`이번 시간 ⭐ ${G.stars - this.stars0}개`, 640, 296, { size: 34 });
     D.rr(570, 330, 140, 140, 70, '#fff3bf', '#f59f00', 5);
     D.emoji(this.sticker, 640, 402, 90);
-    D.text('스티커를 받았어요!', 640, 520, { size: 30, color: '#e76f51' });
+    D.text(this.slot.special ? '기념 스티커를 받았어요!' : '스티커를 받았어요!', 640, 520, { size: 30, color: '#e76f51' });
     D.button({ id: 'lesson-next', x: 1000, y: 610, w: 260, h: 96, label: '다음 →', fill: '#06d6a0', color: '#ffffff', size: 38, onTap: () => this.leave() });
   },
 

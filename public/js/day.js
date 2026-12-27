@@ -73,6 +73,10 @@ const Day = {
   timetable(day) {
     return this.TIMETABLE[day % 5];
   },
+  /** 특별한 날이면 그날 정보 (data/special.js), 아니면 null */
+  special(day) {
+    return SPECIAL_DAYS[day] || null;
+  },
   /** 알림장에 쓰는 오늘의 5칸 */
   periods(day) {
     return this.schedule(day).slice(0, 5).map((s) => ({ label: s.label, name: s.sub ? `${s.name} (${s.sub})` : s.name }));
@@ -86,7 +90,7 @@ const Day = {
     const MATH = { '계산': 'math-calc', '시계 보기': 'math-clock', '모양': 'math-shape' };
     const P34 = { '음악': 'music', '교실 정리': 'tidy', '돌봄': 'care', '미술': 'art', '연극': 'drama' };
     const drama = t.subject === '연극';
-    return [
+    const slots = [
       { id: 'korean', label: '1교시', name: '국어', sub: '받침·띄어쓰기·받아쓰기', short: '국어', place: 'class', game: 'korean' },
       { id: 'math', label: '2교시', name: '수학', sub: t.math, short: '수학', place: 'class', game: MATH[t.math] },
       { id: 'recess', label: '중간놀이', name: '중간놀이', sub: '공 놀이', short: '중간놀이', place: this.weather(day) === 'rain' ? 'gym' : 'playground', game: 'recess' },
@@ -94,6 +98,12 @@ const Day = {
       { id: 'lunch', label: '점심', name: '급식', sub: '', short: '급식', place: 'cafeteria', game: 'lunch' },
       { id: 'closing', label: '종례', name: '알림장 쓰기', sub: '', short: '종례', place: 'class', game: 'homework' },
     ];
+    const sp = this.special(day);
+    if (sp) {
+      const s = slots.find((x) => x.id === sp.at);
+      Object.assign(s, { name: sp.name, sub: sp.sub, short: sp.name, place: sp.place || s.place, game: 'sp-' + sp.id, icon: sp.icon, special: true });
+    }
+    return slots;
   },
   /** 종례 뒤 하고 싶을 때만 하는 방과후 영어 (시간표 6칸에는 들어가지 않는다) */
   AFTER_ENGLISH: { id: 'english', label: '방과후 영어', name: '방과후 영어', sub: '', short: '영어', place: 'after', game: 'english' },
@@ -124,18 +134,24 @@ const Day = {
     '아침에 * 다시 확인하세요', '가족과 함께 * 챙기세요', '자기 전에 * 확인하세요', '깨끗한 * 꼭 가져오세요',
     '* 빠뜨리지 말고 챙기세요', '내일 아침에 * 챙기세요', '집에서 * 꼭 챙기세요', '마지막으로 * 꼭 확인하세요',
   ],
-  /** 하교 알림장 쓰기: 내일 준비물 문장과 낱말 카드 (3~4장) */
+  /** 하교 알림장 쓰기: 내일 준비물 문장과 낱말 카드 (3~4장). 방학식 날은 방학 인사 */
   homework(day) {
+    if (day === this.TERM) {
+      const sentence = '방학 동안 건강하게 지내세요';
+      return { title: '여름방학', item: { id: 'vacation', icon: '🏖️', name: '방학' }, words: sentence.split(' '), sentence };
+    }
     const item = this.SPECIAL_ITEMS[(day + 1) % 5];
     const form = this.HOMEWORK[Math.floor((day - 1) / 5) % this.HOMEWORK.length];
     const words = form.split(' ').map((w) => (w === '*' ? this.objParticle(item.name) : w));
-    return { item, words, sentence: words.join(' ') };
+    return { title: '내일 준비물', item, words, sentence: words.join(' ') };
   },
   /** 알림장을 읽어 주는 문장 */
   noteSpeech(day) {
     const w = this.weatherInfo(day).name;
-    const t = this.timetable(day);
+    const sp = this.special(day);
+    const [, , recess, p34] = this.schedule(day);
+    const p34Name = p34.special ? p34.name : this.timetable(day).group;
     const items = this.neededItems(day).map((i) => i.name).join(', ');
-    return `${this.weekdayName(day)}, 날씨는 ${w}. 오늘은 국어, 수학, 중간놀이, ${t.group}, 급식이 있어요. 준비물은 ${items}.`;
+    return `${this.weekdayName(day)}, 날씨는 ${w}. ${sp ? `오늘은 특별한 날! ` : ''}오늘은 국어, 수학, ${recess.name}, ${p34Name}, 급식이 있어요. 준비물은 ${items}.`;
   },
 };
