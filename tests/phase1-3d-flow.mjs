@@ -500,26 +500,17 @@ export default async (t) => {
     await t.shot('school-other-door', '다른 반 문 안내');
   });
 
-  await t.step('수학 문제 만들기 점검 (3단원 × 3단계 × 300번)', async () => {
-    await t.check('수학: 모든 단원·단계에서 정답이 맞고 보기 3개가 서로 다름', `(() => {
-      for (const u of ['calc', 'clock', 'shape']) for (let d = 1; d <= 3; d++) for (let n = 0; n < 300; n++) {
-        const qs = makeMathQuiz(u, d);
-        if (qs.length !== 5) return false;
-        for (const q of qs) {
-          if (q.options.length !== 3 || new Set(q.options).size !== 3 || q.answer < 0) return false;
-          const b = q.board, a = q.options[q.answer];
-          if (b.kind === 'expr') { const m = b.text.match(/(\\d+) (.) (\\d+)/); const r = m[2] === '+' ? +m[1] + +m[3] : m[2] === '−' ? m[1] - m[3] : m[1] * m[3]; if (+a !== r) return false; }
-          if (b.kind === 'clock' && a !== (b.m ? b.h + '시 ' + b.m + '분' : b.h + '시')) return false;
-          if (b.kind === 'shapes' && +a !== b.items.filter(i => q.ask.startsWith(SHAPES[i.s].name)).length) return false;
-        }
-      }
-      return true; })()`);
-    await t.check('수학 단계: 1단계 덧셈은 받아올림 없음, 2단계는 이야기 2문제, 3단계는 구구단', `(() => {
+  await t.step('수학 단계 점검 (정답 검산은 semester.mjs)', async () => {
+    await t.check('1단계 받아올림 없음, 2~5단계 이야기 2문제, 3단계 받아올림·받아내림, 5단계는 50까지', `(() => {
+      const two = (q) => q.board.text.match(/\\d+/g).slice(0, 2).map(Number);
+      const minus = (q) => /−|남을까요/.test(q.board.text);
       for (let n = 0; n < 300; n++) {
-        if (makeMathQuiz('calc', 1).some(q => { const m = q.board.text.match(/(\\d+) \\+ (\\d+)/); return m && (m[1] % 10) + +m[2] >= 10; })) return false;
-        if (makeMathQuiz('calc', 2).filter(q => q.board.kind === 'story').length !== 2) return false;
-        if (!makeMathQuiz('calc', 3).every(q => q.tip.includes('곱하기'))) return false;
+        if (makeMathQuiz('calc', 1).some(q => { const [a, b] = two(q); return !minus(q) && (a % 10) + b >= 10; })) return false;
+        for (const lv of [2, 3, 4, 5]) if (makeMathQuiz('calc', lv).filter(q => q.board.kind === 'story').length !== 2) return false;
+        if (!makeMathQuiz('calc', 3).every(q => { const [a, b] = two(q); return minus(q) ? b > a % 10 : a + b > 10; })) return false;
+        if (!makeMathQuiz('calc', 5).every(q => { const [a, b] = two(q); return a <= 50 && b <= 50 && (minus(q) || a + b <= 50); })) return false;
       }
+      Fresh.begin();
       return true; })()`);
   });
 
