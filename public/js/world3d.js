@@ -89,12 +89,15 @@ const World3D = {
   },
 
   /** 글자를 그린 텍스처 (이름표·표지판) */
-  textTexture(text, { w = 512, h = 128, size = 64, color = '#2b2d42', bg = null, outline = '#ffffff', radius = 28 } = {}) {
+  textTexture(text, { w = 512, h = 128, size = 64, color = '#2b2d42', bg = null, outline = '#ffffff', radius = 28, full = false } = {}) {
     const c = document.createElement('canvas');
     c.width = w;
     c.height = h;
     const x = c.getContext('2d');
-    if (bg) {
+    if (bg && full) {
+      x.fillStyle = bg; // 판 전체를 칠한다 (불투명한 상자에 붙일 때 모서리가 검게 남지 않게)
+      x.fillRect(0, 0, w, h);
+    } else if (bg) {
       x.fillStyle = bg;
       x.beginPath();
       x.roundRect ? x.roundRect(4, 4, w - 8, h - 8, radius) : x.rect(4, 4, w - 8, h - 8);

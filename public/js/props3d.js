@@ -104,11 +104,11 @@ function buildSignal() {
 
 /** 두 줄 표지판 (쪽문 지름길 / 정문 길) */
 /** 표지판: boards = 위에서부터 [글, 바탕색, 글자색] */
-function buildSignpost(boards) {
+function buildSignpost(boards, size = 60) {
   const g = new THREE.Group();
   g.add(World3D.mesh(new THREE.CylinderGeometry(0.12, 0.12, 4.4, 8), World3D.mat('#8d5524'), { y: 2.2 }));
   const board = (text, bg, color, y) => {
-    const tex = World3D.textTexture(text, { w: 512, h: 128, size: 60, bg, color, outline: null });
+    const tex = World3D.textTexture(text, { w: 512, h: 128, size, bg, color, outline: null, full: true });
     const mat = new THREE.MeshBasicMaterial({ map: tex });
     const m = new THREE.Mesh(new THREE.BoxGeometry(4.8, 1.2, 0.15), [World3D.mat(bg), World3D.mat(bg), World3D.mat(bg), World3D.mat(bg), mat, mat]);
     m.position.set(0, y, 0.22); // 기둥이 글자를 가리지 않게 앞에 단다
@@ -116,6 +116,103 @@ function buildSignpost(boards) {
     return m;
   };
   boards.forEach(([text, bg, color], i) => g.add(board(text, bg, color, 4.2 - i * 1.4)));
+  return g;
+}
+
+/** 화단: 흙 상자와 꽃 (가운데 기준, w×d 단위) */
+function buildFlowerBed(w, d) {
+  const g = new THREE.Group();
+  g.add(World3D.mesh(new THREE.BoxGeometry(w, 0.5, d), World3D.mat('#b08968'), { y: 0.25, receive: true }));
+  const long = Math.max(w, d);
+  const n = Math.max(3, Math.round(long / 0.6));
+  for (let i = 0; i < n; i++) {
+    const at = ((i + 0.5) / n - 0.5) * long * 0.92;
+    const off = (i % 2 ? 1 : -1) * Math.min(w, d) * 0.2;
+    const [x, z] = w > d ? [at, off] : [off, at];
+    g.add(World3D.mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 5), World3D.mat('#2b9348'), { x, y: 0.7, z, cast: false }));
+    g.add(World3D.mesh(new THREE.SphereGeometry(0.24, 8, 6), World3D.mat(['#ff8fab', '#ffd43b', '#ffffff', '#b197fc'][i % 4]), { x, y: 1.02, z, cast: false }));
+  }
+  return g;
+}
+
+/** 우편함 (정면 +X) */
+function buildMailbox() {
+  const g = new THREE.Group();
+  g.add(World3D.mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.3, 8), World3D.mat('#868e96'), { y: 0.65 }));
+  g.add(World3D.mesh(new THREE.BoxGeometry(0.7, 0.8, 0.9), World3D.mat('#e03131'), { y: 1.6 }));
+  g.add(World3D.mesh(new THREE.BoxGeometry(0.05, 0.1, 0.6), World3D.mat('#ffffff'), { x: 0.36, y: 1.75, cast: false }));
+  return g;
+}
+
+/** 어린이 자전거 (Z 방향으로 세워 둠) */
+function buildBicycle() {
+  const g = new THREE.Group();
+  for (const z of [-0.62, 0.62]) {
+    const wheel = World3D.mesh(new THREE.TorusGeometry(0.42, 0.07, 8, 20), World3D.mat('#343a40'), { y: 0.48, z });
+    wheel.rotation.y = Math.PI / 2;
+    g.add(wheel);
+  }
+  const bar = (y1, z1, y2, z2, color) => {
+    const m = World3D.mesh(new THREE.CylinderGeometry(0.06, 0.06, Math.hypot(y2 - y1, z2 - z1), 6), World3D.mat(color), { y: (y1 + y2) / 2, z: (z1 + z2) / 2, cast: false });
+    m.rotation.x = Math.atan2(z2 - z1, y2 - y1);
+    g.add(m);
+  };
+  bar(0.48, -0.62, 1.0, -0.25, '#4dabf7');
+  bar(0.48, 0, 1.0, -0.25, '#4dabf7');
+  bar(0.48, 0, 1.0, 0.45, '#4dabf7');
+  bar(1.0, -0.25, 1.0, 0.45, '#4dabf7');
+  bar(0.48, 0.62, 1.35, 0.4, '#4dabf7');
+  g.add(World3D.mesh(new THREE.BoxGeometry(0.22, 0.12, 0.4), World3D.mat('#e64980'), { y: 1.12, z: -0.28, cast: false }));
+  g.add(World3D.mesh(new THREE.BoxGeometry(0.8, 0.08, 0.08), World3D.mat('#343a40'), { y: 1.36, z: 0.4, cast: false }));
+  g.add(World3D.mesh(new THREE.BoxGeometry(0.42, 0.32, 0.32), World3D.mat('#ffe066'), { y: 1.15, z: 0.68 }));
+  return g;
+}
+
+/** 놀이기구: 미끄럼틀·그네·시소. swing은 흔들리는 부분 */
+function buildSlide() {
+  const g = new THREE.Group();
+  for (const x of [-1.9, -0.7]) for (const z of [-0.6, 0.6]) g.add(World3D.mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.4, 8), World3D.mat('#4dabf7'), { x, y: 1.7, z }));
+  g.add(World3D.mesh(new THREE.BoxGeometry(1.4, 0.15, 1.4), World3D.mat('#ffd43b'), { x: -1.3, y: 2 }));
+  const roof = World3D.mesh(new THREE.ConeGeometry(1.25, 0.9, 4), World3D.mat('#ff6b6b'), { x: -1.3, y: 3.8 });
+  roof.rotation.y = Math.PI / 4;
+  g.add(roof);
+  for (let i = 0; i < 4; i++) g.add(World3D.mesh(new THREE.BoxGeometry(0.1, 0.1, 1), World3D.mat('#ff922b'), { x: -2.05, y: 0.4 + i * 0.45, cast: false }));
+  const slope = Math.atan2(1.8, 3);
+  for (const [w, h, z, color] of [[1.1, 0.12, 0, '#ff6b6b'], [0.12, 0.4, -0.55, '#fa5252'], [0.12, 0.4, 0.55, '#fa5252']]) {
+    const m = World3D.mesh(new THREE.BoxGeometry(3.5, h, w), World3D.mat(color), { x: 0.9, y: 1.15 + (h > 0.2 ? 0.14 : 0), z });
+    m.rotation.z = -slope;
+    g.add(m);
+  }
+  return g;
+}
+function buildSwing() {
+  const g = new THREE.Group();
+  for (const x of [-2.2, 2.2]) {
+    for (const s of [-1, 1]) {
+      const leg = World3D.mesh(new THREE.CylinderGeometry(0.1, 0.1, 3.7, 8), World3D.mat('#20c997'), { x, y: 1.75, z: 0.55 * s });
+      leg.rotation.x = -0.31 * s;
+      g.add(leg);
+    }
+  }
+  const bar = World3D.mesh(new THREE.CylinderGeometry(0.1, 0.1, 4.6, 8), World3D.mat('#20c997'), { y: 3.5 });
+  bar.rotation.z = Math.PI / 2;
+  g.add(bar);
+  const seats = [-1, 1].map((s) => {
+    const seat = new THREE.Group();
+    seat.position.set(s, 3.5, 0);
+    for (const x of [-0.35, 0.35]) seat.add(World3D.mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.6, 5), World3D.mat('#495057'), { x, y: -1.3, cast: false }));
+    seat.add(World3D.mesh(new THREE.BoxGeometry(0.9, 0.12, 0.45), World3D.mat(s < 0 ? '#ff8787' : '#ffd43b'), { y: -2.6 }));
+    g.add(seat);
+    return seat;
+  });
+  return { root: g, seats };
+}
+function buildSeesaw() {
+  const g = new THREE.Group();
+  g.add(World3D.mesh(new THREE.CylinderGeometry(0.1, 0.5, 0.8, 4), World3D.mat('#4dabf7'), { y: 0.4 }));
+  const plank = World3D.mesh(new THREE.BoxGeometry(4.4, 0.14, 0.6), World3D.mat('#ff922b'), { y: 0.85 });
+  plank.rotation.z = 0.16;
+  g.add(plank);
   return g;
 }
 

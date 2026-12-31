@@ -20,6 +20,14 @@ async function key(t, type, code) {
 const saved = 'JSON.parse(localStorage.getItem(SAVE_KEY)).guides';
 const ready = "G.state === 'TITLE' && World3D.ok && !!G.scene.three && Speech.has(GUIDES.note[0].text)";
 
+/** 출발 장면을 화면을 눌러 건너뛴다 */
+async function skipLeave(t) {
+  await t.waitFor("G.state === 'COMMUTE' && G.scene.mode === 'leave'");
+  const p = await t.js('({ x: view.ox + 900 * view.scale, y: view.oy + 300 * view.scale })');
+  if (PHONE) await t.tapAt(p.x, p.y);
+  else await t.clickAt(p.x, p.y);
+  await t.waitFor("G.scene.mode === 'walk'", { timeout: 2000 });
+}
 export default async (t) => {
   const tag = PHONE ? 'phone-' : '';
   await t.setDevice(PHONE ? { width: 844, height: 390, deviceScaleFactor: 3, mobile: true, touch: true } : '1280x720');
@@ -61,6 +69,8 @@ export default async (t) => {
 
   await t.step('등굣길: 멈춤 · 도중에 나가기', async () => {
     await t.js("(goto('COMMUTE'), true)");
+    await t.check('출발 장면 중에는 안내가 아직 안 나옴', "!G.guide && G.scene.mode === 'leave'");
+    await skipLeave(t);
     await sleep(200);
     const s = await t.js("({ t: G.scene.t, x: G.scene.player.x, y: G.scene.player.y })");
     await key(t, 'keyDown', 'ArrowUp');
@@ -79,6 +89,7 @@ export default async (t) => {
     await tap(t, 'to-title');
     await t.check('도중에 나가면 저장 안 됨', "G.state === 'TITLE' && !G.guide && !G.save.guides.commute");
     await t.js("(goto('COMMUTE'), true)");
+    await skipLeave(t);
     await t.check('다시 들어오면 처음부터', "G.guide.id === 'commute' && G.guide.i === 0");
     await tap(t, 'guide-next');
     await tap(t, 'guide-next');
@@ -113,6 +124,7 @@ export default async (t) => {
     await t.reload();
     await t.waitFor(ready, { timeout: 15000 });
     await t.js("(goto('COMMUTE'), true)");
+    await skipLeave(t);
     await t.check('본 안내는 다시 안 나옴', '!G.guide');
     await t.js("(goto('LESSON', { index: 2 }), true)");
     await tap(t, 'lesson-start');

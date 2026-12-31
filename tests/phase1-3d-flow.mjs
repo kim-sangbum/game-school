@@ -161,6 +161,8 @@ async function doPrep(t, { variant, shots = true }) {
   if (shots) await t.shot('bag-done', '가방 챙기기 완료');
   await tapButton(t, 'go-school');
   await t.waitFor("G.state === 'COMMUTE'");
+  await t.waitFor("G.scene.mode === 'walk'", { timeout: 15000 }); // 집에서 나오는 장면
+  await passGuide(t);
   await sleep(500);
 }
 

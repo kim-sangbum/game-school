@@ -1,6 +1,6 @@
 // 산책길 등교, 걸어서 하교(쪽문·정문)를 처음부터 끝까지 실제 방향키로 걷는다. 걷기 시험이라 단독으로 돌린다.
 // 실행: node ~/.claude/skills/dev-webgame-browser-test/scripts/tool.mjs run tests/routes.mjs --url http://localhost:3100 --out test-results/routes
-// ONLY=trail|trail-main|home-side|home-main 하나만, PHONE=1이면 휴대폰(조이스틱을 터치로 민다).
+// ONLY=leave|trail|trail-main|home-side|home-main 하나만, PHONE=1이면 휴대폰(조이스틱을 터치로 민다).
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const { ONLY, PHONE } = process.env;
 const P = 'G.scene.player';
@@ -37,12 +37,39 @@ export default async (t) => {
   await t.waitFor("G.state === 'TITLE' && World3D.ok && !!G.scene.three && Speech.has(LINES.home.done)", { timeout: 15000 });
   await t.js("(Object.keys(GUIDES).forEach(id => { G.save.guides[id] = true; }), Store.persist(), true)");
 
+  if (want('leave')) {
+    await t.step('출발 장면', async () => {
+      await t.js("(goto('COMMUTE'), true)");
+      await t.check('집 문 앞에서 시작, 인사 음성', "G.scene.mode === 'leave' && G.scene.player.x < 320 && Speech.last.text === LINES.leave.parent");
+      await t.waitFor('G.scene.leaveT > 1');
+      await t.shot(tag + 'leave', '배웅');
+      await t.waitFor('Speech.last.text === LINES.leave.child', { timeout: 4000, interval: 20 });
+      await t.waitFor("G.scene.mode === 'walk'", { timeout: 15000 });
+      await t.check('끝나면 걷기 시작 자리와 시점', 'G.scene.player.x === START.x && G.scene.player.y === START.y && G.scene.yaw === 0 && !!G.scene.buddySay');
+      await t.check('짝꿍 말풍선·아이·표지판이 화면 안', "[G.scene.player, G.scene.buddy, { x: 486, y: 1240 }].every(p => { const s = G.scene.hudOf(p.x, p.y, 2); return s && s.x > 0 && s.x < 1280 && s.y > 0 && s.y < 720; })");
+      await t.js("(goto('COMMUTE'), true)");
+      await sleep(300);
+      const p = await scr(t, 900, 300);
+      if (PHONE) await t.tapAt(p.x, p.y);
+      else await t.clickAt(p.x, p.y);
+      await t.check('누르면 바로 건너뜀', "G.scene.mode === 'walk' && G.scene.leaveT < 3");
+      await t.js("(goto('COMMUTE'), true)");
+      await walk(t, 'up', `G.scene.mode === 'walk' && ${P}.y < 1270`, 3000);
+      await t.check('방향키·조이스틱으로도 건너뛰고 걸어짐', "G.scene.mode === 'walk'");
+      // 무거워지지 않았는지: 초당 그림 수는 시험 PC 상태에 따라 흔들리므로 그리기 횟수로 본다
+      await t.js("(goto('COMMUTE'), G.scene.endLeave(), true)");
+      await sleep(500);
+      const calls = await t.js('World3D.renderer.info.render.calls');
+      await t.check(`집 앞 그리기 횟수 ${calls}`, String(calls > 100 && calls < 600));
+    });
+  }
   const trail = async () => {
     await t.js("(goto('COMMUTE'), true)");
     await sleep(400);
     await t.shot(tag + 'start', '집 앞 표지판');
     await walk(t, 'down', `${P}.y >= 1500`);
     await t.check('101동과 103동 사이를 지남', `${P}.x > 300 && ${P}.x < 480`);
+    await t.check('놀이터가 가는 길 오른쪽(서쪽)', `G.scene.swing.root.position.x * 20 < ${P}.x && G.scene.swing.root.position.z * 20 > 1440`);
     await t.shot(tag + 'between', '두 동 사이');
     await walk(t, 'down', `${P}.y >= 1640`);
     await walk(t, 'right', `${P}.x >= 520`);
@@ -90,6 +117,8 @@ export default async (t) => {
   const arrived = async () => {
     await t.check('집에 도착', "G.scene.mode === 'done' && G.scene.buddySay.text === LINES.home.done");
     await t.shot(tag + 'home', '집 도착');
+    await t.waitFor('Speech.last.text === LINES.home.parent', { timeout: 8000, interval: 20 });
+    await t.check('부모님이 맞아 줌', 'G.scene.doneT > 0');
     await t.waitFor("G.state === 'GAME_OVER'", { timeout: 5000 });
     await t.check('하교 기록, 건넌 만큼 별 1', 'G.save.doneDay === G.save.day && G.stars === 1');
   };

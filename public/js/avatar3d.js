@@ -127,6 +127,7 @@ function buildAvatar(look, opts = {}) {
   return {
     root,
     head,
+    arms, // [오른팔, 왼팔] (rotation.z를 키우면 손을 든다)
     update(dt, moving) {
       if (moving) walkT += dt * 9;
       const k = moving ? Math.sin(walkT) : 0;
@@ -352,6 +353,11 @@ function replaceAvatar(parent, old, look, opts) {
 }
 
 const TEACHER_LOOK = { hair: 'bob', hairColor: '#2b2b2b', headwear: 'navycap', face: 'none', top: 'safety', bottom: 'jeans', shoes: 'sneakers', bag: null };
+/** 부모님 (등굣길 집 앞) */
+const PARENT_LOOK = { hair: 'bob', hairColor: '#4a2f20', headwear: 'none', face: 'none', top: 'cardigan', bottom: 'jeans', shoes: 'sandals', bag: null };
+function buildParent() {
+  return buildAvatar(PARENT_LOOK, { noBag: true, scale: 1.35 });
+}
 function buildTeacher() {
   return buildAvatar(TEACHER_LOOK, { flag: true, noBag: true, scale: 1.2 });
 }

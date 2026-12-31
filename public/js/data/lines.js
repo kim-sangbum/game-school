@@ -34,7 +34,8 @@ const LINES = {
   signal: { wait: '빨간불이에요. 여기서 기다려요', go: '초록불! 좌우를 보고 건너요' },
   hello: '안녕하세요!',
   walk: { neighbor: '그래, 안녕! 잘 다녀와', neighborHome: '어서 와! 잘 다녀왔니?', cat: '야옹! 반가워', flower: '꽃이 활짝 피었어요' },
-  home: { gate: '어느 문으로 나갈까요?', start: '집까지 걸어가 보자!', done: '집에 도착! 다녀왔습니다' },
+  leave: { parent: '잘 다녀와!', child: '다녀오겠습니다!' },
+  home: { gate: '어느 문으로 나갈까요?', start: '집까지 걸어가 보자!', done: '집에 도착! 다녀왔습니다', parent: '잘 다녀왔니?' },
   recess: {
     end: '중간놀이 끝! 신나게 놀았어요',
     drop: '괜찮아요! 다시 띄워 줄게요',

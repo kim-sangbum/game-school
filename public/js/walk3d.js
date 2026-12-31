@@ -5,6 +5,7 @@
  * 쓰는 장면은 { ...Walk3D, ... }로 섞고 아래 값을 가진다:
  *   this.player { x, y, moving, face }, this.yaw, this.mode('walk'일 때만 이동),
  *   this.speed(px/s), this.isBlocked(box), this.afterMove(), this.three.camera,
+ *   (선택) this.camShape() → { dist, height, look } 카메라 거리·높이·바라보는 높이,
  *   (선택) this.sun·this.sunOffset, this.fadeMeshes(가리면 반투명), this.onTap(p)
  */
 const U3 = 20; // 1 단위 = 20px
@@ -81,10 +82,11 @@ const Walk3D = {
   followCamera(dt) {
     const cam = this.three.camera;
     const target = w3(this.player.x, this.player.y, 2.2);
-    const want = new THREE.Vector3(target.x + Math.sin(this.yaw) * CAM_DIST, CAM_HEIGHT, target.z + Math.cos(this.yaw) * CAM_DIST);
+    const shape = this.camShape ? this.camShape() : { dist: CAM_DIST, height: CAM_HEIGHT, look: 2.2 };
+    const want = new THREE.Vector3(target.x + Math.sin(this.yaw) * shape.dist, shape.height, target.z + Math.cos(this.yaw) * shape.dist);
     if (dt >= 1) cam.position.copy(want);
     else cam.position.lerp(want, Math.min(1, dt * 6));
-    cam.lookAt(target);
+    cam.lookAt(target.x, shape.look, target.z);
     if (this.sun) {
       this.sun.position.copy(target).add(this.sunOffset);
       this.sun.target.position.copy(target);

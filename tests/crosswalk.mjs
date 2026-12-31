@@ -16,7 +16,7 @@ export default async (t) => {
   for (const [id, i, x, delay] of [['A', 0, 980, 0], ['B', 1, 1980, 0], ['A', 0, 980, 4500], ['B', 1, 1980, 9000]]) {
     const cw = `G.scene.crosswalks[${i}]`;
     await t.step(`횡단보도 ${id}, ${delay / 1000}초 늦게 도착`, async () => {
-      await t.js(`(goto('COMMUTE'), Object.assign(G.scene.player, { x: ${x} - 180, y: 1062 }), true)`);
+      await t.js(`(goto('COMMUTE'), G.scene.endLeave(), Object.assign(G.scene.player, { x: ${x} - 180, y: 1062 }), true)`);
       await sleep(delay + 300);
       await t.check('다가가는 동안 빨간불 유지', `${cw}.wait === 'hold' && !G.scene.isGreen(${cw})`);
       if (!delay) await t.shot(`near-${id}`, '다가가는 중');
