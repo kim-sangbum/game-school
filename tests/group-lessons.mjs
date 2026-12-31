@@ -81,20 +81,25 @@ export default async (t) => {
     for (const d of [1, 2, 3]) {
       if (PHONE && d !== 3) continue;
       await t.step(`${game} 난이도 ${d}`, async () => {
-        await t.js(`(G.save.day = ${base + (d - 1) * 40}, G.save.todayDay = 0, G.stars = 0, goto('LESSON', { index: 3 }), true)`);
+        await t.js(`(G.save.day = ${base + (d - 1) * 40}, G.save.todayDay = 0, G.stars = 0, goto('LESSON', { index: Day.schedule(G.save.day).findIndex(s => s.id === 'p34') }), true)`);
         await t.check(`${game}: 요일 과목·난이도`, `G.scene.slot.game === '${game}' && G.scene.diff === ${d}`);
         await doGroup(t, { tapButton, dragL }, { tag: `${game}-d${d}` });
         if (d === 1) await t.shot(`${game}-result`, `${game} 결과`);
         await tapButton(t, 'lesson-next');
-        await t.waitFor("G.state === 'SCHOOL'");
-        await t.check(`${game}: 끝나면 학교에서 급식 안내`, "G.scene.slot.game === 'lunch'");
+        // 다음 교시는 날마다 다르다: 같은 곳이면 쉬는 시간, 다른 곳이면 학교에서 그곳으로 안내
+        const next = await t.js("(() => { const l = Day.schedule(G.save.day); const i = l.findIndex(s => s.id === 'p34'); return { id: l[i + 1].id, same: l[i + 1].place === l[i].place }; })()");
+        if (next.same) await t.check(`${game}: 끝나면 쉬는 시간 뒤 ${next.id}`, `G.state === 'LESSON' && G.scene.phase === 'break' && School.slot(G.scene.index + 1).id === '${next.id}'`);
+        else {
+          await t.waitFor("G.state === 'SCHOOL'");
+          await t.check(`${game}: 끝나면 학교에서 ${next.id} 안내`, `G.scene.slot.id === '${next.id}'`);
+        }
       });
     }
   }
   if (!PHONE && (!ONLY || ONLY === 'care')) {
     await t.step('화분: 4단계에서 멈춤 · 같은 날 두 번 안 자람 · 저장', async () => {
       for (const [day, want] of [[83, 3], [88, 4], [93, 4]]) {
-        await t.js(`(G.save.day = ${day}, G.save.todayDay = 0, goto('LESSON', { index: 3 }), true)`);
+        await t.js(`(G.save.day = ${day}, G.save.todayDay = 0, goto('LESSON', { index: Day.schedule(G.save.day).findIndex(s => s.id === 'p34') }), true)`);
         await tapButton(t, 'lesson-start');
         for (let n = 0; n < 3; n++) for (const k of ['pot', 'ham']) {
           await t.waitFor(`G.scene.care.${k}.t === 0`);
@@ -112,7 +117,7 @@ export default async (t) => {
   }
   if (!PHONE && (!ONLY || ONLY === 'music')) {
     await t.step('음악 시범 중 일시정지', async () => {
-      await t.js("(G.save.day = 6, G.save.todayDay = 0, goto('LESSON', { index: 3 }), true)");
+      await t.js("(G.save.day = 6, G.save.todayDay = 0, goto('LESSON', { index: Day.schedule(G.save.day).findIndex(s => s.id === 'p34') }), true)");
       await tapButton(t, 'lesson-start');
       await t.waitFor('G.scene.demoI === 0');
       await tapButton(t, 'pause');

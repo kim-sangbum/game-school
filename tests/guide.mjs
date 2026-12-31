@@ -27,7 +27,7 @@ export default async (t) => {
   await t.waitFor(ready, { timeout: 15000 });
 
   await t.step('문장·음성·연결', async () => {
-    await t.check('수업마다 안내가 있음', 'Object.keys(LESSON_GAMES).every(id => GUIDES[id] || LESSON_GAMES[id].kind === "ceremony") && Object.keys(GUIDES).length === 28');
+    await t.check('수업마다 안내가 있음', 'Object.keys(LESSON_GAMES).every(id => GUIDES[id] || LESSON_GAMES[id].kind === "ceremony") && Object.keys(GUIDES).length === 33');
     await t.check('1~2장, 빈칸 빼고 15자 이내, 그림 있음', "Object.values(GUIDES).every(ps => ps.length >= 1 && ps.length <= 2 && ps.every(p => p.text.replace(/ /g, '').length <= 15 && GUIDE_DEMOS[p.demo]))");
     await t.check('문장이 말풍선 안에 들어감', 'Object.values(GUIDES).flat().every(p => { ctx.font = D.font(48); return ctx.measureText(p.text).width < 810; })');
     const ok = await t.js("Promise.all(Object.values(GUIDES).flat().map(p => Speech.has(p.text) ? fetch(Speech.items[p.text].normal).then(r => r.blob()).then(b => b.size > 3000) : false)).then(a => a.every(Boolean))");
@@ -89,20 +89,20 @@ export default async (t) => {
   });
 
   await t.step('중간놀이: 시작 · 다시 보기', async () => {
-    await t.js("(goto('LESSON', { index: 2 }), true)");
+    await t.js("(G.save.day = 7, Store.persist(), goto('LESSON', { index: 2 }), true)");
     await tap(t, 'lesson-start');
-    await t.check('시작을 누르면 안내 먼저', "G.guide.id === 'recess' && G.scene.phase === 'intro'");
+    await t.check('시작을 누르면 안내 먼저', "G.guide.id === 'rc-ball' && G.scene.phase === 'intro'");
     await tap(t, 'guide-next');
     await tap(t, 'guide-next');
     await t.check('안내 뒤 놀이 시작', "!G.guide && G.scene.phase === 'play'");
-    await t.waitFor('G.scene.balls.length > 0');
+    await t.waitFor('G.scene.air.length > 0');
     await tap(t, 'pause');
     await sleep(100);
     await t.shot(tag + 'pause', '방법 보기가 있는 일시정지 화면');
     await tap(t, 'guide-replay');
-    const at = await t.js('JSON.stringify([G.scene.timeLeft, G.scene.balls.map(b => b.y)])');
+    const at = await t.js('JSON.stringify([G.scene.timeLeft, G.scene.air.map(b => b.y)])');
     await sleep(800);
-    await t.check('다시 보는 동안 시간·공이 멈춤', `G.guide.id === 'recess' && !G.paused && JSON.stringify([G.scene.timeLeft, G.scene.balls.map(b => b.y)]) === ${JSON.stringify(at)}`);
+    await t.check('다시 보는 동안 시간·공이 멈춤', `G.guide.id === 'rc-ball' && !G.paused && JSON.stringify([G.scene.timeLeft, G.scene.air.map(b => b.y)]) === ${JSON.stringify(at)}`);
     await tap(t, 'guide-next');
     await tap(t, 'guide-next');
     await sleep(300);

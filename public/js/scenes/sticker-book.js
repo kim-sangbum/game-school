@@ -3,12 +3,16 @@
  * STICKER_BOOK (스티커북, 2D): 모은 스티커를 도화지 4장에 자유롭게 붙인다. 별·벌칙 없음.
  * 들어올 때 { back: 장면 이름, arg: 돌아갈 때 줄 값 }을 받고 「닫기」로 그 장면에 돌아간다.
  * 스티커 = { id, x, y, page, size, rot }. x·y는 도화지 왼쪽 위 기준 스티커 가운데, x가 null이면 상자 안.
+ * 좌표와 크기는 도화지 1000×560(SHEET_W×SHEET_H) 기준으로 저장하고, 화면에는 SHEET.k배로 줄여 그린다.
  * page·size·rot는 붙일 때 생긴다(옛 저장 값에는 없다). 배열 뒤쪽일수록 위에 그린다.
  */
-const SHEET = { x: 140, y: 100, w: 1000, h: 560 };
-const BOX = { x: 1150, y: 118, w: 120, h: 542, slot: 104, rows: 4 };
+const SHEET_W = 1000;
+const SHEET_H = 560;
+const SHEET = { x: 140, y: 104, w: 840, h: 470.4, k: 0.84 };
+const BOX = { x: 992, y: 118, w: 278, h: 554, cols: 3, rows: 5, cw: 90, ch: 88 }; // 한 번에 15종
+const BOX_N = BOX.cols * BOX.rows;
 const STICKER_SIZES = [64, 96, 144];
-const STICKER_HIT = 96; // 작은 스티커도 이만큼은 눌린다
+const STICKER_HIT = 114; // 작은 스티커도 이만큼은 눌린다 (화면에서 96)
 const TAP_MOVE = 12; // 이보다 적게 움직이면 끌기가 아니라 누르기
 const BOOK_PAGES = [
   { name: '들판', icon: '🌼', draw: drawMeadowSheet },
@@ -119,14 +123,17 @@ Scenes.STICKER_BOOK = {
     return [...m.values()];
   },
   trayPages() {
-    return Math.max(1, Math.ceil(this.trayGroups().length / BOX.rows));
+    return Math.max(1, Math.ceil(this.trayGroups().length / BOX_N));
   },
-  slotRect: (i) => ({ x: BOX.x, y: BOX.y + i * BOX.slot, w: BOX.w, h: BOX.slot }),
+  slotRect: (i) => ({ x: BOX.x + 4 + (i % BOX.cols) * BOX.cw, y: BOX.y + 4 + Math.floor(i / BOX.cols) * BOX.ch, w: BOX.cw, h: BOX.ch }),
+  trayShown() {
+    return this.trayGroups().slice(this.trayPage * BOX_N, (this.trayPage + 1) * BOX_N);
+  },
   /** 스티커가 도화지 밖으로 잘리지 않게 */
   clampTo(s, x, y) {
     const h = this.sizeOf(s) / 2;
-    s.x = Math.round(U.clamp(x, h, SHEET.w - h));
-    s.y = Math.round(U.clamp(y, h, SHEET.h - h));
+    s.x = Math.round(U.clamp(x, h, SHEET_W - h));
+    s.y = Math.round(U.clamp(y, h, SHEET_H - h));
   },
   toTop(s) {
     const a = G.save.stickers;
@@ -158,17 +165,17 @@ Scenes.STICKER_BOOK = {
   // ───────── 입력 ─────────
   onDown(p) {
     if (this.drag) return; // 한 번에 하나만
-    const q = { x: p.x - SHEET.x, y: p.y - SHEET.y };
+    const q = { x: (p.x - SHEET.x) / SHEET.k, y: (p.y - SHEET.y) / SHEET.k };
     const hit = this.placed().reverse().find((s) => {
       const h = Math.max(this.sizeOf(s), STICKER_HIT) / 2;
       return Math.abs(q.x - s.x) <= h && Math.abs(q.y - s.y) <= h;
     });
     if (hit) {
-      this.drag = { id: p.id, s: hit, x: p.x, y: p.y, dx: SHEET.x + hit.x - p.x, dy: SHEET.y + hit.y - p.y, sx: p.x, sy: p.y, moved: false };
+      this.drag = { id: p.id, s: hit, x: p.x, y: p.y, dx: SHEET.x + hit.x * SHEET.k - p.x, dy: SHEET.y + hit.y * SHEET.k - p.y, sx: p.x, sy: p.y, moved: false };
       return;
     }
     this.deselect();
-    const groups = this.trayGroups().slice(this.trayPage * BOX.rows, (this.trayPage + 1) * BOX.rows);
+    const groups = this.trayShown();
     const i = groups.findIndex((g, k) => U.inRect(p, this.slotRect(k)));
     if (i >= 0) this.drag = { id: p.id, s: groups[i][0], x: p.x, y: p.y, dx: 0, dy: 0, sx: p.x, sy: p.y, moved: false };
   },
@@ -195,7 +202,7 @@ Scenes.STICKER_BOOK = {
     }
     if (U.inRect(p, SHEET)) {
       s.page = this.page;
-      this.clampTo(s, p.x + d.dx - SHEET.x, p.y + d.dy - SHEET.y);
+      this.clampTo(s, (p.x + d.dx - SHEET.x) / SHEET.k, (p.y + d.dy - SHEET.y) / SHEET.k);
       this.toTop(s);
       this.select(s);
       this.changed(s);
@@ -223,12 +230,12 @@ Scenes.STICKER_BOOK = {
   },
 
   // ───────── 그리기 ─────────
-  drawSticker(s, x, y) {
+  drawSticker(s, x, y, scale = 1) {
     const k = this.pop && this.pop.s === s ? 1 + Math.sin((this.pop.t / 0.25) * Math.PI) * 0.2 : 1;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(((s.rot || 0) * Math.PI) / 4);
-    D.emoji(s.id, 0, 0, this.sizeOf(s) * 0.82 * k);
+    D.emoji(s.id, 0, 0, this.sizeOf(s) * 0.82 * k * scale);
     ctx.restore();
   },
   render() {
@@ -243,6 +250,7 @@ Scenes.STICKER_BOOK = {
     D.path(SHEET.x, SHEET.y, SHEET.w, SHEET.h, 22);
     ctx.clip();
     ctx.translate(SHEET.x, SHEET.y);
+    ctx.scale(SHEET.k, SHEET.k);
     BOOK_PAGES[this.page].draw();
     const d = this.drag;
     for (const s of this.placed()) if (!(d && d.moved && d.s === s)) this.drawSticker(s, s.x, s.y);
@@ -251,9 +259,9 @@ Scenes.STICKER_BOOK = {
 
     this.renderLeft();
     this.renderTray();
-    D.text(this.msg, 640, 692, { size: 32 });
+    D.text(this.msg, SHEET.x + SHEET.w / 2, 636, { size: 38 });
     if (this.selected && !(d && d.moved)) this.renderTools();
-    if (d && d.moved) this.drawSticker(d.s, d.x + d.dx, d.y + d.dy);
+    if (d && d.moved) this.drawSticker(d.s, d.x + d.dx, d.y + d.dy, SHEET.k);
   },
   renderLeft() {
     D.button({ id: 'book-close', x: 16, y: 104, w: 112, h: 100, label: '닫기', size: 34, fill: '#ff9f1c', color: '#ffffff', onTap: () => this.close() });
@@ -275,38 +283,37 @@ Scenes.STICKER_BOOK = {
     const over = peel && U.inRect(d, BOX);
     D.rr(BOX.x, BOX.y, BOX.w, BOX.h, 22, over ? '#ffd8a8' : '#fffdf7', peel ? '#e8590c' : '#2b2d42', peel ? 6 : 3);
     if (peel) {
-      D.text('여기에', BOX.x + 60, 340, { size: 28, color: '#e8590c' });
-      D.text('떼기', BOX.x + 60, 380, { size: 36, color: '#e8590c' });
+      D.text('여기에', BOX.x + BOX.w / 2, 360, { size: 40, color: '#e8590c' });
+      D.text('떼기', BOX.x + BOX.w / 2, 416, { size: 52, color: '#e8590c' });
       return;
     }
     const groups = this.trayGroups();
     const pages = this.trayPages();
-    groups.slice(this.trayPage * BOX.rows, (this.trayPage + 1) * BOX.rows).forEach((g, i) => {
+    this.trayShown().forEach((g, i) => {
       const r = this.slotRect(i);
-      D.emoji(g[0].id, r.x + 60, r.y + 56, 70);
+      D.emoji(g[0].id, r.x + 43, r.y + 45, 60);
       if (g.length > 1) {
-        D.rr(r.x + 66, r.y + 68, 50, 32, 16, '#e8590c');
-        D.text('×' + g.length, r.x + 91, r.y + 85, { size: 22, color: '#ffffff' });
+        D.rr(r.x + 46, r.y + 58, 42, 27, 13, '#e8590c');
+        D.text('×' + g.length, r.x + 67, r.y + 72, { size: 20, color: '#ffffff' });
       }
     });
-    if (!groups.length) D.text('비었어요', BOX.x + 60, 330, { size: 26, color: '#868e96' });
+    if (!groups.length) D.text('비었어요', BOX.x + BOX.w / 2, 340, { size: 26, color: '#868e96' });
     if (pages > 1) {
-      D.button({
-        id: 'tray-next', x: BOX.x + 6, y: 552, w: 108, h: 100, fill: '#b2f2bb',
-        draw: (x, y) => {
-          D.text('더 보기', x + 54, y + 36, { size: 26 });
-          D.text(`${this.trayPage + 1} / ${pages}`, x + 54, y + 72, { size: 26, color: '#2b9348' });
-        },
-        onTap: () => { this.trayPage = (this.trayPage + 1) % pages; },
-      });
+      const turn = (d) => () => {
+        this.trayPage = (this.trayPage + d + pages) % pages;
+        Sfx.tap();
+      };
+      D.button({ id: 'tray-prev', x: BOX.x + 8, y: 566, w: 96, h: 96, label: '◀', size: 40, fill: '#b2f2bb', onTap: turn(-1) });
+      D.text(`${this.trayPage + 1}/${pages}`, BOX.x + BOX.w / 2, 616, { size: 28, color: '#2b9348' });
+      D.button({ id: 'tray-next', x: BOX.x + BOX.w - 104, y: 566, w: 96, h: 96, label: '▶', size: 40, fill: '#b2f2bb', onTap: turn(1) });
     }
   },
   /** 고른 스티커 둘레 점선 + 크게·작게·돌리기 (스티커 아래, 자리가 없으면 위) */
   renderTools() {
     const s = this.selected;
-    const half = this.sizeOf(s) / 2 + 8;
-    const cx = SHEET.x + s.x;
-    const cy = SHEET.y + s.y;
+    const half = (this.sizeOf(s) / 2) * SHEET.k + 8;
+    const cx = SHEET.x + s.x * SHEET.k;
+    const cy = SHEET.y + s.y * SHEET.k;
     ctx.save();
     ctx.setLineDash([12, 8]);
     D.rr(cx - half, cy - half, half * 2, half * 2, 18, null, '#e8590c', 4);

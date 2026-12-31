@@ -104,11 +104,11 @@ export default async (t) => {
   });
 
   await t.step('나온 문제 기억하기', async () => {
-    await t.js("(G.save.used = {}, G.save.day = 1, G.save.todayDay = 0, G.stars = 0, goto('LESSON', { index: 1 }), true)");
+    await t.js("(G.save.used = {}, G.save.day = 1, G.save.todayDay = 0, G.stars = 0, goto('LESSON', { index: Day.schedule(G.save.day).findIndex(s => s.id === 'math') }), true)");
     await tap(t, 'lesson-start');
     await t.js("(goto('TITLE'), true)");
     await t.check('도중에 나가면 기억하지 않음', "!G.save.used.calc");
-    await t.js("(goto('LESSON', { index: 1 }), true)");
+    await t.js("(goto('LESSON', { index: Day.schedule(G.save.day).findIndex(s => s.id === 'math') }), true)");
     await tap(t, 'lesson-start');
     for (let i = 0; i < 5; i++) {
       const a = await t.js('G.scene.quiz[G.scene.qi].answer');
@@ -130,13 +130,13 @@ export default async (t) => {
       [84, "x.board.kind === 'expr'", 'calc5'], [2, 'x.board.shift', 'clock1-after'], [82, 'x.board.shift', 'clock5-before'],
       [63, "x.board.kind === 'shapes'", 'shape4'], [83, "x.board.kind === 'pattern'", 'shape5'], [43, "x.board.kind === 'pattern'", 'shape3'],
     ]) {
-      await t.js(`(G.save.day = ${day}, goto('LESSON', { index: 1 }), (() => { const q = G.scene.quiz; const i = q.findIndex(x => ${cond}); if (i > 0) q.unshift(q.splice(i, 1)[0]); })(), G.scene.start(), true)`);
+      await t.js(`(G.save.day = ${day}, goto('LESSON', { index: Day.schedule(G.save.day).findIndex(s => s.id === 'math') }), (() => { const q = G.scene.quiz; const i = q.findIndex(x => ${cond}); if (i > 0) q.unshift(q.splice(i, 1)[0]); })(), G.scene.start(), true)`);
       await sleep(250);
       await t.shot(name, name);
     }
     // 국어·영어 단계별 화면: [날, 문제 종류, 영어인지]
     for (const [day, type, en] of [[1, 'spacing'], [21, 'batchim'], [41, 'dictation'], [61, 'batchim'], [81, 'dictation'], [83, 'spacing'], [99, 'batchim'], [45, 'upper', 1], [62, 'word', 1]]) {
-      await t.js(`(G.save.day = ${day}, goto('LESSON', ${en ? '{ slot: Day.AFTER_ENGLISH }' : '{ index: 0 }'}), (() => { const q = G.scene.quiz; const i = q.findIndex(x => (x.mode || x.type) === '${type}'); if (i > 0) q.unshift(q.splice(i, 1)[0]); })(), G.scene.start(), true)`);
+      await t.js(`(G.save.day = ${day}, goto('LESSON', ${en ? '{ slot: Day.AFTER_ENGLISH }' : "{ index: Day.schedule(G.save.day).findIndex(s => s.id === 'korean') }"}), (() => { const q = G.scene.quiz; const i = q.findIndex(x => (x.mode || x.type) === '${type}'); if (i > 0) q.unshift(q.splice(i, 1)[0]); })(), G.scene.start(), true)`);
       await sleep(250);
       await t.shot(`${type}-day${day}`, `${day}일째 ${type}`);
       if (type === 'batchim') {
@@ -147,7 +147,7 @@ export default async (t) => {
     await t.js("(G.save.day = 1, goto('LESSON', { index: 4 }), G.scene.start(), true)");
     await sleep(250);
     await t.shot('lunch', '급식');
-    await t.js("(G.save.day = 82, goto('LESSON', { index: 3 }), G.scene.start(), true)");
+    await t.js("(G.save.day = 82, goto('LESSON', { index: Day.schedule(G.save.day).findIndex(s => s.id === 'p34') }), G.scene.start(), true)");
     await sleep(250);
     await t.shot('tidy', '교실 정리 3단계');
     await t.js("(G.save.day = 65, goto('HOMEWORK_NOTE'), true)");

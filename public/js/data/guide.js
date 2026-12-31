@@ -34,10 +34,22 @@ const GUIDES = {
     { text: '긴 바늘은 몇 분을 알려 줘요', demo: 'clock', hand: 'long' },
   ],
   'math-shape': [{ text: '모양을 잘 보고 답을 눌러요', demo: 'tap', icons: ['○', '△', '□'], at: 1 }],
-  recess: [
-    { text: '떨어지는 공을 톡톡 눌러요', demo: 'fall', icons: ['⚽'] },
-    { text: '공 세 개를 잡으면 별 하나!', demo: 'look', icons: ['⚽', '⚽', '⚽', '⭐'] },
+  // 중간놀이 6가지
+  'rc-ball': [
+    { text: '떨어지는 공을 톡 눌러 올려요', demo: 'keepup', icons: ['🎈'] },
+    { text: '세 번 올리면 별 하나!', demo: 'look', icons: ['🎈', '⚽', '🏀', '⭐'] },
   ],
+  'rc-rope': [{ text: '줄이 내려오면 눌러서 뛰어요', demo: 'rope' }],
+  'rc-statue': [
+    { text: '꾹 누르고 있으면 걸어가요', demo: 'statue', go: true },
+    { text: '돌아보면 손을 떼고 멈춰요', demo: 'statue' },
+  ],
+  'rc-hop': [
+    { text: '숫자를 차례로 눌러요', demo: 'order', icons: ['1', '2', '3'] },
+    { text: '돌이 있는 칸은 건너뛰어요', demo: 'order', icons: ['1', '3', '4'] },
+  ],
+  'rc-bubble': [{ text: '비눗방울을 톡톡 눌러요', demo: 'tap', icons: ['🔵'] }],
+  'rc-bag': [{ text: '바구니까지 끌어서 놓아요', demo: 'drag', icons: ['👝', '🧺'] }],
   lunch: [{ text: '음식을 끌어서 칸에 담아요', demo: 'drag', icons: ['🍚', '🍽️'] }],
   music: [
     { text: '실로폰 소리를 잘 들어요', demo: 'listen', icons: ['🎵'] },

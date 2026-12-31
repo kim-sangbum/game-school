@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "두근두근 1학년",
+  "short_name": "두근두근 1학년",
+  "description": "초등학교 입학을 앞둔 아이가 1학년의 하루를 미리 해 보는 게임",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#a5d8ff",
+  "theme_color": "#1d2433",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

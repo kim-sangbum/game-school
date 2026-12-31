@@ -136,12 +136,33 @@ const GUIDE_DEMOS = {
     D.emoji(p.icons[0], x, 318, 96);
     guideHand(x + 20, 345, (t % 2.6) > 0.3 && (t % 2.6) < 1.9 ? 1 : 0);
   },
-  /** 떨어지는 공을 누른다 */
-  fall(p, t) {
-    const c = t % 1.8;
-    if (c < 1) D.emoji(p.icons[0], 805, U.lerp(210, 330, c), 100);
-    else if (c < 1.4) D.text('톡!', 805, 300, { size: 64, color: '#e8590c' });
-    guideHand(820, 345, c > 0.9 && c < 1.3 ? 1 : 0);
+  /** 떨어지는 공을 눌러 다시 올린다 */
+  keepup(p, t) {
+    const c = (t % 1.6) / 1.6; // 0에서 톡, 올라갔다가 1에서 다시 손끝으로
+    D.emoji(p.icons[0], 805, 330 - 4 * c * (1 - c) * 130, 100);
+    if (c < 0.2) D.text('톡!', 930, 300, { size: 56, color: '#e8590c' });
+    guideHand(815, 365, c < 0.12 || c > 0.92 ? 1 : 0);
+  },
+  /** 도는 줄을 뛰어넘는다 */
+  rope(p, t) {
+    const a = t * 3.2; // 0 = 발밑
+    const near = Math.cos(a) > 0.55;
+    ctx.strokeStyle = '#e8590c';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(600, 330);
+    ctx.quadraticCurveTo(805, 330 + Math.cos(a) * 230, 1010, 330);
+    ctx.stroke();
+    D.emoji('🧒', 805, near ? 335 : 375, 110);
+    guideHand(1070, 365, near ? 1 : 0);
+  },
+  /** 걷기(누름) / 멈추기(뗌) */
+  statue(p, t) {
+    const x = p.go ? 520 + ((t * 90) % 260) : 780;
+    D.emoji('🧒', x, 345 - (p.go ? Math.abs(Math.sin(t * 9)) * 8 : 0), 110);
+    D.emoji(p.go ? '🌺' : '👀', 1040, 330, 130);
+    guideHand(x + 10, 385, p.go ? 1 : 0);
+    if (!p.go) D.text('멈춰!', 780, 250, { size: 48, color: '#e03131' });
   },
   /** 보기만 하는 장: 그림을 하나씩 콩콩 */
   look(p, t) {

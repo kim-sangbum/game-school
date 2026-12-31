@@ -3,11 +3,10 @@
  * LESSON (수업, 2D 화면): 학교(SCHOOL)에서 장소 문에 들어오면 열린다. 3D는 쓰지 않는다.
  * 흐름: 시작 카드 → 활동 → 결과(별·스티커) → 같은 교실에서 이어지면 쉬는 시간 카드 → 다음 수업,
  *       장소가 바뀌면 SCHOOL로 돌아가 다음 장소를 안내한다.
- * 활동 종류(kind): quiz(국어·수학·미술, 문제 5개) | recess(공 잡기 30초) | lunch(급식 식판 담기)
+ * 활동 종류(kind): quiz(국어·수학·미술, 문제 5개) | 중간놀이 6가지(lesson-recess.js) | recess(풍선·장난감 잡기) | lunch(급식 식판 담기)
  *   방과후 영어도 quiz이고, 종례 화면에서 { slot }으로 바로 들어와 마치면 GAME_OVER(하교)로 간다.
  *   | music·drama(시범 보고 따라 하기) | tidy(교실 정리) | care(돌봄). 연결표는 LESSON_KINDS.
  */
-const STICKERS = ['🦄', '🐬', '🦊', '🐼', '🐨', '🦁', '🐯', '🐸', '🐙', '🦋', '🐞', '🌻', '🌈', '⭐', '🍓', '🍩', '🍦', '🎈', '🎀', '🚀', '🚂', '🏰', '🎠', '🐳', '🦖', '🐧', '🐹', '🌷', '🍀', '🧸'];
 
 // ───────── 하루 진행 (같은 날 다시 들어오면 이어 하기) ─────────
 const School = {
@@ -24,11 +23,12 @@ const School = {
   slot(index) {
     return Day.schedule(G.save.day)[index];
   },
-  /** 스티커 1장. special을 주면 그 기념 스티커 */
+  /** 스티커 1장: 아직 없는 것부터, 다 모았으면 가장 적게 가진 것 가운데 하나. special을 주면 그 기념 스티커 */
   giveSticker(special) {
-    const own = new Set(G.save.stickers.map((s) => s.id));
-    const fresh = STICKERS.filter((e) => !own.has(e));
-    const id = special || (fresh.length ? fresh[Math.floor(Math.random() * fresh.length)] : STICKERS[Math.floor(Math.random() * STICKERS.length)]);
+    const own = {};
+    for (const s of G.save.stickers) own[s.id] = (own[s.id] || 0) + 1;
+    const least = Math.min(...STICKERS.map((e) => own[e] || 0));
+    const id = special || U.shuffle(STICKERS.filter((e) => (own[e] || 0) === least))[0];
     G.save.stickers.push({ id, x: null, y: null });
     Store.persist();
     return id;
@@ -41,7 +41,6 @@ const LESSON_GAMES = {
   'math-calc': { kind: 'quiz', title: '수학 — 계산', sub: '덧셈·뺄셈을 해요', make: () => makeMathQuiz('calc', Day.level(G.save.day)) },
   'math-clock': { kind: 'quiz', title: '수학 — 시계 보기', sub: '바늘 시계를 읽어요', make: () => makeMathQuiz('clock', Day.level(G.save.day)) },
   'math-shape': { kind: 'quiz', title: '수학 — 모양', sub: '○ △ □ 모양을 찾아요', make: () => makeMathQuiz('shape', Day.level(G.save.day)) },
-  recess: { kind: 'recess', title: '중간놀이 — 공 잡기', sub: LINES.ask.recess },
   lunch: { kind: 'lunch', title: '점심 — 급식 담기', sub: LINES.ask.lunch },
   music: { kind: 'music', title: '음악 — 실로폰', sub: '듣고 똑같이 쳐 봐요', make: makeMelodies },
   tidy: { kind: 'tidy', title: '바른 생활 — 교실 정리', sub: LINES.ask.tidy },
@@ -49,6 +48,7 @@ const LESSON_GAMES = {
   art: { kind: 'quiz', title: '미술 — 색과 종이접기', sub: '똑같은 짝을 찾고 순서를 맞춰요', make: makeArtQuiz },
   english: { kind: 'quiz', title: '방과후 영어 — 알파벳', sub: '듣고, 보고, 글자를 찾아요', make: () => makeEnglishQuiz(Day.level(G.save.day)) },
   drama: { kind: 'drama', title: '연극 — 따라 하기', sub: '보고 똑같이 해 봐요', make: makeDrama },
+  ...RECESS_GAMES, // 중간놀이 6가지 (lesson-recess.js)
   ...SPECIAL_GAMES, // 특별한 날 10개 (data/special.js)
 };
 /** 활동 종류별 함수 이름 (lesson.js, lesson-play.js, lesson-group.js에 있다) */
@@ -62,8 +62,9 @@ const LESSON_KINDS = {
   care: { start: 'startCare', update: 'updateCare', render: 'renderCare' },
   spots: { start: 'startSpots', update: 'updateSpots', render: 'renderSpots', down: 'tapSpot' },
   ceremony: { start: 'startCeremony', render: 'renderCeremony' },
+  ...RECESS_KINDS,
 };
-const LESSON_ICONS = { recess: '⚽', lunch: '🍱', music: '🎵', tidy: '🧹', care: '🌱', art: '🎨', drama: '🎭', english: '🔤' };
+const LESSON_ICONS = { 'rc-ball': '🎈', 'rc-rope': '➰', 'rc-statue': '🌺', 'rc-hop': '🔢', 'rc-bubble': '🔵', 'rc-bag': '🧺', lunch: '🍱', music: '🎵', tidy: '🧹', care: '🌱', art: '🎨', drama: '🎭', english: '🔤' };
 
 // ───────── 장소별 2D 배경 ─────────
 function drawPlaceBg(place) {
@@ -148,6 +149,7 @@ Scenes.LESSON = {
   ...LessonPlay,
   ...LessonGroup,
   ...LessonSpecial,
+  ...LessonRecess,
   pausable: true,
 
   enter(arg = {}) {
@@ -200,6 +202,7 @@ Scenes.LESSON = {
   askQuestion() {
     const q = this.quiz[this.qi];
     this.solved = false;
+    this.missed = false; // 이 문제를 한 번이라도 틀렸는지 (부모님 화면 기록)
     this.filled = 0;
     this.wrongStreak = 0;
     this.msg = q.ask;
@@ -213,6 +216,7 @@ Scenes.LESSON = {
   },
   correct(x, y) {
     const q = this.quiz[this.qi];
+    LearnLog.right(this.slot.game, q, !this.missed);
     addStar(x, y);
     this.solved = true;
     this.wrongStreak = 0;
@@ -225,6 +229,11 @@ Scenes.LESSON = {
     this.shakeI = i;
     this.wrongStreak++;
     this.mistakes++;
+    if (!this.missed) {
+      const q = this.quiz[this.qi];
+      LearnLog.wrong(this.slot.game, q, q.options ? q.options[i] : q.cards[i].w);
+    }
+    this.missed = true;
     Sfx.bad();
     this.msg = this.wrongStreak >= 2 ? hintMsg : wrongMsg;
     if (this.wrongStreak >= 2) Voice.speak(this.msg);
@@ -258,6 +267,7 @@ Scenes.LESSON = {
   /** 활동 끝: 스티커 1장, 진행 기록 */
   finish(msg) {
     this.phase = 'result';
+    LearnLog.finish(this.slot.game);
     if (G.replay) {
       // 지나간 날 다시 하기: 진행은 그대로, 스티커는 아직 없는 기념 스티커만
       const { special, icon } = this.slot;
@@ -314,9 +324,11 @@ Scenes.LESSON = {
   },
   onUp(p) {
     this.act('up', p);
+    if (this.hold === p.id) this.hold = null; // 누르고 있던 손가락 (lesson-recess.js)
   },
   onPause() {
     if (this.drag) this.cancelDrag();
+    this.hold = this.aim = null;
   },
 
   // ───────── 그리기 ─────────

@@ -143,7 +143,7 @@ Scenes.SCHOOL = {
     this.three.scene.add(this.trail);
     const c = w3(door.x + door.w / 2, door.y + door.h / 2);
     this.marker.position.set(c.x, 0, c.z);
-    const first = this.index === 0 && this.t === 0;
+    const first = this.index === 0 && this.t === 0 && this.slot.place === 'class'; // 첫 교시가 시청각실인 날도 있다
     const text = first ? `${U.callName(G.save.avatar.name)}, 우리 교실로 가 보자!` : LINES.next(this.slot);
     Guide.first('school', () => this.say(text, true));
   },

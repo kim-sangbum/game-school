@@ -77,22 +77,52 @@ function defaultSave() {
     plantDay: 0, // 화분이 마지막으로 자란 날 (하루 한 번)
     used: {}, // 수업에서 이미 나온 문제 { 종류: [이름, 나온 순서대로] } (fresh.js)
     guides: {}, // 이미 본 짝꿍 안내 { 안내 이름: true } (guide.js)
+    report: { subj: {}, done: {}, missed: [] }, // 부모님 화면에 보이는 배움 기록 (learn-log.js)
   };
 }
 
 const Store = {
   load() {
-    const d = defaultSave();
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return d;
-      const s = JSON.parse(raw);
-      const avatar = { ...d.avatar, ...(s.avatar || {}) };
-      avatar.look = { ...Wardrobe.DEFAULT_LOOK, ...((s.avatar && s.avatar.look) || {}) };
-      return { ...d, ...s, maxDay: Math.max(s.maxDay || 1, s.day || 1), avatar, unlockedItems: s.unlockedItems || [], stickers: s.stickers || [], guides: s.guides || {}, used: s.used || {} };
+      return Store.clean(JSON.parse(localStorage.getItem(SAVE_KEY))) || defaultSave();
     } catch (e) {
-      return d; // 저장 값이 깨졌으면 처음부터
+      return defaultSave(); // 저장 값이 깨졌으면 처음부터
     }
+  },
+  /** 저장 값(옛 형식·불러온 파일 포함)을 지금 형식으로 맞춘다. 모르는 값은 버리고, 우리 저장 값이 아니면 null */
+  clean(s) {
+    const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+    const list = (v) => (Array.isArray(v) ? v : []);
+    const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+    const count = (v, max = 1e7) => (Number.isInteger(v) && v >= 0 ? Math.min(v, max) : 0);
+    if (!s || typeof s !== 'object' || !Number.isInteger(s.day) || s.day < 1 || s.day > 99999) return null;
+    const d = defaultSave();
+    for (const k in d) if (typeof d[k] === 'number' && Number.isInteger(s[k]) && s[k] >= 0) d[k] = s[k];
+    d.maxDay = Math.max(d.maxDay, d.day);
+    d.bookPage = Math.min(d.bookPage, 3);
+    d.plantStage = Math.min(d.plantStage, 4);
+    const avatar = obj(s.avatar);
+    for (const k of ['name', 'buddy']) d.avatar[k] = text(avatar[k], 6).trim() || d.avatar[k];
+    for (const k in d.avatar.look) if (/^#?[\w-]{1,20}$/.test(text(obj(avatar.look)[k], 99))) d.avatar.look[k] = avatar.look[k];
+    d.unlockedItems = list(s.unlockedItems).filter((x) => typeof x === 'string');
+    d.stickers = list(s.stickers).filter((x) => x && text(x.id, 99) && x.id.length <= 16).map((x) => {
+      const out = { id: x.id, x: null, y: null };
+      if (Number.isFinite(x.x) && Number.isFinite(x.y)) Object.assign(out, { x: x.x, y: x.y });
+      for (const [k, max] of [['page', 3], ['size', 2], ['rot', 7]]) if (Number.isInteger(x[k])) out[k] = U.clamp(x[k], 0, max);
+      return out;
+    });
+    for (const [k, v] of Object.entries(obj(s.used))) d.used[k] = list(v).filter((x) => typeof x === 'string');
+    for (const [k, v] of Object.entries(obj(s.guides))) if (v) d.guides[k] = true;
+    const r = obj(s.report);
+    for (const [k, v] of Object.entries(obj(r.subj))) {
+      const n = count(obj(v).n);
+      if (n) d.report.subj[k] = { n, ok: count(v.ok, n), last: list(v.last).map((x) => (x ? 1 : 0)).slice(-10) };
+    }
+    for (const [k, v] of Object.entries(obj(r.done))) d.report.done[k] = count(v);
+    d.report.missed = list(r.missed).filter((m) => m && text(m.key, 9)).slice(-60).map((m) => ({
+      key: text(m.key, 300), kind: text(m.kind, 20), text: text(m.text, 200), answer: text(m.answer, 100), wrong: text(m.wrong, 100), n: count(m.n) || 1, day: count(m.day), ok: !!m.ok,
+    }));
+    return d;
   },
   persist() {
     try {
@@ -183,9 +213,14 @@ const Speech = {
     if (Voice.ok) speechSynthesis.cancel();
     this.stop();
     const src = slow && it.slow ? it.slow : it.normal;
-    this.audio = new Audio(src);
-    this.audio.play().catch(() => {});
+    const a = new Audio(src);
+    this.audio = a;
+    // 인터넷이 없고 저장해 둔 것도 없으면 기기 음성으로 읽는다
+    a.onerror = () => {
+      if (this.audio === a) Voice.synth(this.last.text, slow ? 0.6 : 0.95, { lang: /[가-힣]/.test(this.last.text) ? 'ko' : 'en' });
+    };
     this.last = { text, slow, src };
+    a.play().catch(() => {});
     return true;
   },
   /** 여러 파일을 이어서 재생. 휴대폰이 막지 않도록 오디오 하나로 이어 간다 */
@@ -195,9 +230,9 @@ const Speech = {
     let i = 0;
     a.onended = () => {
       if (this.audio !== a || ++i >= list.length) return;
-      a.src = this.items[list[i]].normal;
-      a.play().catch(() => {});
       this.last = { text: list[i], slow: false, src: this.items[list[i]].normal };
+      a.src = this.last.src;
+      a.play().catch(() => {});
     };
   },
   stop() {

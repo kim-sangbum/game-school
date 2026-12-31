@@ -38,6 +38,14 @@ Scenes.TITLE = {
         goto('CALENDAR');
       },
     });
+    D.button({
+      id: 'parent', x: 1120, y: 16, w: 144, h: 96, fill: 'rgba(255,255,255,0.85)',
+      draw: (x, y) => {
+        D.emoji('🔒', x + 72, y + 34, 34);
+        D.text('부모님', x + 72, y + 72, { size: 28, color: '#1d3557' });
+      },
+      onTap: () => ParentPage.open(),
+    });
     const sp = Day.special(sv.day);
     if (sp) {
       D.rr(120, 640, 420, 66, 33, '#fff3bf', '#f59f00', 4);

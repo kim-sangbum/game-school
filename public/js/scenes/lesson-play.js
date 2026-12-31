@@ -1,14 +1,13 @@
 'use strict';
 /*
  * LESSON의 놀이 활동 (LESSON에 섞어 쓴다: Scenes.LESSON = { ...LessonPlay, ... })
- *  - recess(중간놀이): 30초 동안 떨어지는 공을 터치해 잡는다. 공 3개마다 별 +1(최대 5). 놓쳐도 벌칙 없음.
- *    속도 240 / 300 / 360 px/s, 판정 반지름 40 + 여유 20.
+ *  - recess(어린이날 풍선·물놀이): 30초 동안 움직이는 것을 터치해 잡는다. 3개마다 별 +1(최대 5). 놓쳐도 벌칙 없음.
+ *    보통 날의 중간놀이 6가지는 lesson-recess.js에 있다. 속도 240 / 300 / 360 px/s, 판정 반지름 40 + 여유 20.
  *  - lunch(급식): 음식 카드를 식판의 알맞은 칸(밥·국·반찬, 3단계는 후식)에 끌어 놓는다.
  *    맞으면 별 +1, 틀리면 흔들린 뒤 제자리로. 같은 음식 2연속 틀리면 맞는 칸이 반짝인다.
  */
 const RECESS_TIME = 30;
 const BALL_R = 40;
-const BALLS = ['⚽', '🏀', '🏐', '🎾'];
 
 const FOODS = {
   rice: [['🍚', '밥'], ['🍛', '카레밥'], ['🍙', '주먹밥']],
@@ -29,7 +28,7 @@ const CELLS = {
 const FOOD_SIZE = 120;
 
 const LessonPlay = {
-  // ───────── 중간놀이: 공 잡기 ─────────
+  // ───────── 특별한 날: 풍선·장난감 잡기 ─────────
   startRecess() {
     this.timeLeft = RECESS_TIME;
     this.balls = [];
@@ -37,14 +36,14 @@ const LessonPlay = {
     this.caught = 0;
     this.recessStars = 0;
     this.pops = [];
-    this.msg = this.game.ask || LINES.ask.recess;
+    this.msg = this.game.ask;
     Voice.speak(this.msg);
   },
   updateRecess(dt) {
     this.timeLeft -= dt;
     if (this.timeLeft <= 0) {
       this.balls = [];
-      this.finish(this.game.end || LINES.recessEnd);
+      this.finish(this.game.end);
       return;
     }
     const speed = { 1: 240, 2: 300, 3: 360 }[this.diff];
@@ -52,12 +51,11 @@ const LessonPlay = {
     if (this.spawnT <= 0) {
       this.spawnT = 0.75 + Math.random() * 0.35;
       const v = speed * (0.85 + Math.random() * 0.3);
-      const toys = this.game.toys || BALLS;
+      const { toys } = this.game;
       const e = toys[Math.floor(Math.random() * toys.length)];
-      // 떨어지는 공 / 올라가는 풍선(up) / 옆으로 떠가는 장난감(side)
+      // 올라가는 풍선(up) / 옆으로 떠가는 장난감(side)
       if (this.game.move === 'up') this.balls.push({ x: 120 + Math.random() * 1040, y: 600 + BALL_R, vx: 0, vy: -v, e, spin: 0 });
-      else if (this.game.move === 'side') this.balls.push({ x: W + BALL_R, y: 270 + Math.random() * 260, vx: -v, vy: 0, e, spin: 0 }); // 그림이 왼쪽을 보므로 왼쪽으로 간다
-      else this.balls.push({ x: 120 + Math.random() * 1040, y: -BALL_R, vx: 0, vy: v, e, spin: 0 });
+      else this.balls.push({ x: W + BALL_R, y: 270 + Math.random() * 260, vx: -v, vy: 0, e, spin: 0 }); // 그림이 왼쪽을 보므로 왼쪽으로 간다
     }
     for (const b of this.balls) {
       b.x += b.vx * dt;
@@ -107,7 +105,7 @@ const LessonPlay = {
     for (const b of this.balls) {
       ctx.save();
       ctx.translate(b.x, b.y);
-      ctx.rotate(move ? Math.sin(b.spin) * 0.15 : b.spin);
+      ctx.rotate(Math.sin(b.spin) * 0.15);
       D.emoji(b.e, 0, 0, BALL_R * 2);
       ctx.restore();
     }
@@ -117,7 +115,7 @@ const LessonPlay = {
     D.rr(344, 104, 592 * Math.max(0, this.timeLeft / RECESS_TIME), 26, 13, this.timeLeft < 8 ? '#ff6b6b' : '#51cf66');
     D.text(`⏱ ${Math.ceil(this.timeLeft)}초`, 640, 160, { size: 30, color: '#2b2d42', outline: '#ffffff' });
     D.rr(960, 96, 200, 70, 35, 'rgba(255,255,255,0.92)', '#2b2d42', 3);
-    D.text(`${move ? this.game.toys[0] : '⚽'} ${this.caught}개`, 1060, 132, { size: 32 });
+    D.text(`${this.game.toys[0]} ${this.caught}개`, 1060, 132, { size: 32 });
   },
 
   // ───────── 급식: 식판 담기 ─────────

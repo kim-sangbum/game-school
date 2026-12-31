@@ -3,7 +3,8 @@
 // 실행: node ~/.claude/skills/dev-webgame-browser-test/scripts/tool.mjs run tests/lesson-boards.mjs --url http://localhost:3100 --out test-results/lesson-boards
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function open(t, day, index, kindWanted) {
+async function open(t, day, id, kindWanted) {
+  const index = `Day.schedule(${day}).findIndex(s => s.id === '${id}')`;
   await t.js(`(G.save.day = ${day}, goto('LESSON', { index: ${index} }), G.scene.start(), true)`);
   if (kindWanted) {
     // 원하는 칠판 종류가 첫 문제가 되도록 문제 순서만 돌린다
@@ -18,30 +19,30 @@ export default async (t) => {
   await t.waitFor("G.state === 'TITLE' && !!G.save");
   await t.js("(Object.keys(GUIDES).forEach(id => { G.save.guides[id] = true; }), Store.persist(), true)"); // 짝꿍 안내는 guide.mjs에서 시험한다
   const boards = [
-    [21, 1, 'story', '계산 2단계 이야기 문제'],
-    [24, 1, 'expr', '계산 2단계 10 만들기'],
-    [3, 1, 'object', '모양 1단계 물건'],
-    [23, 1, 'shapes', '모양 2단계 세기'],
-    [43, 1, 'pattern', '모양 3단계 규칙'],
-    [65, 1, 'clock', '시계 4단계 5분'],
+    [21, 'math', 'story', '계산 2단계 이야기 문제'],
+    [24, 'math', 'expr', '계산 2단계 10 만들기'],
+    [3, 'math', 'object', '모양 1단계 물건'],
+    [23, 'math', 'shapes', '모양 2단계 세기'],
+    [43, 'math', 'pattern', '모양 3단계 규칙'],
+    [65, 'math', 'clock', '시계 4단계 5분'],
   ];
-  for (const [day, index, kind, label] of boards) {
+  for (const [day, id, kind, label] of boards) {
     await t.step(label, async () => {
-      await open(t, day, index, kind);
+      await open(t, day, id, kind);
       await t.check(`${label}: 첫 문제 칠판 종류`, `G.scene.quiz[0].board.kind === '${kind}' && Day.level(G.save.day) === ${Math.min(5, 1 + Math.floor((day - 1) / 20))}`);
       await t.shot(`board-${kind}`, label);
     });
   }
   await t.step('급식 3단계 (후식 칸)', async () => {
-    await open(t, 83, 4);
+    await open(t, 83, 'lunch');
     await t.check('3단계 급식: 음식 6개, 칸 4개', "G.scene.foods.length === 6 && G.scene.cells.length === 4 && G.scene.foods.some(f => f.cat === 'dessert')");
     await t.shot('lunch-d3', '급식 3단계');
   });
   await t.step('체육관 중간놀이 (비 오는 날)', async () => {
     const day = await t.js("[...Array(30).keys()].map(i => i + 1).find(d => Day.weather(d) === 'rain')");
-    await open(t, day, 2);
-    await sleep(1500);
-    await t.check('비 오는 날 중간놀이는 체육관', "G.scene.slot.place === 'gym' && G.scene.balls.length > 0");
-    await t.shot('recess-gym', '체육관 공 잡기');
+    await open(t, day, 'recess');
+    await sleep(300);
+    await t.check('비 오는 날 중간놀이는 체육관', "G.scene.slot.place === 'gym'");
+    await t.shot('recess-gym', '체육관 중간놀이');
   });
 };

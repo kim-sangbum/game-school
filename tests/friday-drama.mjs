@@ -13,7 +13,7 @@ export default async (t) => {
     await t.check('목요일 알림장 문장과 음성', "Day.homework(4).sentence === '내일은 실내화를 가져오세요' && Speech.has(Day.homework(4).sentence) && Speech.has(LINES.hwStart)");
   });
   await t.step('걸어서 시청각실 → 연극', async () => {
-    await t.js("(G.save.day = 5, G.save.todayDay = 5, G.save.todayPeriod = 3, goto('SCHOOL', { from: Day.schedule(5)[2].place }), true)");
+    await t.js("(G.save.day = 10, G.save.todayDay = 10, G.save.todayPeriod = 3, goto('SCHOOL', { from: Day.schedule(10)[2].place }), true)");
     await t.check('다음 장소는 시청각실', "G.scene.slot.place === 'av'");
     await walkGuide(t);
     await t.check('시청각실에 들어가면 연극 수업', "G.state === 'LESSON' && G.scene.slot.game === 'drama'");

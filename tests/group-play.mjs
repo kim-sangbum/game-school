@@ -174,7 +174,71 @@ async function doCeremony(t, io, { tag }) {
   return 1;
 }
 
+/** 누르고 있기 / 떼기 */
+async function press(t, x, y) {
+  const v = await t.js('({ s: view.scale, ox: view.ox, oy: view.oy })');
+  const p = { x: v.ox + x * v.s, y: v.oy + y * v.s };
+  const touch = t.device && t.device.touch;
+  const mouse = (type) => t.cdp.send('Input.dispatchMouseEvent', { type, ...p, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, pointerType: 'mouse' });
+  if (touch) await t.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...p, radiusX: 4, radiusY: 4, force: 1, id: 1 }] });
+  else await mouse('mousePressed');
+  return () => (touch ? t.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }) : mouse('mouseReleased'));
+}
+/** 중간놀이 6가지: 30초 동안 실제로 놀고, 성공한 횟수만큼 별을 받는지 본다 */
+async function doRecess(t, io, { checks, tag }) {
+  const stars0 = await t.js('G.stars');
+  const playing = () => t.js("G.scene.phase === 'play'");
+  const kind = await t.js('G.scene.game.kind');
+  const step = {
+    ball: async () => {
+      const b = await t.js('(() => { const b = G.scene.air.filter(b => !b.out && b.vy > 0 && b.y > 300).sort((a, c) => c.y - a.y)[0]; return b ? { x: b.x + b.vx * 0.05, y: b.y + b.vy * 0.05 } : null; })()');
+      if (b) await io.clickL(t, b.x, b.y);
+      else await sleep(30);
+    },
+    rope: async () => {
+      if (await t.js('G.scene.ropeSoon()')) await io.clickL(t, 640, 400);
+      else await sleep(25);
+    },
+    statue: async () => {
+      if (await t.js("G.scene.st.mode !== 'chant' || G.scene.st.t > G.scene.st.dur - 0.8")) return sleep(40);
+      const release = await press(t, 1135, 655);
+      await t.waitFor("G.scene.phase !== 'play' || G.scene.st.mode !== 'chant' || G.scene.st.t > G.scene.st.dur - 0.4", { timeout: 6000, interval: 30 });
+      await release();
+    },
+    hop: async () => {
+      const c = await t.js('(() => { const h = G.scene.hop, c = HOP_CELLS.find(c => c.n === h.order[h.i]); return c && !(h.clear > 0) ? { x: c.x + 60, y: c.y + 60 } : null; })()');
+      if (c) await io.clickL(t, c.x, c.y);
+      await sleep(c ? 250 : 60);
+    },
+    bubble: async () => {
+      const b = await t.js('(() => { const b = G.scene.bubbles.filter(b => b.x > 230 && b.y > 185 && b.y < 570)[0]; return b ? { x: b.x + b.vx * 0.04, y: b.y + b.vy * 0.04 } : null; })()');
+      if (b) await io.clickL(t, b.x, b.y);
+      await sleep(b ? 200 : 60);
+    },
+    bag: async () => {
+      if (await t.js('!!G.scene.bag.fly')) return sleep(40);
+      const n = (step.n = (step.n || 0) + 1);
+      const b = await t.js(`(() => { const b = G.scene.baskets[${n % 3}]; return { x: b.x, y: b.y, v: b.v }; })()`);
+      if (n % 2) await io.clickL(t, b.x + b.v * 0.5, b.y);
+      else await io.dragL(t, { x: 640, y: 545 }, { x: b.x + b.v * 0.75, y: b.y });
+    },
+  }[kind];
+  let mid = !checks;
+  while (await playing()) {
+    await step();
+    if (!mid && (await t.js('G.scene.count >= 3 || G.scene.timeLeft < 12'))) {
+      mid = true;
+      await t.shot(`${tag}-play`, `${tag} 놀이`);
+    }
+  }
+  const n = await t.js('G.scene.count');
+  const min = { ball: 6, rope: 6, statue: 3, hop: 15, bubble: 12, bag: 6 }[kind];
+  await t.check(`${tag}: ${n}번 성공 (${min}번 이상), 정한 횟수마다 별 +1 (최대 5)`, `G.scene.count >= ${min} && G.stars - ${stars0} === Math.min(5, Math.floor(G.scene.count / G.scene.game.per))`);
+  return t.js(`G.stars - ${stars0}`);
+}
+
 const PLAY = {
+  'rc-ball': doRecess, 'rc-rope': doRecess, 'rc-statue': doRecess, 'rc-hop': doRecess, 'rc-bubble': doRecess, 'rc-bag': doRecess,
   music: doSeq, drama: doSeq, tidy: doTidy, care: doCare, art: doArt,
   'sp-enter': doSpecialQuiz, 'sp-science': doSpecialQuiz, 'sp-safety': doSpecialQuiz,
   'sp-birthday': doSpots, 'sp-picnic': doSpots, 'sp-sports': doSpots,

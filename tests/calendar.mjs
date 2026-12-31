@@ -60,6 +60,8 @@ export default async (t) => {
   await t.waitFor("G.state === 'TITLE' && World3D.ok && !!G.scene.three && Speech.has(LINES.calendar.start)", { timeout: 15000 });
   await t.js("(Object.keys(GUIDES).forEach(id => { G.save.guides[id] = true; }), Store.persist(), true)");
 
+  const idx = (day, id) => t.js(`Day.schedule(${day}).findIndex(s => s.id === '${id}')`); // 날마다 순서가 다르다
+
   await t.step('예전 저장 불러오기', async () => {
     await t.js(`(() => { const s = ${saved}; s.day = 47; delete s.maxDay; localStorage.setItem(SAVE_KEY, JSON.stringify(s)); return true; })()`);
     await t.reload();
@@ -94,7 +96,7 @@ export default async (t) => {
 
   await t.step('이 날만 다시 하기: 놓친 생일잔치', async () => {
     const before = await t.js('({ n: G.save.stickers.length, total: G.save.totalStars })');
-    await tapButton(t, 'replay-3');
+    await tapButton(t, 'replay-' + (await idx(20, 'p34')));
     await tapButton(t, 'lesson-start');
     await t.check('그날 활동이 열리고 저장된 날짜는 그대로', `G.scene.slot.game === 'sp-birthday' && G.save.day === 20 && (Store.persist(), ${saved}.day === 47)`);
     const spots = await t.js('G.scene.spots');
@@ -104,7 +106,7 @@ export default async (t) => {
     await t.check('오늘 진행은 그대로', 'G.save.todayDay === 47 && G.save.todayPeriod === 2');
     await tapButton(t, 'lesson-next');
     await t.check('달력의 그날로 돌아옴', "G.state === 'CALENDAR' && G.scene.picked === 20 && G.save.day === 47 && !G.replay");
-    await tapButton(t, 'replay-3');
+    await tapButton(t, 'replay-' + (await idx(20, 'p34')));
     await tapButton(t, 'lesson-start');
     for (const s of spots) await clickL(t, s.x, s.y);
     await t.waitFor("G.scene.phase === 'result'", { timeout: 5000 });
@@ -130,7 +132,7 @@ export default async (t) => {
 
   await t.step('도중에 나가기 · 새로고침 · 돌봄', async () => {
     await t.js("(goto('CALENDAR', { day: 3 }), true)");
-    await tapButton(t, 'replay-3');
+    await tapButton(t, 'replay-' + (await idx(3, 'p34')));
     await tapButton(t, 'lesson-start');
     for (let n = 0; n < 3; n++) for (const k of ['pot', 'ham']) {
       await t.waitFor(`G.scene.care.${k}.t === 0`);

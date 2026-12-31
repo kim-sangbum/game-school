@@ -84,3 +84,41 @@ html, body {
 }
 .btn.primary { background: var(--accent); color: #fff; }
 .btn:focus-visible { outline: 4px solid #4dabf7; outline-offset: 2px; }
+
+/* 부모님 화면: 게임과 달리 글을 읽는 화면이라 세로로도 볼 수 있고 스크롤된다 (회전 안내보다 위) */
+#parent-page {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  overflow-y: auto;
+  background: var(--surface);
+  padding: 20px max(20px, env(safe-area-inset-right)) 40px max(20px, env(safe-area-inset-left));
+  font-size: 18px;
+  line-height: 1.6;
+  -webkit-user-select: text;
+  user-select: text;
+}
+#parent-body { max-width: 760px; margin: 0 auto; }
+#parent-close { position: fixed; top: 14px; right: max(14px, env(safe-area-inset-right)); z-index: 1; }
+#parent-page .btn { font-size: 19px; min-width: 88px; min-height: 52px; padding: 8px 18px; border-width: 2px; }
+#parent-page .btn.primary { color: var(--text); }
+#parent-page h2 { margin: 6px 110px 8px 0; font-size: 28px; }
+#parent-page h3 { margin: 30px 0 8px; font-size: 21px; }
+#parent-page p { margin: 6px 0; }
+.parent-gate { font-size: 44px; font-weight: 800; }
+.parent-note { color: #5c5f73; font-size: 16px; }
+.parent-msg { min-height: 1.6em; font-weight: 700; color: #1b6e3c; }
+.parent-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+#parent-page table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+#parent-page th, #parent-page td { padding: 8px 10px 8px 0; border-bottom: 1px solid #e6e2d6; text-align: left; font-weight: 500; white-space: nowrap; }
+#parent-page td:nth-child(2) { width: 34%; }
+#parent-page .bar { display: block; height: 12px; min-width: 60px; border-radius: 6px; background: #e9ecef; overflow: hidden; }
+#parent-page .bar i { display: block; height: 100%; background: #2b9348; }
+#parent-page .bar i.low { background: #e8590c; }
+.missed { list-style: none; margin: 0; padding: 0; }
+.missed li { padding: 10px 0; border-bottom: 1px solid #e6e2d6; overflow-wrap: anywhere; }
+.missed small { color: #5c5f73; font-size: 15px; }
+.missed li.ok { opacity: 0.6; }
+@media (max-width: 560px) {
+  #parent-page td:nth-child(2), #parent-page td:nth-child(5) { display: none; }
+}

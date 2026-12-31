@@ -249,7 +249,7 @@ async function doKorean(t, { checks = true } = {}) {
     await tapButton(t, 'quiz-next');
   }
   await t.waitFor("G.scene.phase === 'result'", { timeout: 5000 });
-  if (checks) await t.check('국어: 5문제 정답 → 별 +5, 스티커 1장', `G.stars === ${stars0} + 5 && G.save.stickers.length >= 1 && G.save.todayPeriod === 1`);
+  if (checks) await t.check('국어: 5문제 정답 → 별 +5, 스티커 1장', `G.stars === ${stars0} + 5 && G.save.stickers.length >= 1 && G.save.todayPeriod === G.scene.index + 1`);
 }
 /** 수학: 5문제 (첫 문제는 오답 1번 확인) */
 async function doMath(t, { checks = true, shot = null } = {}) {
@@ -277,44 +277,6 @@ async function doMath(t, { checks = true, shot = null } = {}) {
   }
   await t.waitFor("G.scene.phase === 'result'", { timeout: 5000 });
   if (checks) await t.check('수학: 5문제 정답 → 별 +5', `G.stars === ${stars0} + 5`);
-}
-/** 중간놀이: 30초 동안 떨어지는 공을 실제 터치/클릭으로 잡는다 */
-async function doRecess(t, { checks = true } = {}) {
-  await t.waitFor("G.state === 'LESSON' && G.scene.phase === 'intro'");
-  if (checks) await t.shot('recess-intro', '중간놀이 시작 카드');
-  await tapButton(t, 'lesson-start');
-  await t.waitFor("G.scene.phase === 'play'");
-  const stars0 = await t.js('G.stars');
-  let paused = false;
-  let shot = false;
-  while (await t.js("G.scene.phase === 'play'")) {
-    // 화면 가운데쯤 내려온 공 하나의 화면 좌표 (조금 앞을 내다봄). 아래 말풍선·🔊 버튼 자리는 피한다.
-    const p = await t.js(`(() => { const b = G.scene.balls.filter(b => b.y > 200 && b.y < 520).sort((a, c) => c.y - a.y)[0];
-      return b ? { x: view.ox + b.x * view.scale, y: view.oy + (b.y + b.vy * 0.06) * view.scale } : null; })()`);
-    if (p) {
-      if (t.device && t.device.touch) await t.tapAt(p.x, p.y);
-      else await t.clickAt(p.x, p.y);
-    }
-    await sleep(p ? 120 : 60);
-    if (checks && !shot && (await t.js('G.scene.caught >= 2 && G.scene.balls.length >= 2'))) {
-      shot = true;
-      await t.shot('recess', '중간놀이 공 잡기');
-    }
-    if (checks && !paused && (await t.js("G.scene.phase === 'play' && G.scene.timeLeft < 20"))) {
-      paused = true;
-      await tapButton(t, 'pause');
-      const left = await t.js('G.scene.timeLeft');
-      await sleep(800);
-      await t.check('중간놀이: 일시정지 중 시간이 멈춤', `G.paused && Math.abs(G.scene.timeLeft - ${left}) < 0.001`);
-      await tapButton(t, 'resume');
-    }
-  }
-  await t.waitFor("G.scene.phase === 'result'", { timeout: 5000 });
-  const caught = await t.js('G.scene.caught');
-  if (checks) {
-    await t.check(`중간놀이: 공 ${caught}개 잡음 (6개 이상)`, 'G.scene.caught >= 6');
-    await t.check('중간놀이: 공 3개마다 별 +1 (최대 5)', `G.stars - ${stars0} === Math.min(5, Math.floor(G.scene.caught / 3))`);
-  }
 }
 /** 급식: 음식을 알맞은 칸으로 끌어 놓는다 (처음 음식은 틀린 칸 2번 → 힌트) */
 async function doLunch(t, { checks = true } = {}) {
@@ -348,8 +310,8 @@ async function doLunch(t, { checks = true } = {}) {
   if (checks) await t.check(`급식: 모두 담으면 별 +${n}`, `G.stars === ${stars0} + ${n}`);
 }
 /** 학교 하루를 끝까지: 국어 → (쉬는 시간) 수학 → 운동장/체육관 … 종례 알림장 */
-async function doSchoolDay(t, { checks = true, from = 0 } = {}) {
-  for (let i = from; i < 6; i++) {
+async function doSchoolDay(t, { checks = true, from = 0, to = 6 } = {}) {
+  for (let i = from; i < to; i++) {
     const slot = await t.js(`Day.schedule(G.save.day)[${i}]`);
     if (await t.js("G.state === 'SCHOOL'")) {
       await t.check(`학교: ${slot.label} 장소(${slot.place}) 안내`, `G.scene.index === ${i} && G.scene.slot.place === '${slot.place}'`);
@@ -363,10 +325,6 @@ async function doSchoolDay(t, { checks = true, from = 0 } = {}) {
       await tapButton(t, 'lesson-next');
     } else if (slot.game.startsWith('math-')) {
       await doMath(t, { checks });
-      await tapButton(t, 'lesson-next');
-    } else if (slot.game === 'recess') {
-      await doRecess(t, { checks });
-      if (checks) await t.shot('recess-result', '중간놀이 끝');
       await tapButton(t, 'lesson-next');
     } else if (slot.game === 'lunch') {
       await doLunch(t, { checks });
@@ -566,14 +524,8 @@ export default async (t) => {
     await t.check('정문으로 오면 정문 앞에서 시작', `${P}.y > 1000`);
     await sleep(600);
     await t.shot('school-main-gate', '정문에서 시작');
-    await walkGuide(t);
-    await doKorean(t, { checks: false });
-    await tapButton(t, 'lesson-next');
-    await tapButton(t, 'break-next');
-    await doMath(t, { checks: false, shot: 'math-clock' });
-    await t.check('2일째(화) 수학은 시계 보기', "G.scene.slot.game === 'math-clock'");
-    await tapButton(t, 'lesson-next');
-    await t.waitFor("G.state === 'SCHOOL'");
+    await t.check('2일째(화) 첫 교시는 시계 보기 수학', "G.scene.slot.game === 'math-clock'");
+    await doSchoolDay(t, { checks: false, to: 2 });
     await t.check('2교시 뒤 학교로 돌아와 중간놀이 안내', `G.scene.index === 2 && ['playground','gym'].includes(G.scene.slot.place)`);
     await sleep(500);
     await t.shot('school-recess', '중간놀이 장소 안내');

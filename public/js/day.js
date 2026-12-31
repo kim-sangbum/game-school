@@ -22,6 +22,20 @@ const Day = {
     4: { math: '계산', group: '즐거운 생활', subject: '미술' },
     0: { math: '시계 보기', group: '특별 수업', subject: '연극' },
   },
+  // 국어(k)·수학(m)·요일 과목(g)을 하는 차례: 홀수 주 / 짝수 주. 앞의 둘은 1·2교시, 마지막은 3·4교시
+  ORDER: [
+    { 1: 'gkm', 2: 'mgk', 3: 'gmk', 4: 'kgm', 0: 'gkm' },
+    { 1: 'mkg', 2: 'gmk', 3: 'kgm', 4: 'gkm', 0: 'mkg' },
+  ],
+  // 중간놀이 6가지: 하루씩 돌아가며 나온다 (활동은 scenes/lesson-recess.js)
+  RECESS: [
+    { game: 'rc-ball', sub: '공 띄우기' },
+    { game: 'rc-rope', sub: '줄넘기' },
+    { game: 'rc-statue', sub: '무궁화 꽃' },
+    { game: 'rc-hop', sub: '사방치기' },
+    { game: 'rc-bubble', sub: '비눗방울' },
+    { game: 'rc-bag', sub: '콩주머니' },
+  ],
   BASE_ITEMS: [
     { id: 'note', icon: '📒', name: '알림장' },
     { id: 'pencil', icon: '✏️', name: '필통' },
@@ -90,11 +104,17 @@ const Day = {
     const MATH = { '계산': 'math-calc', '시계 보기': 'math-clock', '모양': 'math-shape' };
     const P34 = { '음악': 'music', '교실 정리': 'tidy', '돌봄': 'care', '미술': 'art', '연극': 'drama' };
     const drama = t.subject === '연극';
+    const subject = {
+      k: { id: 'korean', name: '국어', sub: '받침·띄어쓰기·받아쓰기', short: '국어', place: 'class', game: 'korean' },
+      m: { id: 'math', name: '수학', sub: t.math, short: '수학', place: 'class', game: MATH[t.math] },
+      g: { id: 'p34', name: drama ? '연극 수업' : t.group, sub: drama ? '강사 선생님' : t.subject, short: drama ? '연극' : t.subject, place: drama ? 'av' : 'class', game: P34[t.subject] },
+    };
+    const [first, second, third] = [...this.ORDER[Math.floor((day - 1) / 5) % 2][day % 5]].map((k, i) => ({ label: ['1교시', '2교시', '3·4교시'][i], ...subject[k] }));
     const slots = [
-      { id: 'korean', label: '1교시', name: '국어', sub: '받침·띄어쓰기·받아쓰기', short: '국어', place: 'class', game: 'korean' },
-      { id: 'math', label: '2교시', name: '수학', sub: t.math, short: '수학', place: 'class', game: MATH[t.math] },
-      { id: 'recess', label: '중간놀이', name: '중간놀이', sub: '공 놀이', short: '중간놀이', place: this.weather(day) === 'rain' ? 'gym' : 'playground', game: 'recess' },
-      { id: 'p34', label: '3·4교시', name: drama ? '연극 수업' : t.group, sub: drama ? '강사 선생님' : t.subject, short: drama ? '연극' : t.subject, place: drama ? 'av' : 'class', game: P34[t.subject] },
+      first,
+      second,
+      { id: 'recess', label: '중간놀이', name: '중간놀이', short: '중간놀이', place: this.weather(day) === 'rain' ? 'gym' : 'playground', ...this.RECESS[(day - 1) % this.RECESS.length] },
+      third,
       { id: 'lunch', label: '점심', name: '급식', sub: '', short: '급식', place: 'cafeteria', game: 'lunch' },
       { id: 'closing', label: '종례', name: '알림장 쓰기', sub: '', short: '종례', place: 'class', game: 'homework' },
     ];
@@ -149,9 +169,8 @@ const Day = {
   noteSpeech(day) {
     const w = this.weatherInfo(day).name;
     const sp = this.special(day);
-    const [, , recess, p34] = this.schedule(day);
-    const p34Name = p34.special ? p34.name : this.timetable(day).group;
+    const names = this.schedule(day).slice(0, 5).map((s) => s.name).join(', ');
     const items = this.neededItems(day).map((i) => i.name).join(', ');
-    return `${this.weekdayName(day)}, 날씨는 ${w}. ${sp ? `오늘은 특별한 날! ` : ''}오늘은 국어, 수학, ${recess.name}, ${p34Name}, 급식이 있어요. 준비물은 ${items}.`;
+    return `${this.weekdayName(day)}, 날씨는 ${w}. ${sp ? `오늘은 특별한 날! ` : ''}오늘은 ${names}이 있어요. 준비물은 ${items}.`;
   },
 };

@@ -31,8 +31,10 @@ async function drag(t, x1, y1, x2, y2, before) {
   await ev(t, 'up', b);
   await sleep(100);
 }
-const TX = 1210;
-const slotY = (i) => 118 + i * 104 + 52;
+// 상자 i번째 칸 가운데 (한 줄에 3개, 한 번에 15종)
+const slot = (i) => [992 + 4 + (i % 3) * 90 + 45, 118 + 4 + Math.floor(i / 3) * 88 + 44];
+// 도화지 좌표(1000×560) → 화면 논리 좌표
+const at = (x, y) => [140 + x * 0.84, 104 + y * 0.84];
 const S = (id) => `G.save.stickers.find(s => s.id === '${id}' && s.x != null)`;
 const near = (id, x, y) => `Math.abs(${S(id)}.x - ${x}) <= 3 && Math.abs(${S(id)}.y - ${y}) <= 3`;
 const saved = 'JSON.parse(localStorage.getItem(SAVE_KEY)).stickers';
@@ -56,26 +58,26 @@ export default async (t) => {
     // 옛 저장 형식 그대로 (page·size·rot 없음). 최근 것이 상자 맨 위: 🦄 🐬 🦊 🐼 / 🐨
     await t.js("(G.save.stickers = ['🐨','🐼','🦊','🐬','🦄','🦄'].map(id => ({ id, x: null, y: null })), Store.persist(), true)");
     await tap(t, 'sticker-book');
-    await t.check('같은 스티커는 ×2로 묶임, 종류 수', "G.scene.trayGroups().length === 5 && G.scene.trayGroups()[0].length === 2 && G.scene.trayPages() === 2");
-    await drag(t, TX, slotY(0), 440, 300);
+    await t.check('같은 스티커는 ×2로 묶임, 종류 수', "G.scene.trayGroups().length === 5 && G.scene.trayGroups()[0].length === 2 && G.scene.trayPages() === 1 && G.scene.trayShown().length === 5");
+    await drag(t, ...slot(0), ...at(300, 200));
     await t.check('상자 → 도화지: 놓은 자리에 붙고 저장', `${near('🦄', 300, 200)} && ${saved}.filter(s => s.x != null).length === 1`);
     await t.check('한 장은 상자에 남음', "G.scene.trayGroups().find(g => g[0].id === '🦄').length === 1");
-    await drag(t, 440, 300, 700, 400);
+    await drag(t, ...at(300, 200), ...at(560, 300));
     await t.check('붙인 스티커 옮기기', near('🦄', 560, 300));
-    await drag(t, 700, 400, 60, 690);
+    await drag(t, ...at(560, 300), 60, 690);
     await t.check('도화지 밖에 놓으면 제자리', near('🦄', 560, 300));
-    await drag(t, 700, 400, 1136, 656);
+    await drag(t, ...at(560, 300), ...at(996, 556));
     await t.check('가장자리에서는 잘리지 않게 안쪽으로', near('🦄', 952, 512));
-    await t.check('가장자리에서도 도구 버튼이 도화지 안', "G.buttons.filter(b => ['book-bigger','book-smaller','book-rotate'].includes(b.key)).every(b => b.x >= 140 && b.x + b.w <= 1140 && b.y >= 100 && b.y + b.h <= 660)");
-    await drag(t, 1092, 612, 500, 330);
-    await drag(t, TX, slotY(1), 260, 180); // 🐬 (남은 🦄이 첫 칸)
+    await t.check('가장자리에서도 도구 버튼이 도화지 안', "G.buttons.filter(b => ['book-bigger','book-smaller','book-rotate'].includes(b.key)).every(b => b.x >= 140 && b.x + b.w <= 980 && b.y >= 104 && b.y + b.h <= 575)");
+    await drag(t, ...at(952, 512), ...at(360, 230));
+    await drag(t, ...slot(1), ...at(120, 80)); // 🐬 (남은 🦄이 첫 칸)
     await t.check('두 번째 스티커', near('🐬', 120, 80));
   });
 
   await t.step('크게 · 작게 · 돌리기', async () => {
-    await press(t, 900, 200);
+    await press(t, ...at(760, 100));
     await t.check('빈 곳을 누르면 선택 해제', "!G.scene.selected && G.scene.msg === LINES.book.start && !G.buttons.some(b => b.key === 'book-rotate')");
-    await press(t, 500, 330);
+    await press(t, ...at(360, 230));
     await t.check('누르면 선택 (자리 그대로)', `G.scene.selected === ${S('🦄')} && ${near('🦄', 360, 230)}`);
     await tap(t, 'book-bigger');
     await tap(t, 'book-rotate');
@@ -93,37 +95,48 @@ export default async (t) => {
     for (let i = 1; i < 4; i++) {
       await tap(t, 'book-page-' + i);
       await t.check(`${i + 1}번 도화지는 비어 있음`, `G.scene.page === ${i} && G.scene.placed().length === 0`);
-      await drag(t, TX, slotY(0), 300 + i * 150, 420);
+      await drag(t, ...slot(0), ...at(160 + i * 150, 320));
       await t.check(`${i + 1}번 도화지에 붙음`, `G.scene.placed().length === 1 && G.scene.placed()[0].page === ${i}`);
-      await press(t, 1000, 160);
+      await press(t, ...at(860, 60));
       await t.shot(`${tag}page-${i + 1}`, `${i + 1}번 도화지`);
     }
     await tap(t, 'book-page-0');
     await t.check('첫 도화지는 그대로', 'G.scene.placed().length === 2');
     const n = await t.js('G.save.stickers.length');
-    await drag(t, 260, 180, TX, 400, () => t.shot(tag + 'peel', '떼는 중'));
+    await drag(t, ...at(120, 80), ...slot(7), () => t.shot(tag + 'peel', '떼는 중'));
     await t.check('상자로 떼기: 사라지지 않음', `!${S('🐬')} && G.save.stickers.length === ${n} && G.scene.trayGroups()[0][0].id === '🐬'`);
-    await t.js("(G.save.stickers.push(...STICKERS.slice(5).map(id => ({ id, x: null, y: null }))), true)");
+    await t.js("(G.save.stickers.push(...STICKERS.map(id => ({ id, x: null, y: null }))), true)");
     const pages = await t.js('G.scene.trayPages()');
+    await t.check(`한 번에 15종씩, 모두 150종 (${pages}쪽)`, 'G.scene.trayShown().length === 15 && G.scene.trayGroups().length === 150 && G.scene.trayPages() === 10');
+    await t.shot(tag + 'tray', '스티커 상자 15종');
     await tap(t, 'tray-next');
-    await t.check('더 보기: 다음 4종', 'G.scene.trayPage === 1');
-    const second = await t.js('G.scene.trayGroups()[4][0].id');
-    await drag(t, TX, slotY(0), 800, 500);
+    await t.check('다음 쪽', 'G.scene.trayPage === 1');
+    const second = await t.js('G.scene.trayShown()[14][0].id');
+    await drag(t, ...slot(14), ...at(660, 400));
     await t.check('둘째 쪽 스티커 붙이기', near(second, 660, 400));
     for (let i = 1; i < pages; i++) await tap(t, 'tray-next');
-    await t.check('더 보기는 처음으로 돌아옴', 'G.scene.trayPage === 0');
-    await t.shot(tag + 'full', '30종');
+    await t.check('끝 다음은 처음으로 돌아옴', 'G.scene.trayPage === 0');
+    await tap(t, 'tray-prev');
+    await t.check('이전을 누르면 마지막 쪽', 'G.scene.trayPage === G.scene.trayPages() - 1');
+    await tap(t, 'tray-next');
+    await t.check('새 스티커는 없는 것부터, 다 모으면 적게 가진 것', `(() => {
+      const keep = G.save.stickers; G.save.stickers = [];
+      for (let i = 0; i < 160; i++) School.giveSticker();
+      const n = {}; G.save.stickers.forEach(s => { n[s.id] = (n[s.id] || 0) + 1; });
+      const first = new Set(G.save.stickers.slice(0, 150).map(s => s.id)).size;
+      G.save.stickers = keep; Store.persist();
+      return first === 150 && Math.max(...Object.values(n)) === 2; })()`);
   });
 
   await t.step('일시정지 · 새로고침', async () => {
-    const at = await t.js(`JSON.stringify(G.save.stickers)`);
-    const a = await scr(t, 500, 330);
-    const b = await scr(t, 900, 200);
+    const before = await t.js(`JSON.stringify(G.save.stickers)`);
+    const a = await scr(t, ...at(360, 230));
+    const b = await scr(t, ...at(760, 100));
     await ev(t, 'down', a);
     await ev(t, 'move', b);
     await t.js('(pause(), true)'); // 끄는 중에 화면이 숨겨진 상황
     await ev(t, 'up', b);
-    await t.check('끄는 중 일시정지 → 제자리', `G.paused && !G.scene.drag && JSON.stringify(G.save.stickers) === ${JSON.stringify(at)}`);
+    await t.check('끄는 중 일시정지 → 제자리', `G.paused && !G.scene.drag && JSON.stringify(G.save.stickers) === ${JSON.stringify(before)}`);
     await tap(t, 'resume');
     await tap(t, 'book-page-2');
     await t.reload();
