@@ -1,9 +1,9 @@
 // 편의점 뒤 큰 놀이터, 등교 시계, 우산, 눈 오는 날. 걷기 시험이라 단독으로 돌린다.
 // 실행: node ~/.claude/skills/dev-webgame-browser-test/scripts/tool.mjs run tests/park.mjs --url http://localhost:3100 --out test-results/park
-// ONLY=rides|friends|time|weather 하나만, PHONE=1이면 휴대폰(조이스틱을 터치로 민다).
+// ONLY=rides|friends|play|wait|time|weather 하나만, PHONE=1이면 휴대폰(조이스틱을 터치로 민다).
 import { standOn } from './spot-helper.mjs';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const { ONLY, PHONE, PART } = process.env; // PART=1|2: rides를 반씩
+const { ONLY, PHONE, PART, DAY } = process.env; // PART=1|2: rides를 반씩
 const P = 'G.scene.player';
 const want = (n) => !ONLY || ONLY === n;
 const DIR = { up: ['ArrowUp', 0, -105], down: ['ArrowDown', 0, 105], left: ['ArrowLeft', -105, 0], right: ['ArrowRight', 105, 0] };
@@ -95,7 +95,7 @@ export default async (t) => {
       await open(1);
       await at(1850, 1470);
       await sleep(600);
-      await t.check('친구 8명', 'G.scene.kids.length === 8');
+      await t.check('친구 10명', 'G.scene.kids.length === 10');
       await t.shot(tag + 'friends', '친구들');
       const calls = await t.js('World3D.renderer.info.render.calls');
       await t.check(`그리기 횟수 ${calls}`, String(calls > 50 && calls < 600));
@@ -108,6 +108,38 @@ export default async (t) => {
         await t.shot(tag + 'hi-' + i, '인사');
         await sleep(1500);
       }
+    });
+  }
+  if (want('play')) {
+    await t.step('친구들이 저마다 놀고 있음', async () => {
+      for (const day of DAY ? [+DAY] : [1, 3, 6]) {
+        await open(day);
+        await at(1000, 1600); // 두 놀이터가 모두 가까운 곳
+        // 15초 동안 친구마다 팔다리와 자리가 움직인 폭, 놀이기구와 겹친 적이 있는지를 잰다
+        await t.js(`(window.__k = G.scene.kids.map(() => ({ leg: [9, -9], arm: [9, -9], pos: [], bad: 0 })), (() => { const s = G.scene, f = s.animatePlaygrounds; s.animatePlaygrounds = function (dt) { f.call(this, dt); this.kids.forEach((k, i) => { const r = __k[i]; for (const [n, v] of [['leg', k.legs[0].rotation.x * 1.4 + k.legs[1].rotation.x], ['arm', k.arms[0].rotation.x + k.arms[0].rotation.z]]) { r[n][0] = Math.min(r[n][0], v); r[n][1] = Math.max(r[n][1], v); } const p = new THREE.Vector3(); k.sprite.getWorldPosition(p); r.pos.push([p.x, p.y, p.z]); if (!k.ride && p.y < 0.1 && !(k.r && k.r.t < RIDES[KID_SLIDE].time) && Object.values(RIDES).some(R => R.walls.some(w => U.overlap(footBox(k.x, k.y), w)))) r.bad++; }); }; })(), true)`);
+        for (let i = 0; i < 5; i++) {
+          await sleep(3000);
+          await t.shot(`${tag}play-${day}-${i}`, '노는 친구들');
+        }
+        const r = await t.js(`__k.map((k) => { const d = (n) => Math.max(...k.pos.map(p => p[n])) - Math.min(...k.pos.map(p => p[n])); return { limb: +Math.max(k.leg[1] - k.leg[0], k.arm[1] - k.arm[0]).toFixed(2), move: +Math.hypot(d(0), d(1), d(2)).toFixed(2), bad: k.bad }; })`);
+        for (const [i, k] of r.entries()) await t.check(`${day}일 친구 ${i}: 팔다리 ${k.limb}, 자리 ${k.move}, 겹침 ${k.bad}`, String(k.limb > 0.3 && (k.move > 0.5 || i === 4 || i === 9) && !k.bad));
+        const calls = await t.js('World3D.renderer.info.render.calls');
+        await t.check(`${day}일 그리기 횟수 ${calls}`, String(calls > 50 && calls < 600));
+      }
+    });
+  }
+  if (want('wait')) {
+    await t.step('아이가 미끄럼틀에 서면 친구가 기다려 줌', async () => {
+      await open(1);
+      await at(1600, 1560);
+      await t.waitFor('G.scene.kids[7].r.t >= RIDES[KID_SLIDE].time && G.scene.kids[7].r.leg === 1', { timeout: 20000 });
+      await standOn(t, 'slideBig', walk);
+      await t.waitFor("G.scene.mode === 'ride' && G.scene.ride.t > 3", { timeout: 8000 });
+      await t.check('친구는 옆에서 기다림', 'G.scene.kids[7].r.leg === 2 && G.scene.kids[7].r.d === 0');
+      await t.shot(tag + 'wait', '기다리는 친구');
+      await t.waitFor("G.scene.mode === 'walk'", { timeout: 9000 });
+      await at(1600, 1620);
+      await t.waitFor('G.scene.kids[7].r.t > 0.5 && G.scene.kids[7].r.t < 2', { timeout: 6000 });
     });
   }
   if (want('time')) {

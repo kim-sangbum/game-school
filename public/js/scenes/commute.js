@@ -33,6 +33,7 @@ const START = { x: 400, y: 1300 }; // 101동 동쪽 현관 앞 마당 (카메라
 Scenes.COMMUTE = {
   ...Walk3D,
   ...Playground,
+  ...Walkers,
   ...AcademyStreet,
   ...SnackWalk,
   pausable: true,
@@ -282,12 +283,14 @@ Scenes.COMMUTE = {
     label(N.park, 1045, 290, 4.5, 12, { size: 60, color: '#2d6a4f' });
     label('주차장', 1630, 470, 3, 6, { size: 60, color: '#495057' });
     label('운동장', 1970, 630, 2.5, 6, { size: 60, color: '#9c6644' });
+    const parked = new THREE.Group(); // 서 있는 차 넉 대 (한 덩어리)
     for (const [x, y] of [[1590, 215], [1590, 355], [1590, 565], [1590, 705]]) {
       const car = buildCar(['#74c0fc', '#ffa94d', '#ffffff', '#e599f7'][Math.floor(y / 200) % 4]);
       car.position.copy(w3(x, y));
       car.scale.setScalar(0.8);
-      scene.add(car);
+      parked.add(car);
     }
+    scene.add(World3D.bake(parked));
     const lines = new THREE.Group(); // 주차선과 횡단보도 흰 줄 (한 덩어리로 그린다)
     for (let y = 180; y < 800; y += 70) lines.add(flat(1530, y, 120, 4, '#ffffff', 0.03));
     const put = (obj, x, y, rot = 0) => {
@@ -299,10 +302,12 @@ Scenes.COMMUTE = {
     this.buildPlaygrounds({ scene, flat, label, weather });
     this.buildHedge(scene);
     // 집 앞: 화단·우편함·자전거
-    put(buildFlowerBed(1.1, 2), 316, 1377);
-    put(buildFlowerBed(1.3, 4.6), 520, 1334);
-    put(buildMailbox(), 312, 1346);
-    put(buildBicycle(), 318, 1420);
+    const yard = new THREE.Group();
+    for (const [o, x, y] of [[buildFlowerBed(1.1, 2), 316, 1377], [buildFlowerBed(1.3, 4.6), 520, 1334], [buildMailbox(), 312, 1346], [buildBicycle(), 318, 1420]]) {
+      o.position.copy(w3(x, y));
+      yard.add(o);
+    }
+    scene.add(World3D.bake(yard));
 
     // 도로·인도·횡단보도
     flat(0, 820, CW, 40, '#e9ecef', 0.03);
@@ -461,7 +466,7 @@ Scenes.COMMUTE = {
         scene.add(s);
         return s;
       });
-      cw.teacher = buildTeacher();
+      cw.teacher = bakeFigure(buildTeacher(), true);
       cw.teacher.root.position.copy(w3(cw.x + cw.w + 50, 1030));
       cw.teacher.root.rotation.y = -Math.PI / 2 - 0.5;
       scene.add(cw.teacher.root);
@@ -472,8 +477,11 @@ Scenes.COMMUTE = {
     this.puppy = buildPuppy();
     scene.add(this.puppy.root);
     // 집 앞의 부모님 (등교 배웅, 하교 마중)
-    this.parent = buildParent();
+    const parent = buildParent();
+    if (weather === 'rain') holdUmbrella(parent, '#4c6ef5', false);
+    this.parent = bakeFigure(parent, true);
     put(this.parent.root, PARENT_AT.x, PARENT_AT.y, Math.PI / 2);
+    this.buildWalkers(scene, weather);
     // 비와 눈
     this.rain = null;
     this.umbrella = null;
@@ -485,7 +493,6 @@ Scenes.COMMUTE = {
     if (weather === 'rain') {
       // 가방에 챙긴 우산을 쓴다
       this.umbrella = holdUmbrella(this.avatar, Wardrobe.item('bag', G.save.avatar.look.bag).color, true);
-      holdUmbrella(this.parent, '#4c6ef5', false);
       for (const [x, y, r] of [[440, 1350, 1.3], [366, 1212, 0.9], [420, 1440, 1.1]]) {
         const puddle = World3D.mesh(new THREE.CircleGeometry(r, 24), World3D.basic('#8ec5e8', { transparent: true, opacity: 0.75 }), { cast: false });
         puddle.rotation.x = -Math.PI / 2;
@@ -628,6 +635,7 @@ Scenes.COMMUTE = {
       }
     }
     this.updateCars(dt);
+    this.updateWalkers(dt);
     // 짝꿍은 뒤따라온다
     const p = this.player;
     const bx = this.buddy.x;
@@ -827,7 +835,7 @@ Scenes.COMMUTE = {
         if (!blocked) {
           const colors = ['#e63946', '#457b9d', '#f4a261', '#2a9d8f', '#8338ec', '#ffffff'];
           const c = { lane: li, dir: lane.dir, x, y: lane.y, w: 140, h: 62 };
-          c.mesh = buildCar(colors[Math.floor(Math.random() * colors.length)]);
+          c.mesh = World3D.bake(buildCar(colors[Math.floor(Math.random() * colors.length)]));
           c.mesh.rotation.y = lane.dir > 0 ? 0 : Math.PI;
           this.carGroup.add(c.mesh);
           this.cars.push(c);
@@ -880,7 +888,6 @@ Scenes.COMMUTE = {
     const pr = this.parent;
     const near = Math.hypot(this.player.x - PARENT_AT.x, this.player.y - PARENT_AT.y) < 260;
     if (near) pr.root.rotation.y = Math.atan2(this.player.x - PARENT_AT.x, this.player.y - PARENT_AT.y);
-    pr.update(dt, false);
     pr.arms[0].rotation.z = near ? -2.1 + Math.sin(this.t * 9) * 0.35 : -0.14;
     const open = this.mode === 'leave' ? 1 - U.clamp((this.leaveT - 2.2) / 0.8, 0, 1) : 0;
     this.door.rotation.y = open * 1.7;
@@ -892,6 +899,7 @@ Scenes.COMMUTE = {
     const eye = this.three.camera.position;
     for (const s of [this.storeName, this.plazaName, ...this.parkNames]) s.visible = eye.distanceTo(s.position) > 16; // 바로 앞에서는 커다란 이름표가 길을 가린다
     this.animatePlaygrounds(dt);
+    this.syncWalkers(dt);
     if (this.ride) this.poseRide(dt);
     if (this.umbrella) {
       this.umbrella.visible = !this.ride && (this.mode !== 'leave' || this.leaveT > 1.3);
@@ -903,9 +911,7 @@ Scenes.COMMUTE = {
       const blinkOff = green && this.phase(cw) > SIGNAL_CYCLE - 1.5 && Math.sin(this.t * 18) < 0;
       const hint = cw.hintT > 0 && Math.sin(this.t * 12) > 0;
       for (const s of cw.signals) s.userData.setState(green, blinkOff, hint);
-      const flag = cw.teacher.root.userData.flag;
-      if (flag) flag.rotation.z = cw.whistleT > 0 ? Math.sin(this.t * 20) * 0.6 : 0;
-      cw.teacher.update(dt, false);
+      cw.teacher.flag.rotation.z = cw.whistleT > 0 ? Math.sin(this.t * 20) * 0.6 : 0;
     }
     for (const f of this.friends) if (!f.kid) f.sprite.position.y = 1.8 + Math.abs(Math.sin(this.t * 2 + f.x)) * (f.sayT > 0 ? 0.8 : 0.25);
     this.fountainJet.scale.y = 1 + Math.sin(this.t * 6) * 0.15;
@@ -924,8 +930,8 @@ Scenes.COMMUTE = {
 
 
   onTap(p) {
-    const hit = World3D.pick(p, this.three.camera, this.friends.map((f) => f.sprite));
-    const f = this.friends.find((fr) => fr.sprite === hit);
+    const hit = World3D.pick(p, this.three.camera, this.friends.filter((f) => f.sprite.visible).map((f) => f.sprite));
+    const f = hit && this.friends.find((fr) => fr.sprite === hit || fr.sprite === hit.parent); // 친구는 팔다리가 따로 있다
     if (!f) return;
     f.sayT = 2.5;
     Sfx.tap();
@@ -936,7 +942,7 @@ Scenes.COMMUTE = {
     if (f.hello) {
       f.sayT = 4;
       this.helloT = 2;
-      this.helloText = f.kid ? LINES.hi : LINES.hello;
+      this.helloText = f.kid && !f.adult ? LINES.hi : LINES.hello;
       this.buddySay = null; // 인사 말풍선과 겹치지 않게
     }
   },

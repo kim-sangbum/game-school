@@ -767,6 +767,34 @@ function buildPuppy() {
   };
 }
 
+/** 아바타를 몸통 하나와 팔다리 넷으로 굽는다: 가볍게 그리면서 팔다리는 움직인다 (표정은 바뀌지 않는다) */
+function bakeFigure(a, cast = false) {
+  const scale = a.root.scale.x;
+  a.root.scale.setScalar(1);
+  const flag = a.root.userData.flag;
+  const limb = (g) => {
+    const at = g.position.clone();
+    const rot = g.rotation.clone();
+    if (flag && flag.parent === g) g.remove(flag);
+    g.removeFromParent();
+    g.position.set(0, 0, 0);
+    g.rotation.set(0, 0, 0);
+    const m = World3D.bake(g);
+    m.castShadow = cast;
+    m.position.copy(at);
+    m.rotation.copy(rot);
+    return m;
+  };
+  const legs = a.legs.map(limb);
+  const arms = a.arms.map(limb);
+  if (flag) arms[1].add(flag);
+  const root = World3D.bake(a.root);
+  root.castShadow = cast;
+  root.add(...legs, ...arms);
+  root.scale.setScalar(scale);
+  return { root, legs, arms, flag };
+}
+
 /** 아바타를 새 코디로 바꿔 끼운다 (위치·방향 유지). */
 function replaceAvatar(parent, old, look, opts) {
   let pos = null;

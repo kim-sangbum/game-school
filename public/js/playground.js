@@ -34,7 +34,7 @@ const swingRide = (x, y, friend) => ({ kind: 'swing', x, y, friend, time: 6, spo
 const seesawRide = (x, y, friend) => ({ kind: 'seesaw', x, y, friend, time: 6, spot: { x: x + 84, y }, exit: { x: x - 10, y: y - 42 }, walls: [{ x: x - 50, y: y - 8, w: 100, h: 16 }] });
 const RIDES = {
   slide: slideRide(298, 1596, 2, 3, [-0.26, 0.97]),
-  swing: swingRide(110, 1515),
+  swing: swingRide(110, 1515, 8),
   seesaw: seesawRide(95, 1690),
   // 미끄럼틀 세 개는 바깥에서 올라가 가운데로 내려온다 (각도가 모두 다르다)
   slideBig: slideRide(1680, 1455, 2, 3, [-0.62, 0.78], { colors: ['#51cf66', '#2b8a3e'] }),
@@ -48,7 +48,7 @@ const RIDES = {
   spin: { kind: 'spin', x: 2000, y: 1665, friend: 2, time: 6.5, spot: { x: 2000, y: 1724 }, exit: { x: 2000, y: 1624 }, walls: [{ x: 1966, y: 1642, w: 68, h: 46 }] },
   sand: { kind: 'sand', x: 2110, y: 1665, friend: 4, time: 6, spot: { x: 2110, y: 1724 }, exit: { x: 2110, y: 1612 }, walls: [] },
 };
-// 큰 놀이터 친구들. 앞의 5명은 놀이기구에 있고(RIDES의 friend), 뒤의 3명은 뛰어다니거나 서 있다
+// 큰 놀이터 친구들. 앞의 5명은 놀이기구에서 놀고(RIDES의 friend), 2명은 술래잡기, 1명은 미끄럼틀. 마지막 2명은 집 앞 놀이터(그네·공 튀기기). 비 오는 날은 물웅덩이 놀이
 const KID_LOOKS = [
   { hair: 'ponytail', hairColor: '#3b2416', headwear: 'none', face: 'none', top: 'stripe', bottom: 'jeans', shoes: 'sneakers' },
   { hair: 'short', hairColor: '#1b1b1b', headwear: 'cap', face: 'none', top: 'sport', bottom: 'track', shoes: 'sneakers' },
@@ -58,9 +58,16 @@ const KID_LOOKS = [
   { hair: 'curly', hairColor: '#3b2416', headwear: 'none', face: 'none', top: 'cardigan', bottom: 'leggings', shoes: 'sneakers' },
   { hair: 'short', hairColor: '#3b2416', headwear: 'none', face: 'bandage', top: 'heart', topColor: '#ffd43b', bottom: 'jeans', shoes: 'high' },
   { hair: 'braids', hairColor: '#1b1b1b', headwear: 'ribbon', face: 'none', top: 'sailor', bottom: 'check', shoes: 'maryjane' },
+  { hair: 'pigtails', hairColor: '#3b2416', headwear: 'none', face: 'none', top: 'hoodie', topColor: '#ffd43b', bottom: 'leggings', shoes: 'sneakers' },
+  { hair: 'short', hairColor: '#3b2416', headwear: 'none', face: 'none', top: 'stripe', bottom: 'shorts', shoes: 'sneakers' },
 ];
+const KID_FAR = 900; // 이보다 멀면 그리지 않는다 (px)
 const KID_RUN = { x: 1635, y: 1690 }; // 술래잡기 하는 곳
-const KID_SPOTS = [[1870, 1390], [1850, 1555], [2024, 1665], [1874, 1656], [2092, 1656], [1620, 1690], [1650, 1690], [1800, 1452]];
+const KID_SCALE = 0.95;
+const KID_SLIDE = 'slideBig'; // 8번째 친구가 타는 미끄럼틀
+const KID_SIDE = -56; // 미끄럼틀 옆으로 돌아가는 길까지의 거리 (px)
+const KID_SPOTS = [[1870, 1390], [1850, 1555], [2024, 1665], [1854, 1680], [2092, 1656], [1620, 1690], [1650, 1690], [1700, 1420], [90, 1515], [205, 1600]];
+const KID_RAIN = [[1600, 1660], [1670, 1720], [1540, 1730], [1800, 1480], [1970, 1480], [2120, 1470], [2130, 1580], [1560, 1420], [205, 1590], [215, 1712]]; // 비 오는 날: 짝수는 물웅덩이, 홀수는 거닐기
 
 const Playground = {
   /** 충돌 상자 */
@@ -124,64 +131,58 @@ const Playground = {
     this.buildKids(scene, weather);
   },
 
-  /** 친구들: 몸 전체를 물체 하나로 구워 가볍게 그린다 */
+  /** 친구들: 몸통 하나와 팔다리 넷으로 나누어 굽는다 (가볍게 그리면서 팔다리는 움직인다) */
   buildKids(scene, weather) {
     const rain = weather === 'rain';
     this.kids = KID_LOOKS.map((base, i) => {
       const look = { ...base };
       if (weather === 'snow') Object.assign(look, { headwear: 'beanie', top: 'padding', topColor: Wardrobe.COLORS[1 + (i % 6)], bottom: 'jeans', shoes: 'fur' });
-      const a = buildAvatar(look, { noBag: true, scale: 0.95 });
-      const pose = (legs, arms) => {
-        for (const l of a.legs) l.rotation.x = legs;
-        for (const m of a.arms) m.rotation.x = arms;
-      };
-      const ride = Object.values(RIDES).find((R) => R.friend === i);
-      const id = Object.keys(RIDES).find((k) => RIDES[k].friend === i);
-      if (rain) {
-        pose(0, 0);
-        holdUmbrella(a, ['#ff8fab', '#74c0fc', '#ffd43b', '#b197fc'][i % 4], false);
-      } else if (!ride) {
-        if (i < 7) {
-          a.legs[0].rotation.x = 0.7;
-          a.legs[1].rotation.x = -0.7;
-          a.arms[0].rotation.x = -0.9;
-          a.arms[1].rotation.x = 0.9;
-        } else a.arms[0].rotation.z = -2.4;
-      } else if (ride.kind === 'swing') pose(-1.35, -2.75);
-      else if (ride.kind === 'seesaw') pose(-1.3, -1.15);
-      else if (ride.kind === 'spin') pose(0, -1.3);
-      else if (ride.kind === 'gym') a.arms[0].rotation.z = -2.5;
-      else pose(-1.5, -0.9);
-      const mesh = World3D.bake(a.root);
-      mesh.castShadow = false; // 8명 그림자는 무거워서, 서 있는 친구만 바닥에 둥근 그림자를 둔다
-      const [x, y] = rain ? [KID_SPOTS[i][0] + (i % 2 ? 26 : -26), KID_SPOTS[i][1] + 58] : KID_SPOTS[i];
-      const f = { kid: true, run: !rain && !ride && i < 7, hello: true, x, y, h: 0, text: LINES.kids[i], sayT: 0, sprite: mesh };
-      const s = 0.95;
-      if (rain || !ride) {
+      const a = buildAvatar(look, { noBag: true });
+      if (rain) holdUmbrella(a, ['#ff8fab', '#74c0fc', '#ffd43b', '#b197fc'][i % 4], false);
+      a.root.scale.setScalar(KID_SCALE);
+      const { root: mesh, legs, arms } = bakeFigure(a); // 그림자는 무거워서, 땅에 있는 친구만 바닥에 둥근 그림자를 둔다
+      const id = rain ? null : Object.keys(RIDES).find((k) => RIDES[k].friend === i);
+      const ride = id && RIDES[id];
+      const [x, y] = rain ? KID_RAIN[i] : KID_SPOTS[i];
+      const f = { kid: true, hello: true, x, y, h: 0, text: LINES.kids[i], sayT: 0, sprite: mesh, legs, arms, t: i * 1.7 };
+      f.play = rain ? (i % 2 ? 'stroll' : 'puddle') : ride ? ride.kind : i < 7 ? 'tag' : i === 7 ? 'slide' : 'ball';
+      if (!ride) {
         mesh.position.copy(w3(x, y));
-        mesh.rotation.y = i * 0.9 - 1.5;
-        const shade = World3D.mesh(new THREE.CircleGeometry(0.6, 16), World3D.basic('#8a6f52', { transparent: true, opacity: 0.35 }), { y: 0.06, cast: false });
-        shade.rotation.x = -Math.PI / 2;
-        mesh.add(shade);
+        f.shade = World3D.mesh(new THREE.CircleGeometry(0.6, 16), World3D.basic('#8a6f52', { transparent: true, opacity: 0.35 }), { y: 0.06, cast: false });
+        f.shade.rotation.x = -Math.PI / 2;
+        mesh.add(f.shade);
         scene.add(mesh);
+        if (f.play === 'puddle') {
+          const water = World3D.mesh(new THREE.CircleGeometry(1.5, 24), World3D.basic('#8ecae6'), { cast: false });
+          water.rotation.x = -Math.PI / 2;
+          water.position.copy(w3(x, y, 0.055));
+          f.ring = World3D.mesh(new THREE.RingGeometry(0.85, 1, 24), World3D.basic('#ffffff'), { cast: false });
+          f.ring.rotation.x = -Math.PI / 2;
+          f.ring.position.copy(w3(x, y, 0.07));
+          f.water = water;
+          scene.add(water, f.ring);
+        }
+        if (f.play === 'ball') {
+          f.ball = World3D.mesh(new THREE.SphereGeometry(0.3, 14, 10), World3D.mat('#ff6b6b'), { cast: false });
+          scene.add(f.ball);
+        }
+        if (f.play === 'slide') f.r = { t: 0, from: RIDES[KID_SLIDE].spot };
       } else {
         const o = this.rideObj[id];
-        const sit = SIT_H * s;
-        if (ride.kind === 'swing') {
+        const sit = SIT_H * KID_SCALE;
+        if (f.play === 'swing') {
           mesh.position.y = -3.14 - sit;
           o.seats[0].add(mesh);
-        } else if (ride.kind === 'seesaw') {
+        } else if (f.play === 'seesaw') {
           mesh.position.set(-2, 0.07 - sit, 0);
           mesh.rotation.y = Math.PI / 2;
           o.plank.add(mesh);
-        } else if (ride.kind === 'spin') {
+        } else if (f.play === 'spin') {
           mesh.position.set(1.2, 0.34, 0);
           mesh.rotation.y = -Math.PI / 2;
           o.disc.add(mesh);
-        } else if (ride.kind === 'gym') {
-          mesh.position.set(-0.8, 3.36, -0.7);
+        } else if (f.play === 'gym') {
           o.root.add(mesh);
-          f.h = 3.3;
         } else {
           mesh.position.set(-0.95, 0.12 - sit, -0.45);
           mesh.rotation.y = 0.9;
@@ -194,26 +195,161 @@ const Playground = {
     this.friends.push(...this.kids);
   },
 
+  /** 친구 한 명의 놀이 한 순간. 인사할 때는 땅에 있는 친구가 멈춰서 손을 흔든다 */
+  playKid(f, i, dt) {
+    const m = f.sprite;
+    const pose = (legs, arms, raise = 0.14) => {
+      for (const l of f.legs) l.rotation.x = legs;
+      f.arms.forEach((a, k) => a.rotation.set(arms, 0, (k ? 1 : -1) * raise));
+    };
+    const step = (k, amp = 0.8) => f.legs.forEach((l, n) => {
+      const a = Math.sin(k) * amp * (n ? -1 : 1);
+      l.rotation.x = a;
+      f.arms[n].rotation.set(-a * 1.1, 0, (n ? 1 : -1) * 0.14);
+    });
+    const hold = () => f.arms[1].rotation.set(-1.35, 0, 0.14); // 우산 든 팔
+    const wave = () => f.arms[0].rotation.set(0, 0, -2.5 + Math.sin(this.t * 12) * 0.35);
+    const toMe = () => { m.rotation.y = Math.atan2(this.player.x - f.x, this.player.y - f.y); };
+    const busy = this.ride && this.ride.id === f.ride;
+    // 술래잡기 둘은 함께 멈춘다 (한 명만 멈추면 겹친다)
+    const hi = f.play === 'tag' ? this.kids.some((k) => k.play === 'tag' && k.sayT > 0) : f.sayT > 0;
+    if (!hi || f.ride || f.play === 'slide') f.t += dt;
+    const t = f.t;
+    const home = PLAYGROUNDS[i < 8 ? 1 : 0];
+    const p = this.player;
+    m.visible = Math.hypot(Math.max(home.x - p.x, 0, p.x - home.x - home.w), Math.max(home.y - p.y, 0, p.y - home.y - home.h)) < KID_FAR;
+    for (const o of [f.ball, f.water, f.ring]) if (o) o.visible = m.visible;
+    if (!m.visible) return;
+    if (f.play === 'swing') {
+      const a = this.rideObj[f.ride].seats[0].rotation.x;
+      pose(-1.15 + a * 1.1, -2.75); // 앞으로 갈 때 다리를 뻗고, 뒤로 갈 때 접는다
+    } else if (f.play === 'seesaw') {
+      const a = this.rideObj[f.ride].plank.rotation.z;
+      pose(busy ? -1.3 : -1.3 + U.clamp(0.24 - a, 0, 0.45) * 2, -1.15); // 발로 땅을 밀고 올라간다
+    } else if (f.play === 'spin') {
+      pose(0, -1.3);
+      f.legs[1].rotation.x = 0.35 + Math.sin(t * 5) * 0.45; // 한 발로 땅을 민다
+    } else if (f.play === 'gym') {
+      // 서쪽 옆면으로 올라가 꼭대기에서 만세, 다시 내려온다
+      const c = t % 10;
+      const ease = (a, b) => { const k = U.clamp((c - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+      const up = ease(0.6, 3) * (1 - ease(6.6, 9));
+      const on = ease(3, 3.5) * (1 - ease(6, 6.6));
+      f.h = up * 3.36;
+      m.position.set(-1.95 + on * 1.15, f.h, 0.5);
+      m.rotation.y = Math.PI / 2 - on * Math.PI / 2;
+      step(up > 0 && up < 1 ? t * 9 : 0, 0.55);
+      if (on > 0.1) pose(0, 0, 0.14 + on * (2.2 + Math.sin(t * 9) * 0.25));
+      else f.arms.forEach((a, k) => a.rotation.set(-2.2 + Math.sin(t * 9 + k * Math.PI) * 0.35, 0, (k ? 1 : -1) * 0.14));
+    } else if (f.play === 'sand') {
+      // 두 손으로 번갈아 모래를 퍼 올리고 토닥인다
+      const pat = t % 5 > 3;
+      pose(-1.5, 0);
+      f.arms.forEach((a, k) => { a.rotation.x = -0.9 + Math.sin(t * (pat ? 13 : 6) + (pat ? 0 : k * Math.PI)) * (pat ? 0.25 : 0.55); });
+      m.rotation.x = Math.sin(t * 6) * 0.05;
+    } else if (f.play === 'tag') {
+      // 술래(6)가 앞의 친구(5)를 쫓아 돈다
+      const a = -t * 1.5 - (i - 5) * 2.2;
+      f.x = KID_RUN.x + Math.cos(a) * 46;
+      f.y = KID_RUN.y + Math.sin(a) * 50;
+      m.position.copy(w3(f.x, f.y, hi ? 0 : Math.abs(Math.sin(t * 9)) * 0.18));
+      m.rotation.y = Math.atan2(Math.sin(a) * 46, -Math.cos(a) * 50);
+      step(t * 9, 0.95);
+      if (i === 6) f.arms[0].rotation.x = -1.5; // 잡으려고 손을 뻗는다
+    } else if (f.play === 'ball') {
+      // 공 튀기기: 손이 내려가면 공이 바닥을 치고 올라온다
+      const k = Math.abs(Math.cos(t * 4));
+      m.rotation.y = 0.5;
+      pose(0, 0);
+      for (const [n, l] of f.legs.entries()) l.rotation.x = n ? -0.25 : 0.25;
+      f.arms[0].rotation.x = -0.75 - k * 0.6;
+      f.ball.position.copy(w3(f.x, f.y, 0.32 + k * 1.05)).add(new THREE.Vector3(0.05, 0, 0.85));
+    } else if (f.play === 'slide') this.playSlide(f, dt, { m, step, pose, wave, toMe });
+    else if (f.play === 'puddle') {
+      // 물웅덩이에서 첨벙첨벙: 두 번 뛰고 잠깐 쉰다
+      const c = (t * 1.5) % 3;
+      const k = c < 2 ? c % 1 : 0;
+      const up = Math.sin(k * Math.PI);
+      m.position.copy(w3(f.x, f.y, hi ? 0 : up * 0.75));
+      m.rotation.y = i * 0.9 - 1.5;
+      pose(-up * 0.7, -up * 0.9);
+      const w = c < 2 ? (c >= 1 ? c - 1 : 1) : c - 2; // 발이 닿을 때마다 물결이 퍼진다
+      f.ring.visible = w < 0.9;
+      f.ring.scale.setScalar(0.3 + w * 1.2);
+      hold();
+    } else {
+      // 우산 쓰고 웅덩이 사이를 거닌다
+      const a = t * 0.9;
+      const [x, y] = KID_RAIN[i];
+      f.x = x + Math.cos(a) * 26;
+      f.y = y + Math.sin(a) * 26;
+      m.position.copy(w3(f.x, f.y, 0));
+      m.rotation.y = Math.atan2(-Math.sin(a), Math.cos(a));
+      step(t * 6, 0.5);
+      hold();
+    }
+    if (hi && !f.ride && f.play !== 'slide') {
+      toMe();
+      for (const l of f.legs) l.rotation.x = 0;
+      if (f.play === 'tag') f.arms[1].rotation.set(0, 0, 0.14);
+      wave();
+    }
+  },
+
+  /** 미끄럼틀 타는 친구: 올라가서 내려오고, 옆으로 돌아 다시 줄을 선다. 아이가 타려고 하면 옆에서 기다려 준다 */
+  playSlide(f, dt, { m, step, pose, wave, toMe }) {
+    const R = RIDES[KID_SLIDE];
+    const r = f.r;
+    const p = this.player;
+    const side = (u, v) => ({ x: R.x + u * R.fx - v * R.fy, y: R.y + u * R.fy + v * R.fx });
+    const path = [R.exit, side(70, KID_SIDE), side(-110, KID_SIDE), R.spot];
+    if (r.t < R.time) {
+      r.t += dt;
+      const ease = (a, b) => { const k = U.clamp((r.t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+      this.poseSlide(dt, r, R, { av: m, cx: R.x / U3, cz: R.y / U3, ease, sit: pose, walk: (go) => step(go ? r.t * 9 : 0, 0.6) });
+      r.leg = 0;
+      r.d = 0;
+    } else {
+      const taken = (this.ride && this.ride.id === KID_SLIDE) || (this.mode !== 'ride' && Math.hypot(p.x - R.spot.x, p.y - R.spot.y) < 120);
+      const a = path[r.leg];
+      const b = path[r.leg + 1];
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      const wait = r.leg === 2 && r.d === 0 && taken;
+      if (!wait && !(f.sayT > 0)) r.d = Math.min(len, r.d + dt * 75);
+      const k = r.d / len;
+      m.position.copy(w3(U.lerp(a.x, b.x, k), U.lerp(a.y, b.y, k), 0));
+      m.rotation.set(0, Math.atan2(b.x - a.x, b.y - a.y), 0);
+      if (wait || f.sayT > 0) {
+        pose(0, 0);
+        f.x = m.position.x * U3;
+        f.y = m.position.z * U3;
+        toMe();
+        wave();
+      } else step(f.t * 9, 0.8);
+      if (r.d >= len) {
+        r.leg++;
+        r.d = 0;
+        if (r.leg > 2) r.t = 0;
+      }
+    }
+    f.h = Math.max(0, m.position.y);
+    f.x = m.position.x * U3;
+    f.y = m.position.z * U3;
+    f.shade.visible = f.h < 0.1 && r.t >= R.time;
+  },
+
   /** 움직이는 놀이기구와 친구 (타는 중이면 poseRide가 덮어쓴다) */
   animatePlaygrounds(dt) {
     for (const [id, R] of Object.entries(RIDES)) {
       const o = this.rideObj[id];
       const busy = this.ride && this.ride.id === id;
       const pal = R.friend !== undefined && this.kids[R.friend].ride;
-      if (R.kind === 'swing') o.seats.forEach((s, i) => { s.rotation.x = Math.sin(this.t * (pal && !i ? 2.2 : 1.6) + i * 1.3) * (pal && !i ? 0.42 : 0.12); });
-      else if (R.kind === 'seesaw') o.plank.rotation.z = pal ? 0.2 + Math.sin(this.t * 2) * 0.03 : 0.2;
-      else if (R.kind === 'spin' && !busy) o.disc.rotation.y += dt * (pal ? 0.7 : 0);
+      if (R.kind === 'swing') o.seats.forEach((s, i) => { s.rotation.x = Math.sin(this.t * (pal && !i ? 2.2 : 1.6) + i * 1.3) * (pal && !i ? 0.55 : 0.12); });
+      else if (R.kind === 'seesaw') o.plank.rotation.z = pal ? 0.24 - Math.abs(Math.sin(this.t * 1.7)) * 0.42 : 0.2; // 혼자서는 발로 밀어 올라갔다 내려온다
+      else if (R.kind === 'spin' && !busy) o.disc.rotation.y += dt * (pal ? 1.5 : 0);
       else if (R.kind === 'sand') o.castle.scale.setScalar(this.castle);
     }
-    // 술래잡기
-    this.kids.forEach((f, i) => {
-      if (!f.run) return;
-      const a = -this.t * 1.5 - i * 2.2;
-      f.x = KID_RUN.x + Math.cos(a) * 46;
-      f.y = KID_RUN.y + Math.sin(a) * 50;
-      f.sprite.position.copy(w3(f.x, f.y, Math.abs(Math.sin(this.t * 9 + i)) * 0.22));
-      f.sprite.rotation.y = Math.atan2(Math.sin(a) * 46, -Math.cos(a) * 50);
-    });
+    this.kids.forEach((f, i) => this.playKid(f, i, dt));
   },
 
   // ───────── 타기 ─────────
@@ -315,7 +451,7 @@ const Playground = {
     const fromZ = r.from.y / U3;
     let puppyOn = false;
     if (r.kind === 'slide') {
-      this.poseSlide(dt, r, R, { av, cx, cz, ease, sit });
+      this.poseSlide(dt, r, R, { av, cx, cz, ease, sit, walk: (go) => this.avatar.update(dt, go) });
     } else if (r.kind === 'swing') {
       const amp = 0.72 * ease(0.2, 2.6) * (1 - ease(R.time - 1.3, R.time - 0.1));
       const swing = (i, obj, len, phase) => {
@@ -377,7 +513,7 @@ const Playground = {
     r.puppyOn = puppyOn;
   },
   /** u: 미끄럼틀 기준 앞(내려가는 쪽) 거리, v: 옆 거리. 방향은 R.fx, R.fy */
-  poseSlide(dt, r, R, { av, cx, cz, ease, sit }) {
+  poseSlide(dt, r, R, { av, cx, cz, ease, sit, walk }) {
     const { H, L, climb, go } = R;
     const t1 = 0.3 + climb;
     const t2 = t1 + 0.7;
@@ -394,12 +530,12 @@ const Playground = {
       u = U.lerp(rx * R.fx + rz * R.fy, -2.05 - H * 0.625, k0) + c * H * 0.625;
       h = c * (H + 0.08);
       v = U.lerp(-rx * R.fy + rz * R.fx, 0, k0);
-      this.avatar.update(dt, true);
+      walk(true);
     } else if (r.t < t2) {
       u = U.lerp(-2.05, -0.75, ease(t1, t1 + 0.5));
       const down = ease(t1 + 0.3, t2 - 0.05);
       h = H + 0.08 - SIT_H * down;
-      this.avatar.update(dt, r.t < t1 + 0.3);
+      walk(r.t < t1 + 0.3);
       if (down > 0) sit(-1.45 * down, -0.6 * down);
       if (R.spiral) face -= (down * Math.PI) / 2; // 내려갈 쪽으로 돌아앉는다
     } else {

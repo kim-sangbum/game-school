@@ -99,6 +99,42 @@ const World3D = {
     return this.mesh(geo, this.mat('#ffffff', { vertexColors: true, side: THREE.DoubleSide }), { receive: false });
   },
 
+  /**
+   * 여러 자세를 한 물체로 굽는다: 첫 자세가 기본, 나머지는 모프(morphTargetInfluences)로 섞는다.
+   * 팔다리가 움직여도 한 번에 그린다. poses = 자세를 잡는 함수들
+   */
+  bakePoses(group, poses) {
+    const shots = poses.map((set) => {
+      set();
+      group.updateMatrixWorld(true);
+      const pos = [];
+      const nor = [];
+      const col = [];
+      group.traverse((o) => {
+        if (!o.isMesh) return;
+        const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+        g.applyMatrix4(o.matrixWorld);
+        for (const v of g.attributes.position.array) pos.push(v);
+        for (const v of g.attributes.normal.array) nor.push(v);
+        const c = o.material.color;
+        for (let i = 0; i < g.attributes.position.count; i++) col.push(c.r, c.g, c.b);
+        g.dispose();
+      });
+      return { pos, nor, col };
+    });
+    group.traverse((o) => o.geometry && o.geometry.dispose());
+    const [base, ...rest] = shots;
+    const geo = new THREE.BufferGeometry();
+    const attr = (a) => new THREE.Float32BufferAttribute(a, 3);
+    geo.setAttribute('position', attr(base.pos));
+    geo.setAttribute('normal', attr(base.nor));
+    geo.setAttribute('color', attr(base.col));
+    geo.morphTargetsRelative = true;
+    geo.morphAttributes.position = rest.map((s) => attr(s.pos.map((v, i) => v - base.pos[i])));
+    geo.morphAttributes.normal = rest.map((s) => attr(s.nor.map((v, i) => v - base.nor[i])));
+    return this.mesh(geo, this.mat('#ffffff', { vertexColors: true, side: THREE.DoubleSide }), { cast: false, receive: false });
+  },
+
   /** 기본 조명: 하늘빛 + 해 (그림자) */
   addLights(scene, { sun = [8, 14, 6], shadowSize = 14, intensity = 1.6 } = {}) {
     scene.add(new THREE.HemisphereLight(0xfff6e6, 0xb9a88f, 1.6));
