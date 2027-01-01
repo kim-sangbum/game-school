@@ -1,6 +1,6 @@
 // 포인트·편의점·산 스티커, 같은 안내 음성 한 번만, 별핀. 저장 값과 시작 자리만 t.js로 넣고 걷기·누르기·끌기는 실제 입력으로 한다.
 // 실행: node ~/.claude/skills/dev-webgame-browser-test/scripts/tool.mjs run tests/store.mjs --url http://localhost:3100 --out test-results/store
-// ONLY=shop|walk|points|voice|pin 하나만, PHONE=1이면 휴대폰 터치.
+// ONLY=shop|deco|walk|points|voice|pin 하나만, PHONE=1이면 휴대폰 터치.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const { ONLY, PHONE } = process.env;
 const want = (n) => !ONLY || ONLY === n;
@@ -121,7 +121,7 @@ export default async (t) => {
       await drag(t, ...at(150, 450), 1130, 400);
       await t.check('모은 스티커는 전처럼 상자로', "!G.scene.peel && G.save.stickers.some(s => s.id === '🦄' && s.x === null)");
       await tap(t, 'book-close');
-      await t.check('닫으면 보던 칸으로', "G.state === 'STORE' && SHOP_TABS[G.scene.tab].id === 'move' && !G.guide");
+      await t.check('닫으면 보던 칸으로', "G.state === 'STORE' && G.scene.shelf().id === 'move' && !G.guide");
       await t.reload();
       await t.waitFor("G.state === 'TITLE' && !!G.scene.three", { timeout: 20000 });
       await t.check('새로고침해도 포인트·산 스티커 유지', "G.save.points === 180 && G.save.stickers.filter(s => s.id === '#w-best').length === 2 && G.save.stickers.some(s => s.id === '#b-sea' && s.size === 2 && s.rot === 1)");
@@ -134,6 +134,48 @@ export default async (t) => {
       }
       const ms = await t.js("(() => { const t0 = performance.now(); for (let i = 0; i < 30; i++) { G.scene.t += 0.03; render(); } ctx.getImageData(0, 0, 1, 1); return (performance.now() - t0) / 30; })()");
       await t.check(`움직이는 16장 한 번 그리기 ${ms.toFixed(1)}ms`, String(ms < 60));
+    });
+  }
+
+  if (want('deco')) {
+    await t.step('꾸미기 진열대', async () => {
+      await t.js("(G.save.guides.store = true, G.save.points = 1000, G.save.owned = [], goto('STORE'), true)");
+      await tap(t, 'dept-deco');
+      for (const id of await t.js('DECO_TABS.map(x => x.id)')) {
+        await tap(t, 'shop-tab-' + id);
+        await t.waitFor('G.scene.shelf().items.every(i => DressCard.get(i.cat, i.id))', { timeout: 15000 });
+        await sleep(200);
+        await t.check(id + ': 단추가 겹치지 않고 화면 안', "G.buttons.every((a, i) => a.x >= 0 && a.y >= 0 && a.x + a.w <= 1280 && a.y + a.h <= 720 && G.buttons.every((b, j) => i === j || !U.overlap(a, b)))");
+        await t.shot(`${tag}deco-${id}`, id);
+      }
+      await tap(t, 'shop-tab-pins');
+      await tap(t, 'shop-headwear-berrypin');
+      await t.check('사기 전에 입은 모습', 'G.scene.look && Speech.last.text === LINES.store.askDeco');
+      await t.shot(tag + 'deco-pick', '입어 본 모습');
+      await tap(t, 'shop-buy');
+      await t.check('150점, 내 것, 저장됨, 아직 안 입음', `G.save.points === 850 && ${SAVED}.owned.join() === 'headwear:berrypin' && G.save.avatar.look.headwear === 'ribbon'`);
+      await t.shot(tag + 'deco-bought', '샀어요');
+      await tap(t, 'deco-wear');
+      await t.check('바로 입음', `${SAVED}.avatar.look.headwear === 'berrypin' && !G.scene.pick`);
+      await sleep(200);
+      await t.shot(tag + 'deco-mine', '있어요 표시');
+      await tap(t, 'shop-headwear-berrypin');
+      await t.check('또 사지 않음', "!G.buttons.some(b => b.key === 'shop-buy') && Speech.last.text === LINES.store.have");
+      await tap(t, 'deco-later');
+      await tap(t, 'shop-tab-clothes');
+      await tap(t, 'shop-top-princess');
+      await tap(t, 'shop-buy');
+      await tap(t, 'deco-later');
+      await t.check('나중에: 샀지만 안 입음', "G.save.points === 250 && G.save.owned.includes('top:princess') && G.save.avatar.look.top === 'hoodie'");
+      await tap(t, 'shop-top-hanbok');
+      await t.check('모자라면 못 삼', "G.buttons.find(b => b.key === 'shop-buy').disabled && Speech.last.text === LINES.store.short");
+      await tap(t, 'shop-no');
+      await tap(t, 'sticker-book');
+      await tap(t, 'book-close');
+      await t.check('스티커북에 다녀와도 보던 진열대', "G.scene.shelf().id === 'clothes'");
+      await t.js("(G.save.guides.dress = true, goto('PREP'), G.scene.step = 'dress', true)");
+      await tap(t, 'tab-top');
+      await t.check('옷장에 드레스가 나옴', "G.buttons.some(b => b.key === 'item-top-princess') && !G.buttons.some(b => b.key === 'item-top-hanbok')");
     });
   }
 

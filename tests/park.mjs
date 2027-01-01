@@ -107,7 +107,7 @@ export default async (t) => {
       await walk('up', "G.scene.mode === 'ride'");
       await t.js('(G.scene.clock = SCHOOL_TIME - 0.5, true)');
       await t.waitFor("G.scene.mode === 'done'", { timeout: 4000 });
-      await t.check('시간이 다 되면 놀다가도 학교로, 별은 그대로', '!G.scene.ride && G.dayLog.onTime === false && Speech.last.text === LINES.clock.late && G.stars === 0');
+      await t.check('시간이 다 되면 놀다가도 학교로, 점수는 그대로', '!G.scene.ride && G.dayLog.onTime === false && Speech.last.text === LINES.clock.late && G.hits === 0');
       await t.shot(tag + 'late', '조금 늦음');
       await t.waitFor("G.state === 'SCHOOL'", { timeout: 30000 });
       await open(2);

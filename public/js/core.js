@@ -22,7 +22,7 @@ const G = {
   portrait: false,
   modal: false,
   save: null,
-  stars: 0, // 오늘 모은 별
+  hits: 0, // 오늘 잘한 횟수 (addPoint로 1점씩 받은 수)
   buttons: [], // 이번 프레임에 그린 버튼 (입력 판정용)
   pressed: new Map(), // pointerId → 버튼 key
   fx: [],
@@ -62,19 +62,24 @@ function defaultSave() {
   return {
     day: 1,
     maxDay: 1, // 가 본 날 가운데 가장 뒤 (달력에서 여기까지 다시 할 수 있다)
-    totalStars: 0,
     arrivedDay: 0, // 등굣길을 마친 날 (같은 날 다시 시작하면 도착 화면으로)
     doneDay: 0, // 하교까지 마친 날
     todayDay: 0, // todayPeriod가 가리키는 날
     todayPeriod: 0, // 오늘 마친 칸 수 (Day.schedule 순서, 같은 날 다시 오면 이어 하기)
     bonusDay: 0, // 추천 코디 보너스를 받은 날 (하루 한 번)
     avatar: { name: '친구', buddy: '토토', look: { ...Wardrobe.DEFAULT_LOOK } },
-    unlockedItems: [],
+    owned: [], // 편의점에서 산 꾸미기 아이템 '갈래:이름' (wardrobe.js)
     stickers: [], // { id, x, y, page, size, rot } (sticker-book.js), x가 null이면 상자 안
     bookPage: 0, // 스티커북에서 마지막으로 본 도화지
     plantStage: 0, // 돌봄 화분: 0 씨앗 → 1 새싹 → 2 잎 → 3 꽃봉오리 → 4 꽃
     englishDay: 0, // 방과후 영어를 마친 날 (하루 한 번)
-    points: 0, // 편의점에서 쓰는 포인트 (별과 따로, data/shop.js)
+    mood: 60, // 오늘의 기분 0~100 (mood.js)
+    moodDay: 0, // mood가 가리키는 날
+    happyDay: 0, // 좋은 기분으로 집에 온 포인트를 받은 날
+    snacks: [], // 가방에 담은 간식 id (data/snack.js), 3개까지
+    snackDay: 0, // snackN이 가리키는 날
+    snackN: 0, // 오늘 먹은 간식 수
+    points: 0, // 모은 포인트: 잘할 때마다 1점(addPoint), 수업을 마치면 10점 (data/shop.js)
     onTimeDay: 0, // 제시간 등교 포인트를 받은 날 (하루 한 번)
     piano: {}, // 피아노 학원에서 마친 단계 { 노래: 비트 (1단계 = 1, 2단계 = 2, 3단계 = 4 …) }
     pianoDay: 0, // 학원 포인트를 받은 날 (학원마다 하루 한 번)
@@ -110,11 +115,20 @@ const Store = {
     d.bookPage = Math.min(d.bookPage, 3);
     d.plantStage = Math.min(d.plantStage, 4);
     d.tkdBelt = Math.min(d.tkdBelt, BELTS.length - 1);
+    d.mood = Math.min(d.mood, MOOD.max);
+    d.snacks = list(s.snacks).filter((x) => snackOf(x)).slice(0, SNACK_BAG);
     for (const [k, v] of Object.entries(obj(s.piano))) if (SONGS.some((x) => x.id === k)) d.piano[k] = count(v, 31);
     const avatar = obj(s.avatar);
     for (const k of ['name', 'buddy']) d.avatar[k] = text(avatar[k], 6).trim() || d.avatar[k];
     for (const k in d.avatar.look) if (/^#?[\w-]{1,20}$/.test(text(obj(avatar.look)[k], 99))) d.avatar.look[k] = avatar.look[k];
-    d.unlockedItems = list(s.unlockedItems).filter((x) => typeof x === 'string');
+    if (Array.isArray(s.owned)) {
+      const known = (x) => typeof x === 'string' && Object.keys(Wardrobe.ITEMS).some((cat) => Wardrobe.ITEMS[cat].some((it) => it.price && x === `${cat}:${it.id}`));
+      d.owned = [...new Set(s.owned.filter(known))];
+    } else {
+      // v1.15까지의 저장: 모은 별은 1개를 1점으로, 별로 연 아이템은 산 것으로 바꾼다
+      d.points += count(s.totalStars);
+      d.owned = Wardrobe.ownedFromOld(count(s.totalStars), list(s.unlockedItems), d.avatar.look);
+    }
     d.stickers = list(s.stickers).filter((x) => x && text(x.id, 99) && x.id.length <= 16).map((x) => {
       const out = { id: x.id, x: null, y: null };
       if (Number.isFinite(x.x) && Number.isFinite(x.y)) Object.assign(out, { x: x.x, y: x.y });
@@ -430,18 +444,14 @@ function resume() {
   lastTime = performance.now();
 }
 
-/** 별 +1: 오늘 별·누적 별을 올리고, (sx, sy) 화면 위치에서 계수기로 날아가는 효과를 낸다. */
-function addStar(sx, sy) {
-  G.stars++;
-  G.save.totalStars++;
+/** 잘했을 때 1점: (sx, sy) 화면 위치에서 포인트 칸으로 동전이 날아간다. 10점씩 받는 것은 addPoints (shop-art.js) */
+function addPoint(sx, sy) {
+  G.hits++;
+  G.save.points++;
+  G.dayLog.points = (G.dayLog.points || 0) + 1;
   Store.persist();
   G.fx.push({ x: sx, y: sy, t: 0 });
   Sfx.good();
-  const fresh = Wardrobe.checkUnlocks();
-  if (fresh.length) {
-    Store.persist();
-    showToast(`🎁 새 아이템: ${fresh.map((i) => i.name).join(', ')}!`);
-  }
 }
 
 function showToast(text) {
@@ -540,12 +550,15 @@ window.addEventListener('orientationchange', resize);
 
 // ───────────────────────── HUD·오버레이 ─────────────────────────
 function drawHud() {
-  D.rr(14, 12, 170, 80, 22, 'rgba(255,255,255,0.92)', '#2b2d42', 3);
-  D.emoji('⭐', 56, 53, 44);
-  D.text(String(G.stars), 132, 54, { size: 44, color: '#2b2d42' });
+  D.rr(14, 12, 150, 80, 22, 'rgba(255,255,255,0.92)', '#2b2d42', 3);
+  drawCoin(48, 52, 23);
+  const pts = String(G.save.points);
+  D.text(pts, 116, 54, { size: pts.length > 4 ? 25 : pts.length > 3 ? 31 : 38, color: '#2b2d42' });
+  Mood.drawHud();
   const day = G.save.day;
-  D.rr(196, 12, 330, 80, 22, 'rgba(255,255,255,0.92)', '#2b2d42', 3);
-  D.text(`${day}일째 · ${Day.weekdayName(day)} ${Day.weatherInfo(day).icon}`, 361, 54, { size: 32 });
+  D.rr(330, 12, 196, 80, 22, 'rgba(255,255,255,0.92)', '#2b2d42', 3);
+  D.text(`${day}일째`, 428, 35, { size: 29 });
+  D.text(`${Day.weekdayName(day)} ${Day.weatherInfo(day).icon}`, 428, 69, { size: 26, color: '#495057' });
   if (!G.paused && !G.guide) {
     D.button({
       id: 'pause', x: 1172, y: 12, w: 96, h: 96, fill: '#ffffff',
@@ -596,6 +609,10 @@ function drawToast() {
 
 function drawFx() {
   for (const f of G.fx) {
+    if (f.mood) {
+      D.text(`기분 +${f.mood}`, f.x, f.y - 14 * Math.min(1, f.t / 0.4), { size: 27, color: '#e8590c', outline: '#ffffff' });
+      continue;
+    }
     if (f.points) {
       // 포인트: 제자리에서 떠오른다
       const y = f.y - 70 * Math.min(1, f.t / 0.6);
@@ -607,7 +624,7 @@ function drawFx() {
     const e = 1 - (1 - k) * (1 - k);
     const x = U.lerp(f.x, 56, e);
     const y = U.lerp(f.y, 53, e) - Math.sin(k * Math.PI) * 80;
-    D.emoji('⭐', x, y, 56 - 16 * k);
+    drawCoin(x, y, 30 - 6 * k);
   }
 }
 
@@ -621,6 +638,7 @@ function frame(now) {
     if (G.guide) G.guide.t += dt;
     // 짝꿍 안내 중에는 장면의 시간이 멈춘다 (dt 0). 카메라를 맞춰야 하는 장면만 guideLive
     if (G.scene.update) G.scene.update(G.guide && !G.scene.guideLive ? 0 : dt);
+    if (G.scene.pausable && !G.guide) Mood.tick(dt);
     updateFx(dt);
   }
   World3D.render(G.scene.three);

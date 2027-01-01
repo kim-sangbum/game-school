@@ -35,7 +35,7 @@ export default async (t) => {
   await t.waitFor(ready, { timeout: 15000 });
 
   await t.step('문장·음성·연결', async () => {
-    await t.check('수업마다 안내가 있음', 'Object.keys(LESSON_GAMES).every(id => GUIDES[id] || LESSON_GAMES[id].kind === "ceremony") && Object.keys(GUIDES).length === 37');
+    await t.check('수업마다 안내가 있음', 'Object.keys(LESSON_GAMES).every(id => GUIDES[id] || LESSON_GAMES[id].kind === "ceremony") && Object.keys(GUIDES).length === 41');
     await t.check('1~2장, 빈칸 빼고 15자 이내, 그림 있음', "Object.values(GUIDES).every(ps => ps.length >= 1 && ps.length <= 2 && ps.every(p => p.text.replace(/ /g, '').length <= 15 && GUIDE_DEMOS[p.demo]))");
     await t.check('문장이 말풍선 안에 들어감', 'Object.values(GUIDES).flat().every(p => { ctx.font = D.font(48); return ctx.measureText(p.text).width < 810; })');
     const ok = await t.js("Promise.all(Object.values(GUIDES).flat().map(p => Speech.has(p.text) ? fetch(Speech.items[p.text].normal).then(r => r.blob()).then(b => b.size > 3000) : false)).then(a => a.every(Boolean))");
@@ -56,7 +56,11 @@ export default async (t) => {
     await t.check('다음 장', "G.guide.i === 1 && !G.save.guides.note && Speech.last.text === GUIDES.note[1].text");
     await tap(t, 'guide-speak');
     await tap(t, 'guide-next');
-    await t.check('알겠어요 → 닫히고 저장', `!G.guide && ${saved}.note === true`);
+    await t.check('알겠어요 → 저장, 이어서 기분 안내', `G.guide.id === 'mood' && ${saved}.note === true`);
+    await sleep(1800);
+    await t.shot(tag + 'mood', '기분 안내');
+    await tap(t, 'guide-next');
+    await t.check('기분 안내도 닫힘', `!G.guide && ${saved}.mood === true`);
     await tap(t, 'note-open');
     await tap(t, 'note-close');
     await t.check('코디 안내', "G.guide.id === 'dress'");

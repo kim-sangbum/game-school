@@ -7,7 +7,7 @@
  *  - hop(사방치기): 돌이 있는 칸을 건너뛰고 숫자 차례로 누른다.
  *  - bubble(비눗방울): 떠오르는 방울을 터뜨린다. 큰 방울은 작은 방울로 나뉜다.
  *  - bag(콩주머니): 던질 곳까지 끌거나 눌러서 놓으면 그 자리로 날아간다.
- * 모두 30초이고 실패해도 벌칙이 없다. 성공(count)이 per번 될 때마다 별 +1(최대 5).
+ * 모두 30초이고 실패해도 벌칙이 없다. 성공(count)이 per번 될 때마다 1점(최대 5).
  */
 const RC_FLOOR = 575; // 발이 닿는 바닥 y
 const RC_MAX_STARS = 5;
@@ -73,7 +73,7 @@ const LessonRecess = {
     this.recessPop(text, x, y);
     if (this.count % this.game.per === 0 && this.recessStars < RC_MAX_STARS) {
       this.recessStars++;
-      addStar(x, y);
+      addPoint(x, y);
     } else Sfx.tone(480 + (this.count % 8) * 45, 0.12, 'triangle', 0.1);
   },
   recessMiss(line) {

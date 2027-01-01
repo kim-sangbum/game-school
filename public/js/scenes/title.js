@@ -20,7 +20,7 @@ Scenes.TITLE = {
     D.text('두근두근 1학년', 640, 86 + bounce, { size: 92, color: '#ffffff', outline: '#1d6fa5' });
     D.text('미리 해 보는 학교 하루', 470, 172, { size: 38, color: '#1d3557', outline: '#ffffff' });
     D.rr(760, 140, 460, 60, 30, 'rgba(255,255,255,0.85)');
-    D.text(`${Day.weekLabel(sv.day)} · ${sv.day}일째 ${Day.weekdayName(sv.day)} ${Day.weatherInfo(sv.day).icon} · ⭐ ${sv.totalStars}`, 990, 172, { size: 28, color: '#1d3557' });
+    D.text(`${Day.weekLabel(sv.day)} · ${sv.day}일째 ${Day.weekdayName(sv.day)} ${Day.weatherInfo(sv.day).icon} · ${sv.points}점`, 990, 172, { size: 28, color: '#1d3557' });
     D.button({ id: 'name', x: 760, y: 230, w: 460, h: 96, label: `✏️ 내 이름: ${sv.avatar.name}`, size: 36, onTap: () => openNameModal('name') });
     D.button({ id: 'buddy', x: 760, y: 342, w: 460, h: 96, label: `🐶 짝꿍: ${sv.avatar.buddy}`, size: 36, onTap: () => openNameModal('buddy') });
     D.button({ id: 'go', x: 760, y: 470, w: 460, h: 120, label: '🎒 학교 가기', fill: '#ff9f1c', color: '#ffffff', size: 50, onTap: startDay });
@@ -56,7 +56,7 @@ Scenes.TITLE = {
 
 function startDay() {
   Sfx.init();
-  G.stars = 0;
+  G.hits = 0;
   G.dayLog = { bonus: false, crossings: 0, route: null };
   const sv = G.save;
   if (sv.doneDay === sv.day) goto('GAME_OVER', { already: true });

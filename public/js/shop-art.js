@@ -487,12 +487,6 @@ function drawCoin(x, y, r) {
   D.circle(x, y, r * 0.72, null, '#fff3bf', r * 0.1);
   D.text('P', x, y + r * 0.08, { size: r * 1.1, weight: 900, color: '#d9480f' });
 }
-/** 모은 포인트 칸 */
-function drawPointBox(x, y, w = 200, h = 80) {
-  D.rr(x, y, w, h, 22, 'rgba(255,255,255,0.95)', '#2b2d42', 3);
-  drawCoin(x + 42, y + h / 2, 24);
-  D.text(`${G.save.points}점`, x + 42 + (w - 42) / 2 + 6, y + h / 2 + 2, { size: 34 });
-}
 /** 포인트를 받는다: 저장하고 (x, y)에서 「+10」이 떠오른다 */
 function addPoints(n, x, y) {
   G.save.points += n;

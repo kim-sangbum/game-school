@@ -583,7 +583,7 @@ function makeKoreanQuiz(level) {
   const pool = KOREAN.dictation[level].filter((parts) => Speech.has(text(parts)) || Voice.hasKorean());
   if (pool.length < 2) {
     const b = batchim(4);
-    return [b[0], b[1], ...spacing, b[2], b[3]];
+    return Writing.korean([b[0], b[1], ...spacing, b[2], b[3]], level);
   }
   const b = batchim(2);
   // 받침 문제의 낱말이 든 문장은 되도록 피해 답이 미리 보이지 않게 한다 (새 문장이 모자라면 그냥 낸다)
@@ -594,5 +594,5 @@ function makeKoreanQuiz(level) {
     const cards = U.shuffle([...parts.map((w, i) => ({ w, order: i })), ...dictationTraps(parts, level).map((w) => ({ w, order: -1 }))]);
     return { type: 'dictation', ask: LINES.ask.dictation, parts, cards, join: level === 1 ? '' : ' ', say: text(parts), tip: LINES.tip.dictation, tipVoice: [text(parts), LINES.tip.dictation] };
   });
-  return [...b, ...spacing, ...dictation];
+  return Writing.korean([...b, ...spacing, ...dictation], level); // 2문제는 손으로 쓴다 (write.js)
 }

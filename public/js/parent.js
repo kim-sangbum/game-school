@@ -71,7 +71,7 @@ const Backup = {
       Gallery.setWall(art.wallArt);
     }
     G.save = save;
-    G.stars = 0;
+    G.hits = 0;
     Store.persist();
     goto('TITLE');
   },
@@ -131,7 +131,7 @@ const ParentPage = {
     const sv = G.save;
     this.show(
       this.el('h2', '', '부모님 화면'),
-      this.el('p', '', `${sv.avatar.name} · ${Day.weekLabel(sv.day)}, ${sv.day}일째 · ⭐ ${sv.totalStars}개 · 스티커 ${sv.stickers.length}장 · 포인트 ${sv.points}점`),
+      this.el('p', '', `${sv.avatar.name} · ${Day.weekLabel(sv.day)}, ${sv.day}일째 · 스티커 ${sv.stickers.length}장 · 포인트 ${sv.points}점`),
       ...this.results(),
       ...this.missed(),
       ...this.backup(message),
@@ -201,7 +201,7 @@ const ParentPage = {
     ];
   },
   confirm(save, question, keepUndo, art) {
-    const line = (label, s) => this.el('p', '', this.el('b', '', label + ' '), `${s.avatar.name} · ${s.day}일째 · ⭐ ${s.totalStars}개 · 스티커 ${s.stickers.length}장`);
+    const line = (label, s) => this.el('p', '', this.el('b', '', label + ' '), `${s.avatar.name} · ${s.day}일째 · 포인트 ${s.points}점 · 스티커 ${s.stickers.length}장`);
     this.show(this.el('h2', '', question), line('지금', G.save), line('바꾼 뒤', save), this.el('div', 'parent-row',
       this.button('네, 바꿀게요', 'primary', () => {
         Backup.apply(save, keepUndo, art);

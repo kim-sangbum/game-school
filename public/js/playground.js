@@ -56,6 +56,7 @@ const Playground = {
   rideWalls: () => Object.values(RIDES).flatMap((R) => R.walls),
 
   initRides() {
+    this.ridden = new Set(); // 이번에 타 본 것 (처음 타면 기분이 더 좋아진다)
     this.ride = null; // 타는 중인 놀이기구 { id, t, free }
     this.rideLock = null; // 방금 내린 놀이기구 (조금 떨어지면 다시 탈 수 있다)
     this.rideK = 0; // 타는 동안 카메라를 가까이 (0~1)
@@ -236,6 +237,8 @@ const Playground = {
       r.said = true;
       this.speakBuddy(LINES.ride[R.say || r.kind], true);
       Sfx.good();
+      Mood.add(this.ridden.has(r.id) ? MOOD.again : MOOD.ride);
+      this.ridden.add(r.id);
     }
     if (r.t >= R.time) this.endRide(false);
   },

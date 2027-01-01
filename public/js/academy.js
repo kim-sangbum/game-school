@@ -23,7 +23,6 @@ const Academy = {
     const A = ACADEMIES[id];
     D.rr(560, 12, 340, 80, 22, 'rgba(255,255,255,0.95)', A.color, 4);
     D.text(`${A.icon} ${text || A.name}`, 730, 54, { size: 32 });
-    drawPointBox(912, 12, 248);
   },
 };
 

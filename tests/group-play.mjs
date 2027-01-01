@@ -4,7 +4,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function doSeq(t, io, { checks, tag }) {
   const key = (await t.js("G.scene.slot.game === 'music'")) ? 'bar-' : 'move-';
-  const stars0 = await t.js('G.stars');
+  const stars0 = await t.js('G.hits');
   const ready = () => t.waitFor("G.scene.seqMode === 'input'", { timeout: 20000 });
   if (checks) {
     await t.check(`${tag}: 문제 3개, 난이도에 맞는 길이`, 'G.scene.rounds.length === 3 && G.scene.rounds.every(r => r.length === G.scene.diff + 2)');
@@ -15,7 +15,7 @@ async function doSeq(t, io, { checks, tag }) {
     for (let n = 1; n <= 2; n++) {
       await ready();
       await io.tapButton(t, key + (await t.js('(G.scene.rounds[0][0] + 1) % 5')));
-      await t.check(`${tag}: ${n}번째 오답 → 별 그대로, 시범 다시`, `G.stars === ${stars0} && G.scene.seqMode === 'demo' && G.scene.wrongStreak === ${n}`);
+      await t.check(`${tag}: ${n}번째 오답 → 점수 그대로, 시범 다시`, `G.hits === ${stars0} && G.scene.seqMode === 'demo' && G.scene.wrongStreak === ${n}`);
     }
     await ready();
     await t.check(`${tag}: 2번 틀리면 힌트`, "G.scene.msg.includes('반짝')");
@@ -25,13 +25,13 @@ async function doSeq(t, io, { checks, tag }) {
   for (let r = 0; r < 3; r++) {
     await t.waitFor(`G.scene.ri === ${r} && G.scene.seqMode === 'input'`, { timeout: 20000 });
     for (const i of await t.js(`G.scene.rounds[${r}]`)) await io.tapButton(t, key + i);
-    await t.check(`${tag}: ${r + 1}번 문제 맞힘 → 별 +1`, `G.stars === ${stars0} + ${r + 1}`);
+    await t.check(`${tag}: ${r + 1}번 문제 맞힘 → 점수 +1`, `G.hits === ${stars0} + ${r + 1}`);
   }
   return 3;
 }
 
 async function doTidy(t, io, { checks, tag }) {
-  const stars0 = await t.js('G.stars');
+  const stars0 = await t.js('G.hits');
   const n = await t.js('G.scene.foods.length');
   const item = (i) => t.js(`(() => { const f = G.scene.foods[${i}]; return { x: f.x + 60, y: f.y + 60 }; })()`);
   const basket = (i, op) => t.js(`(() => { const c = G.scene.cells.find(c => c.cat ${op} G.scene.foods[${i}].cat); return { x: c.x + c.w / 2, y: c.y + c.h / 2 }; })()`);
@@ -39,7 +39,7 @@ async function doTidy(t, io, { checks, tag }) {
     await t.check(`${tag}: 물건·바구니 수`, 'G.scene.foods.length === [4, 6, 8][G.scene.diff - 1] && G.scene.cells.length === [2, 3, 3][G.scene.diff - 1]');
     for (let k = 1; k <= 2; k++) {
       await io.dragL(t, await item(0), await basket(0, '!=='));
-      await t.check(`${tag}: 틀린 바구니 ${k}번 → 제자리, 별 그대로`, `G.stars === ${stars0} && !G.scene.foods[0].placed && G.scene.foods[0].x === G.scene.foods[0].hx && G.scene.foods[0].wrong === ${k}`);
+      await t.check(`${tag}: 틀린 바구니 ${k}번 → 제자리, 점수 그대로`, `G.hits === ${stars0} && !G.scene.foods[0].placed && G.scene.foods[0].x === G.scene.foods[0].hx && G.scene.foods[0].wrong === ${k}`);
       await sleep(400);
     }
     await t.check(`${tag}: 2번 틀리면 힌트`, "G.scene.msg.includes('반짝')");
@@ -48,7 +48,7 @@ async function doTidy(t, io, { checks, tag }) {
   for (let i = 0; i < n; i++) {
     if (checks && i === n - 1) await t.shot(`${tag}-almost`, `${tag} 거의 끝`);
     await io.dragL(t, await item(i), await basket(i, '==='));
-    await t.check(`${tag}: ${i + 1}번째 물건 → 별 +1`, `G.scene.foods[${i}].placed && G.stars === ${stars0} + ${i + 1}`);
+    await t.check(`${tag}: ${i + 1}번째 물건 → 점수 +1`, `G.scene.foods[${i}].placed && G.hits === ${stars0} + ${i + 1}`);
   }
   return n;
 }
@@ -76,7 +76,7 @@ async function doCare(t, io, { checks, tag }) {
 
 /** 미술: 아무것도 안 하고 누르기 → 도구·색 고르기 → 칠하기 → 되돌리기 → 완성 (별 5개, 우리 작품) */
 async function doArt(t, io, { checks, tag }) {
-  const stars0 = await t.js('G.stars');
+  const stars0 = await t.js('G.hits');
   const works = await t.js('Gallery.all().length');
   const mode = await t.js('G.scene.game.mode');
   if (checks) {
@@ -107,13 +107,13 @@ async function doArt(t, io, { checks, tag }) {
   await io.dragL(t, { x: 700, y: 560 }, { x: 800, y: 560 });
   if (checks) await t.shot(`${tag}-painted`, `${tag} 칠한 뒤`);
   await io.tapButton(t, 'paint-done');
-  await t.check(`${tag}: 별 +5, 우리 작품에 걸림`, `G.stars === ${stars0} + 5 && Gallery.all().length === ${Math.min(24, works + 1)} && Gallery.all().slice(-1)[0].title === G.scene.game.page.name`);
+  await t.check(`${tag}: 점수 +5, 우리 작품에 걸림`, `G.hits === ${stars0} + 5 && Gallery.all().length === ${Math.min(24, works + 1)} && Gallery.all().slice(-1)[0].title === G.scene.game.page.name`);
   return 5;
 }
 
 /** 특별한 날: 고르기 (입학식·과학·안전) */
 async function doSpecialQuiz(t, io, { checks, tag }) {
-  const stars0 = await t.js('G.stars');
+  const stars0 = await t.js('G.hits');
   for (let i = 0; i < 5; i++) {
     await t.waitFor(`G.scene.qi === ${i} && !G.scene.solved`);
     const a = await t.js('G.scene.quiz[G.scene.qi].answer');
@@ -122,11 +122,11 @@ async function doSpecialQuiz(t, io, { checks, tag }) {
         await io.tapButton(t, 'opt-' + ((a + 1) % 3));
         await sleep(400);
       }
-      await t.check(`${tag}: 오답 2번 → 별 그대로 + 힌트`, `G.stars === ${stars0} && G.scene.wrongStreak === 2 && G.scene.msg === LINES.hint`);
+      await t.check(`${tag}: 오답 2번 → 점수 그대로 + 힌트`, `G.hits === ${stars0} && G.scene.wrongStreak === 2 && G.scene.msg === LINES.hint`);
     }
     if (checks && i < 2) await t.shot(`${tag}-q${i + 1}`, `${tag} ${i + 1}번`);
     await io.tapButton(t, 'opt-' + a);
-    await t.check(`${tag}: ${i + 1}번 정답 → 별 +1, 설명 음성`, `G.scene.solved && G.stars === ${stars0} + ${i + 1} && Speech.has(G.scene.quiz[${i}].tip) && Speech.has(G.scene.quiz[${i}].ask)`);
+    await t.check(`${tag}: ${i + 1}번 정답 → 점수 +1, 설명 음성`, `G.scene.solved && G.hits === ${stars0} + ${i + 1} && Speech.has(G.scene.quiz[${i}].tip) && Speech.has(G.scene.quiz[${i}].ask)`);
     if (checks && i === 0) await t.shot(`${tag}-solved`, `${tag} 정답`);
     await io.tapButton(t, 'quiz-next');
   }
@@ -134,7 +134,7 @@ async function doSpecialQuiz(t, io, { checks, tag }) {
 }
 /** 특별한 날: 톡톡 누르기 (생일 촛불·보물찾기·박) */
 async function doSpots(t, io, { checks, tag }) {
-  const stars0 = await t.js('G.stars');
+  const stars0 = await t.js('G.hits');
   const spots = await t.js('G.scene.spots');
   if (checks) await t.shot(`${tag}-start`, `${tag} 시작`);
   const order = spots.map((s, i) => i).sort((a, b) => !!spots[a].prize - !!spots[b].prize); // 빈 나무부터
@@ -142,7 +142,7 @@ async function doSpots(t, io, { checks, tag }) {
   for (const i of order) {
     for (let n = 0; n < spots[i].need; n++) await io.clickL(t, spots[i].x, spots[i].y);
     if (spots[i].prize) stars++;
-    await t.check(`${tag}: ${i + 1}번 ${spots[i].prize ? '→ 별 +1' : '빈 나무 → 별 그대로'}`, `G.scene.spots[${i}].hits === ${spots[i].need} && G.stars === ${stars0} + ${stars}`);
+    await t.check(`${tag}: ${i + 1}번 ${spots[i].prize ? '→ 점수 +1' : '빈 나무 → 점수 그대로'}`, `G.scene.spots[${i}].hits === ${spots[i].need} && G.hits === ${stars0} + ${stars}`);
     if (checks && stars === 2 && spots[i].prize) await t.shot(`${tag}-mid`, `${tag} 중간`);
   }
   await sleep(700);
@@ -151,7 +151,7 @@ async function doSpots(t, io, { checks, tag }) {
 }
 /** 특별한 날: 풍선·물놀이 장난감 잡기 (30초) */
 async function doCatch(t, io, { checks, tag }) {
-  const stars0 = await t.js('G.stars');
+  const stars0 = await t.js('G.hits');
   let shot = !checks;
   while (await t.js("G.scene.phase === 'play'")) {
     const b = await t.js('(() => { const b = (G.scene.balls || []).filter(b => b.x > 80 && b.x < 1150 && b.y > 180 && b.y < 570)[0]; return b ? { x: b.x + b.vx * 0.05, y: b.y + b.vy * 0.05, n: G.scene.caught } : null; })()');
@@ -166,16 +166,16 @@ async function doCatch(t, io, { checks, tag }) {
     }
     await io.clickL(t, b.x, b.y);
   }
-  await t.check(`${tag}: 움직이는 것을 잡아 별을 받음 (최대 5)`, `G.scene.caught >= 6 && G.stars - ${stars0} === Math.min(5, Math.floor(G.scene.caught / 3))`);
-  return t.js(`G.stars - ${stars0}`);
+  await t.check(`${tag}: 움직이는 것을 잡아 별을 받음 (최대 5)`, `G.scene.caught >= 6 && G.hits - ${stars0} === Math.min(5, Math.floor(G.scene.caught / 3))`);
+  return t.js(`G.hits - ${stars0}`);
 }
 async function doShelf(t, io, { checks, tag }) {
-  const stars0 = await t.js('G.stars');
+  const stars0 = await t.js('G.hits');
   if (checks) await t.shot(`${tag}-start`, `${tag} 시작`);
   for (let i = 0; i < 8; i++) {
     const p = await t.js(`(() => { const f = G.scene.foods[${i}], c = G.scene.cells.find(c => c.cat === f.cat); return { a: { x: f.x + 60, y: f.y + 60 }, b: { x: c.x + c.w / 2, y: c.y + c.h / 2 } }; })()`);
     await io.dragL(t, p.a, p.b);
-    await t.check(`${tag}: ${i + 1}번째 책 → 별 +1`, `G.scene.foods[${i}].placed && G.stars === ${stars0} + ${i + 1}`);
+    await t.check(`${tag}: ${i + 1}번째 책 → 점수 +1`, `G.scene.foods[${i}].placed && G.hits === ${stars0} + ${i + 1}`);
     if (checks && i === 5) await t.shot(`${tag}-mid`, `${tag} 중간`);
   }
   return 8;
@@ -199,7 +199,7 @@ async function press(t, x, y) {
 }
 /** 중간놀이 6가지: 30초 동안 실제로 놀고, 성공한 횟수만큼 별을 받는지 본다 */
 async function doRecess(t, io, { checks, tag }) {
-  const stars0 = await t.js('G.stars');
+  const stars0 = await t.js('G.hits');
   const playing = () => t.js("G.scene.phase === 'play'");
   const kind = await t.js('G.scene.game.kind');
   const step = {
@@ -246,8 +246,8 @@ async function doRecess(t, io, { checks, tag }) {
   }
   const n = await t.js('G.scene.count');
   const min = { ball: 6, rope: 6, statue: 3, hop: 15, bubble: 12, bag: 6 }[kind];
-  await t.check(`${tag}: ${n}번 성공 (${min}번 이상), 정한 횟수마다 별 +1 (최대 5)`, `G.scene.count >= ${min} && G.stars - ${stars0} === Math.min(5, Math.floor(G.scene.count / G.scene.game.per))`);
-  return t.js(`G.stars - ${stars0}`);
+  await t.check(`${tag}: ${n}번 성공 (${min}번 이상), 정한 횟수마다 점수 +1 (최대 5)`, `G.scene.count >= ${min} && G.hits - ${stars0} === Math.min(5, Math.floor(G.scene.count / G.scene.game.per))`);
+  return t.js(`G.hits - ${stars0}`);
 }
 
 const PLAY = {
@@ -264,12 +264,12 @@ export async function doGroup(t, io, { checks = true, tag = null } = {}) {
   const game = await t.js('G.scene.slot.game');
   const name = tag || game;
   if (checks) await t.shot(`${name}-intro`, `${name} 시작 카드`);
-  const stars0 = await t.js('G.stars');
+  const stars0 = await t.js('G.hits');
   const stickers0 = await t.js('G.save.stickers.length');
   await io.tapButton(t, 'lesson-start');
   await t.waitFor("G.scene.phase === 'play'");
   await t.check(`${name}: 안내 말이 미리 만든 음성`, "Speech.last && Speech.last.src.startsWith('audio/lines/') && Speech.last.text === G.scene.msg");
   const gained = await PLAY[game](t, io, { checks, tag: name });
   await t.waitFor("G.scene.phase === 'result'", { timeout: 8000 });
-  await t.check(`${name}: 끝 → 별 +${gained}, 스티커 1장, 진행 기록`, `G.stars === ${stars0} + ${gained} && G.save.stickers.length === ${stickers0} + 1 && G.save.todayPeriod === G.scene.index + 1`);
+  await t.check(`${name}: 끝 → 점수 +${gained}, 스티커 1장, 진행 기록`, `G.hits === ${stars0} + ${gained} && G.save.stickers.length === ${stickers0} + 1 && G.save.todayPeriod === G.scene.index + 1`);
 }

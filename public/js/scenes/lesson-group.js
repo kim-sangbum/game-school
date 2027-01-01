@@ -1,10 +1,10 @@
 'use strict';
 /*
  * LESSON의 3·4교시 활동 (LESSON에 섞어 쓴다). 데이터는 js/data/group.js.
- *  - music(음악)·drama(연극) = 순서형: 시범(demo) → 따라 하기(input) → 맞음(clear), 3문제, 맞힐 때마다 별 +1.
+ *  - music(음악)·drama(연극) = 순서형: 시범(demo) → 따라 하기(input) → 맞음(clear), 3문제, 맞힐 때마다 1점.
  *    틀리면 시범을 다시 보여 주고 처음부터. 같은 문제를 2번 이어 틀리면 다음에 누를 것이 반짝인다.
  *  - tidy(교실 정리) = 드래그형: 끌기·판정은 급식(lesson-play.js의 grabFood/dropFood)과 같이 쓴다.
- *  - care(돌봄) = 행동형: 화분 물 3번 + 햄스터 먹이 3번 → 별 +3, 화분(save.plantStage)이 한 단계 자란다.
+ *  - care(돌봄) = 행동형: 화분 물 3번 + 햄스터 먹이 3번 → 3점, 화분(save.plantStage)이 한 단계 자란다.
  *  - paint(미술) = 밑그림 색칠·반쪽 그림·자유 그리기. 종이와 도구는 js/paint.js, 오늘의 그림은 data/art-pages.js의 makeArt.
  */
 const SEQ_STEP = { music: 0.65, drama: 1.8 }; // 시범 한 음·한 동작 간격(초)
@@ -40,7 +40,7 @@ const LessonGroup = {
     PaintDesk.render();
     D.button({ id: 'paint-done', x: 1000, y: 612, w: 264, h: 96, label: '다 했어요!', fill: '#06d6a0', color: '#ffffff', size: 38, onTap: () => this.donePaint() });
   },
-  /** 정답은 없다: 조금이라도 칠했으면 별 5개, 그림은 「우리 작품」에 걸린다 */
+  /** 정답은 없다: 조금이라도 칠했으면 5점, 그림은 「우리 작품」에 걸린다 */
   donePaint() {
     if (!Paint.touched) {
       this.msg = LINES.art.empty;
@@ -51,7 +51,7 @@ const LessonGroup = {
     Gallery.add(this.game.page.name, Paint.toImage());
     this.artwork = Gallery.all()[Gallery.all().length - 1];
     Paint.close();
-    for (let i = 0; i < 5; i++) addStar(440 + i * 100, 330);
+    for (let i = 0; i < 5; i++) addPoint(440 + i * 100, 330);
     this.finish(LINES.art.done);
   },
 
@@ -132,7 +132,7 @@ const LessonGroup = {
       this.seqMode = 'clear';
       this.clearT = 2;
       this.msg = LINES.seqGood;
-      addStar(x, y);
+      addPoint(x, y);
     }
   },
   /** 위쪽 진행 표시: 문제 3개 점, 따라 한 칸, 다시 보기 */
@@ -285,7 +285,7 @@ const LessonGroup = {
     this.growT = 3.4;
     this.msg = before === 4 ? LINES.bloomed : LINES.grow[this.stage - 1];
     this.sayOnce(this.msg);
-    for (const x of [430, 640, 850]) addStar(x, 330); // addStar가 저장도 한다
+    for (const x of [430, 640, 850]) addPoint(x, 330); // addStar가 저장도 한다
   },
   renderCare() {
     D.rr(180, 540, 920, 40, 14, '#b08968', '#7f5539', 4); // 탁자

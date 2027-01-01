@@ -3,7 +3,7 @@
  * LESSON (수업, 2D 화면): 학교(SCHOOL)에서 장소 문에 들어오면 열린다. 3D는 쓰지 않는다.
  * 흐름: 시작 카드 → 활동 → 결과(별·스티커) → 같은 교실에서 이어지면 쉬는 시간 카드 → 다음 수업,
  *       장소가 바뀌면 SCHOOL로 돌아가 다음 장소를 안내한다.
- * 활동 종류(kind): quiz(국어·수학, 문제 5개) | paint(미술) | 중간놀이 6가지(lesson-recess.js) | recess(풍선·장난감 잡기) | lunch(급식 식판 담기)
+ * 활동 종류(kind): quiz(국어·수학, 문제 5개) | paint(미술) | 중간놀이 6가지(lesson-recess.js) | recess(풍선·장난감 잡기) | lunch(급식 담기·먹기, lesson-lunch.js)
  *   방과후 영어도 quiz이고, 종례 화면에서 { slot }으로 바로 들어와 마치면 GAME_OVER(하교)로 간다.
  *   | music·drama(시범 보고 따라 하기) | tidy(교실 정리) | care(돌봄). 연결표는 LESSON_KINDS.
  */
@@ -41,7 +41,7 @@ const LESSON_GAMES = {
   'math-calc': { kind: 'quiz', title: '수학 — 계산', sub: '덧셈·뺄셈을 해요', make: () => makeMathQuiz('calc', Day.level(G.save.day)) },
   'math-clock': { kind: 'quiz', title: '수학 — 시계 보기', sub: '바늘 시계를 읽어요', make: () => makeMathQuiz('clock', Day.level(G.save.day)) },
   'math-shape': { kind: 'quiz', title: '수학 — 모양', sub: '○ △ □ 모양을 찾아요', make: () => makeMathQuiz('shape', Day.level(G.save.day)) },
-  lunch: { kind: 'lunch', title: '점심 — 급식 담기', sub: LINES.ask.lunch },
+  lunch: { kind: 'lunch', title: '점심 — 급식', sub: LINES.ask.lunch }, // 시작 카드에는 오늘의 메뉴(enter),
   music: { kind: 'music', title: '음악 — 실로폰', sub: '듣고 똑같이 쳐 봐요', make: makeMelodies },
   tidy: { kind: 'tidy', title: '바른 생활 — 교실 정리', sub: LINES.ask.tidy },
   care: { kind: 'care', title: '슬기로운 생활 — 돌봄', sub: LINES.ask.care },
@@ -53,9 +53,9 @@ const LESSON_GAMES = {
 };
 /** 활동 종류별 함수 이름 (lesson.js, lesson-play.js, lesson-group.js에 있다) */
 const LESSON_KINDS = {
-  quiz: { start: 'askQuestion', render: 'renderQuiz' },
+  quiz: { start: 'askQuestion', update: 'padUpdate', render: 'renderQuiz', down: 'padDown', move: 'padMove', up: 'padUp' },
   recess: { start: 'startRecess', update: 'updateRecess', render: 'renderRecess', down: 'tapBall' },
-  lunch: { start: 'startLunch', update: 'updateLunch', render: 'renderLunch', down: 'grabFood', move: 'dragFood', up: 'dropFood' },
+  lunch: { start: 'startLunch', update: 'updateLunch', render: 'renderLunch', down: 'lunchDown', move: 'lunchMove', up: 'lunchUp' },
   tidy: { start: 'startTidy', update: 'updateLunch', render: 'renderTidy', down: 'grabFood', move: 'dragFood', up: 'dropFood' },
   music: { start: 'startSeq', update: 'updateSeq', render: 'renderMusic' },
   drama: { start: 'startSeq', update: 'updateSeq', render: 'renderDrama' },
@@ -150,9 +150,11 @@ function drawClock(cx, cy, r, h, m) {
 
 Scenes.LESSON = {
   ...LessonPlay,
+  ...LessonLunch,
   ...LessonGroup,
   ...LessonSpecial,
   ...LessonRecess,
+  ...LessonWrite,
   pausable: true,
 
   enter(arg = {}) {
@@ -163,14 +165,19 @@ Scenes.LESSON = {
     Fresh.begin();
     this.artwork = null; // 방금 그린 그림 (결과 카드)
     if (this.game.kind === 'paint') this.game = { ...this.game, ...makeArt(G.save.day) };
+    if (this.game.kind === 'lunch') {
+      const menu = Menu.of(G.save.day);
+      this.game = { ...this.game, title: menu[0].feast ? '오늘은 특식!' : '오늘의 메뉴', menu: menu.map((f) => f.name).join(', ') };
+    }
     this.t = 0;
-    this.stars0 = G.stars;
+    this.points0 = G.dayLog.points || 0;
     this.sticker = null;
     this.mistakes = 0;
     this.wrongStreak = 0;
     this.said = new Set(); // 이번 수업에서 이미 읽어 준 말 (sayOnce)
     this.missN = 0; // 지금 문제를 틀린 횟수 (2번부터 선생님 힌트)
     this.shake = -1;
+    this.pad = null; // 손으로 쓰는 문제의 칸 (js/write.js)
     this.phase = 'intro'; // intro → play → result → (break)
     this.msg = LINES.intro(this.slot);
     if (this.game.kind === 'quiz') {
@@ -205,6 +212,8 @@ Scenes.LESSON = {
     else go(); // 방학식은 안내가 없다
   },
   guideId() {
+    if (this.game.kind === 'lunch' && this.phase === 'play' && this.meal !== 'pack') return 'lunch-eat';
+    if (this.pad && this.phase === 'play') return 'write';
     return GUIDES[this.slot.game] && (this.phase === 'intro' || this.phase === 'play') ? this.slot.game : null;
   },
   /** 활동 중이면 지금 활동의 함수(start/update/render/down/move/up)를 부른다 */
@@ -221,8 +230,13 @@ Scenes.LESSON = {
     this.wrongStreak = 0;
     this.missN = 0;
     this.msg = q.ask;
-    if (q.type === 'dictation') this.dictate();
-    else this.sayOnce(...(q.voice || [q.ask]));
+    this.pad = q.write ? this.makePad(q) : null;
+    const read = () => {
+      if (q.type === 'dictation' && !q.write) this.dictate();
+      else this.sayOnce(...(q.voice || [q.ask]));
+    };
+    if (q.write) Guide.first('write', read);
+    else read();
   },
   /** 받아쓰기 불러 주기: 미리 만든 음성 파일, 없으면 기기 음성 */
   dictate(slow = false) {
@@ -231,14 +245,15 @@ Scenes.LESSON = {
   },
   correct(x, y) {
     const q = this.quiz[this.qi];
-    LearnLog.right(this.slot.game, q, !this.missed);
-    addStar(x, y);
+    // 흐린 답을 따라 쓴 것은 (글씨를 못 알아본 탓일 수 있어) 정답률에 넣지 않는다
+    if (this.missed || !this.pad || this.pad.tries < 2) LearnLog.right(this.slot.game, q, !this.missed);
+    addPoint(x, y);
     this.solved = true;
     this.wrongStreak = 0;
     this.msg = U.shuffle(['딩동댕! 맞았어요', '정답이에요!', '잘했어요!'])[0];
     this.sayOnce(...(q.tipVoice || [LINES.correct(q)]));
   },
-  wrong(i, hintMsg = LINES.hint, wrongMsg = LINES.wrong) {
+  wrong(i, hintMsg = LINES.hint, wrongMsg = LINES.wrong, wrote) {
     this.shake = 0.35;
     this.shakeI = i;
     this.wrongStreak++;
@@ -246,7 +261,7 @@ Scenes.LESSON = {
     this.mistakes++;
     if (!this.missed) {
       const q = this.quiz[this.qi];
-      LearnLog.wrong(this.slot.game, q, q.options ? q.options[i] : q.cards[i].w);
+      LearnLog.wrong(this.slot.game, q, wrote ? wrote : q.options ? q.options[i] : q.cards[i].w);
     }
     this.missed = true;
     Sfx.bad();
@@ -282,6 +297,7 @@ Scenes.LESSON = {
   /** 활동 끝: 스티커 1장, 진행 기록 */
   finish(msg) {
     this.phase = 'result';
+    if (this.slot.id === 'recess') Mood.add(6 + Math.min(14, (this.recessStars || 0) * 2)); // 신나게 놀았다
     LearnLog.finish(this.slot.game);
     if (G.replay) {
       // 지나간 날 다시 하기: 진행은 그대로, 스티커는 아직 없는 기념 스티커만
@@ -345,7 +361,9 @@ Scenes.LESSON = {
   onPause() {
     if (this.drag) this.cancelDrag();
     if (this.game.kind === 'paint' && this.phase === 'play') PaintDesk.stop();
+    if (this.game.kind === 'lunch' && this.phase === 'play') this.lunchRelease();
     this.hold = this.aim = null;
+    if (this.pad) this.pad.pen = null;
   },
 
   // ───────── 그리기 ─────────
@@ -374,7 +392,7 @@ Scenes.LESSON = {
     }
     if (kind === 'tidy' || kind === 'lunch') {
       const f = this.foods.find((x) => !x.placed && x.wrong >= 2);
-      return f ? TeacherHint.sort(f, this.cells.find((c) => c.cat === f.cat).label, this.game.unit || (kind === 'tidy' ? '바구니' : '칸')) : null;
+      return f ? TeacherHint.sort(f.feast ? { ...f, cat: 'feast' } : f, this.cells.find((c) => c.cat === f.cat).label, this.game.unit || (kind === 'tidy' ? '바구니' : '칸')) : null;
     }
     if (kind === 'music' || kind === 'drama') {
       if (this.missN < 2 || this.seqMode === 'clear') return null;
@@ -389,15 +407,16 @@ Scenes.LESSON = {
     if (!text) return;
     const quiz = this.game.kind === 'quiz';
     const type = quiz && this.quiz[this.qi].type;
-    const maxW = quiz ? 760 : 268;
+    const pad = quiz && !!this.pad; // 쓰는 칸이 오른쪽에 있으면 왼쪽 아래에
+    const maxW = pad ? 430 : quiz ? 760 : 268;
     let size = quiz ? 28 : 24;
     ctx.font = D.font(size);
-    while (quiz && size > 22 && ctx.measureText(text).width > maxW) ctx.font = D.font(--size);
+    while (quiz && !pad && size > 22 && ctx.measureText(text).width > maxW) ctx.font = D.font(--size);
     const lines = this.splitLines(text, maxW);
     const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 44;
     const h = lines.length * size * 1.3 + 22;
-    const cy = !quiz ? 656 : { spacing: 506, dictation: 353, english: 391 }[type] || 386;
-    const x = quiz ? 640 - w / 2 + 36 : 946;
+    const cy = pad ? 510 : !quiz ? 656 : { spacing: 506, dictation: 353, english: 391 }[type] || 386;
+    const x = pad ? 362 - w / 2 + 30 : quiz ? 640 - w / 2 + 36 : 946;
     D.emoji('👩‍🏫', x - 48, cy, 70);
     D.rr(x, cy - h / 2, w, h, 22, '#fff9db', '#f59f00', 4);
     ctx.fillStyle = '#fff9db';
@@ -421,7 +440,8 @@ Scenes.LESSON = {
     this.card(290, 130, 700, 440);
     D.emoji(this.slot.icon || LESSON_ICONS[this.slot.game] || '👩‍🏫', 640, 240, 120);
     D.text(this.game.title, 640, 360, { size: 44 });
-    D.text(this.game.sub, 640, 420, { size: 30, color: '#495057' });
+    if (this.game.menu) this.wrapText(this.game.menu, 640, 416, 640, 27, '#495057');
+    else D.text(this.game.sub, 640, 420, { size: 30, color: '#495057' });
     D.button({ id: 'lesson-start', x: 470, y: 460, w: 340, h: 96, label: '시작! ▶', fill: '#ff9f1c', color: '#ffffff', size: 40, onTap: () => this.start() });
   },
 
@@ -429,18 +449,24 @@ Scenes.LESSON = {
     const q = this.quiz[this.qi];
     // 진행 점 (칠판 왼쪽 위)
     for (let i = 0; i < this.quiz.length; i++) D.circle(236 + i * 34, 100, 11, i < this.qi || (i === this.qi && this.solved) ? '#06d6a0' : i === this.qi ? '#ff9f1c' : '#ffffff', '#2b2d42', 2);
-    if (q.type === 'batchim') this.renderBatchim(q);
+    if (q.write) this.renderWrite(q);
+    else if (q.type === 'batchim') this.renderBatchim(q);
     else if (q.type === 'spacing') this.renderSpacing(q);
     else if (q.type === 'dictation') this.renderDictation(q);
     else if (q.type === 'english') this.renderEnglish(q);
     else if (q.type === 'special') this.renderSpecialQuiz(q);
     else this.renderChoice(q);
-    if (this.solved) {
+    if (this.solved && q.write) {
+      D.rr(60, 430, 560, 150, 29, '#fff9db', '#f59f00', 3);
+      this.wrapText('💡 ' + q.tip, 340, 506, 510, 32, '#2b2d42');
+    } else if (this.solved) {
       const ty = q.type === 'spacing' ? 474 : 336;
       ctx.font = D.font(26);
       const w = Math.min(880, ctx.measureText(q.tip).width + 70);
       D.rr(640 - w / 2, ty, w, 58, 29, '#fff9db', '#f59f00', 3);
       D.text('💡 ' + q.tip, 640, ty + 30, { size: 26 });
+    }
+    if (this.solved) {
       D.button({ id: 'quiz-next', x: 1000, y: 610, w: 260, h: 96, label: '다음 ▶', fill: '#06d6a0', color: '#ffffff', size: 38, onTap: () => this.nextQuestion() });
     }
     if (Voice.ok || Speech.has(q.ask)) {
@@ -620,7 +646,9 @@ Scenes.LESSON = {
   renderResult() {
     this.card(290, 110, 700, 480);
     D.text(`${this.slot.name} 끝!`, 640, 232, { size: 52 }); // 위쪽 118~188은 해금 알림 자리
-    D.text(`이번 시간 ⭐ ${G.stars - this.stars0}개`, 640, 296, { size: 34 });
+    const got = `이번 시간 ${(G.dayLog.points || 0) - this.points0}점`;
+    D.text(got, 660, 296, { size: 34 });
+    drawCoin(660 - ctx.measureText(got).width / 2 - 34, 294, 21);
     D.rr(570, 330, 140, 140, 70, '#fff3bf', '#f59f00', 5);
     D.emoji(this.sticker || '👏', 640, 402, 90);
     if (this.artwork) Gallery.frame(this.artwork, 322, 340, 212);

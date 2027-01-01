@@ -1,7 +1,7 @@
 'use strict';
 /*
  * LESSON의 특별한 날 활동 (LESSON에 섞어 쓴다). 날짜와 내용은 js/data/special.js.
- *  - spots(톡톡 누르기): 생일 촛불 5개 / 소풍 나무 10그루에서 보물 5개 / 운동회 박 3개(5번씩). 하나 끝날 때마다 별 +1.
+ *  - spots(톡톡 누르기): 생일 촛불 5개 / 소풍 나무 10그루에서 보물 5개 / 운동회 박 3개(5번씩). 하나 끝날 때마다 1점.
  *    틀림이 없다. 빈 나무에서는 작은 동물이 나온다.
  *  - special 고르기: 그림·질문(또는 섞을 색 두 개)과 그림 보기 3장. 진행은 lesson.js의 quiz와 같다.
  *  - ceremony(방학식): 수료증을 받는다. 학기를 이어 가거나 다시 시작하는 것은 하교 화면(homework.js)에서 고른다.
@@ -44,7 +44,7 @@ const LessonSpecial = {
       Sfx.tap();
       return;
     }
-    addStar(s.x, s.y);
+    addPoint(s.x, s.y);
     if (!this.spotLeft()) this.endT = SPOT_END;
   },
   renderSpots() {
@@ -153,7 +153,7 @@ const LessonSpecial = {
     D.text(sv.avatar.name, 640, 270, { size: 50, color: '#1d3557' });
     D.text(`위 어린이는 1학년 1학기 ${Day.TERM}일 동안`, 640, 340, { size: 30 });
     D.text('즐겁게 배우고 씩씩하게 자랐습니다', 640, 386, { size: 30 });
-    D.text(`⭐ ${sv.totalStars}개  ·  스티커 ${sv.stickers.length}장`, 640, 452, { size: 34, color: '#e76f51' });
+    D.text(`포인트 ${sv.points}점  ·  스티커 ${sv.stickers.length}장`, 640, 452, { size: 34, color: '#e76f51' });
     D.text(`${window.NEIGHBORHOOD.school} 1학년 ${window.NEIGHBORHOOD.myClass}반 선생님`, 580, 524, { size: 28, color: '#7f5539' });
     D.circle(866, 510, 42, '#e63946', '#ffffff', 5);
     D.text('참 잘', 866, 498, { size: 22, color: '#ffffff' });
@@ -161,7 +161,7 @@ const LessonSpecial = {
     D.button({
       id: 'cert-take', x: 900, y: 610, w: 360, h: 96, label: '🎓 수료증 받기', fill: '#ff9f1c', color: '#ffffff', size: 36,
       onTap: () => {
-        addStar(640, 300);
+        addPoint(640, 300);
         this.finish(this.game.end);
       },
     });

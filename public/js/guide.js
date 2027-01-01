@@ -99,7 +99,42 @@ function guideHand(x, y, press) {
 /** 주기 len초 가운데 a~b초 사이에 0 → 1 */
 const guideRamp = (t, len, a, b) => U.clamp(((t % len) - a) / (b - a), 0, 1);
 
+/** 쓰기 칸에 3을 쓰는 모습. k: 쓴 만큼 0~1 */
+function guidePad(x, y, k) {
+  const s = 250;
+  D.rr(x - s / 2, y - s / 2, s, s, 28, '#ffffff', '#2b2d42', 4);
+  const pts = INK_DIGITS[3][0][0].map(([u, v]) => [x + (u - 0.48) * 130, y + (v - 0.5) * 190]);
+  const n = Math.max(1, Math.round(k * (pts.length - 1)));
+  ctx.save();
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#1864ab';
+  ctx.lineWidth = 16;
+  ctx.beginPath();
+  pts.slice(0, n + 1).forEach((p, i) => ctx[i ? 'lineTo' : 'moveTo'](...p));
+  ctx.stroke();
+  ctx.restore();
+  return pts[n];
+}
 const GUIDE_DEMOS = {
+  /** 기분 막대가 차오르며 얼굴이 바뀐다 */
+  mood(p, t) {
+    const k = guideRamp(t, 3.6, 0.5, 2.6);
+    const v = 20 + k * 75;
+    D.emoji(Mood.face(v), 805, 280, 150);
+    D.rr(605, 390, 400, 44, 22, '#e9ecef', '#adb5bd', 3);
+    D.rr(605, 390, 4 * v, 44, 22, v >= MOOD.great ? '#ff922b' : v >= MOOD.good ? '#51cf66' : '#4dabf7');
+    ['🍱', '🛝', '🍙'].forEach((e, i) => { if (k > i * 0.3) D.emoji(e === '🛝' ? '🎈' : e, 640 + i * 165, 475, 56); });
+  },
+  write(p, t) {
+    guideHand(...guidePad(805, 330, guideRamp(t, 3.4, 0.4, 2.4)), 1);
+  },
+  writeDone(p, t) {
+    guidePad(640, 330, 1);
+    const press = guideRamp(t, 2, 0.8, 1) - guideRamp(t, 2, 1.3, 1.5);
+    D.rr(830, 285 + press * 6, 250, 96, 24, '#ff9f1c');
+    D.text('다 썼어요!', 955, 335 + press * 6, { size: 40, color: '#ffffff' });
+    guideHand(960, 350, press);
+  },
   /** 카드 하나를 누른다 */
   tap(p, t) {
     const at = p.at || 0;
@@ -167,7 +202,12 @@ const GUIDE_DEMOS = {
   /** 보기만 하는 장: 그림을 하나씩 콩콩 */
   look(p, t) {
     const n = p.icons.length;
-    p.icons.forEach((ic, i) => D.emoji(ic, 805 + (i - (n - 1) / 2) * 165, 345 - Math.max(0, Math.sin(t * 3 - i * 0.8)) * 22, 130));
+    p.icons.forEach((ic, i) => {
+      const x = 805 + (i - (n - 1) / 2) * 165;
+      const y = 345 - Math.max(0, Math.sin(t * 3 - i * 0.8)) * 22;
+      if (ic === '🪙') drawCoin(x, y, 54); // 오래된 기기에 없는 그림 글자
+      else D.emoji(ic, x, y, 130);
+    });
   },
   /** 소리가 퍼진다 */
   listen(p, t) {

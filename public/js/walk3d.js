@@ -63,6 +63,7 @@ const Walk3D = {
     if (this.isBlocked(nb)) return false;
     p.x += dx;
     p.y += dy;
+    Mood.tire((Math.abs(dx) + Math.abs(dy)) / MOOD.distance);
     this.afterMove();
     return true;
   },
@@ -75,7 +76,7 @@ const Walk3D = {
     let diff = p.face - av.rotation.y;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     av.rotation.y += diff * Math.min(1, dt * 12);
-    avatar.update(dt, p.moving);
+    avatar.update(dt, p.moving, Mood.gait());
   },
 
   /** 3인칭 카메라: 아이 뒤 위쪽에서 따라가고, 사이를 가리는 물체는 반투명 */

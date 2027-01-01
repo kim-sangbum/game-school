@@ -18,7 +18,7 @@ const SHAPE_HINT = { circle: '뾰족한 곳이 없고 둥글둥글해요', trian
 const MIX_HINT = { '주황': '귤', '초록': '나뭇잎', '보라': '포도', '분홍': '벚꽃', '회색': '비구름' };
 const SORT_HINT = {
   book: '읽거나 쓰는 책', toy: '가지고 노는 것', trash: '다 써서 버리는 것', clothes: '몸에 입거나 쓰는 것', draw: '그리고 만들 때 쓰는 것', ball: '운동할 때 쓰는 것',
-  animal: '동물이 나오는 책', space: '우주가 나오는 책', tale: '옛이야기 책', rice: '밥으로 만든 것', soup: '국물이 있는 국', side: '밥과 함께 먹는 반찬', dessert: '밥을 다 먹고 먹는 후식',
+  animal: '동물이 나오는 책', space: '우주가 나오는 책', tale: '옛이야기 책', rice: '밥으로 만든 것', feast: '수요일에 나오는 특별한 음식', soup: '국물이 있는 국', side: '밥과 함께 먹는 반찬', dessert: '밥을 다 먹고 먹는 후식',
 };
 
 /** 1 → 첫 번째 */
@@ -35,12 +35,15 @@ const TeacherHint = {
   seq: (name, n) => `${nth(n)}는 「${name}」! 하나씩 천천히 해 봐요`,
 
   // ───────── 국어 ─────────
-  batchim: (q) => [
+  batchim: (q) => q.write ? [
+    q.prompt && q.prompt.includes('↔') ? '반대되는 말을 떠올려 봐요. 받침을 잘 생각해요' : '🔊를 다시 듣고 낱말을 떠올려 봐요. 소리가 비슷한 받침이 있어요',
+    `「${q.jong}」 받침으로 써요`,
+  ] : [
     q.prompt && q.prompt.includes('↔') ? '반대되는 말을 찾아요. 소리가 비슷해도 받침이 달라요' : '소리가 비슷해도 받침이 달라요. 글자 아래쪽을 잘 봐요',
     `「${q.jong}」 받침이 있는 글자를 찾아봐요`,
   ],
   spacing: (q) => [q.pic ? '그림을 잘 보고, 뜻이 맞는 문장을 찾아요' : `낱말 사이는 띄고, ${q.tip}`, `천천히 읽어 봐요: ${q.say.split(' ').join(' ∨ ')}`],
-  dictation: (q, n) => [`🐢 천천히를 누르고 ${nth(n + 1)} ${q.join ? '말' : '글자'}를 잘 들어 봐요`.replace('말를', '말을'), `${nth(n + 1)} 칸은 「${q.parts[n]}」! 받침까지 잘 봐요`],
+  dictation: (q, n) => q.write ? ['🐢 천천히를 누르고 빈칸의 소리를 잘 들어 봐요', `빈칸은 「${q.write.rows[0].cells[0].text}」! 받침까지 잘 봐요`] : [`🐢 천천히를 누르고 ${nth(n + 1)} ${q.join ? '말' : '글자'}를 잘 들어 봐요`.replace('말를', '말을'), `${nth(n + 1)} 칸은 「${q.parts[n]}」! 받침까지 잘 봐요`],
 
   // ───────── 수학 ─────────
   expr: (q) => TeacherHint.calc(q.calc),

@@ -107,7 +107,7 @@ export default async (t) => {
       await t.waitFor('G.scene.ride.t > 1.5', { interval: 20 });
       await t.shot(tag + 'seesaw', '시소');
       await walk(t, 'right', "G.scene.mode === 'walk'", 3000);
-      await t.check('조이스틱·방향키를 새로 밀면 내려서 걸음', `!G.scene.ride && G.stars === 0`);
+      await t.check('조이스틱·방향키를 새로 밀면 내려서 걸음', `!G.scene.ride && G.hits === 0`);
       await sleep(600);
       await t.js("(goto('COMMUTE', { home: true }), G.scene.leaveGate('side'), true)");
       await at(300, 1590);
@@ -162,7 +162,7 @@ export default async (t) => {
     });
   }
   const choose = async () => {
-    await t.js("(Object.assign(G.save, { arrivedDay: G.save.day, doneDay: 0, todayDay: G.save.day, todayPeriod: 6 }), G.stars = 0, goto('HOMEWORK_NOTE', { done: true }), true)");
+    await t.js("(Object.assign(G.save, { arrivedDay: G.save.day, doneDay: 0, todayDay: G.save.day, todayPeriod: 6 }), G.hits = 0, goto('HOMEWORK_NOTE', { done: true }), true)");
     await sleep(400);
     await t.shot(tag + 'choose', '집에 가는 방법');
     await tap(t, 'walk-home');
@@ -176,7 +176,7 @@ export default async (t) => {
     await t.waitFor('Speech.last.text === LINES.home.parent', { timeout: 8000, interval: 20 });
     await t.check('부모님이 맞아 줌', 'G.scene.doneT > 0');
     await t.waitFor("G.state === 'GAME_OVER'", { timeout: 20000 });
-    await t.check('하교 기록, 건넌 만큼 별 1', 'G.save.doneDay === G.save.day && G.stars === 1');
+    await t.check('하교 기록, 건넌 만큼 별 1', 'G.save.doneDay === G.save.day && G.hits === 1');
   };
   // 하교는 남쪽을 보고 시작: 앞(up) = 남쪽, 오른쪽 = 서쪽
   if (want('home-side')) {

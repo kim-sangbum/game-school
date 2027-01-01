@@ -89,7 +89,7 @@ export default async (t) => {
       // 난이도 1·2·3에서 한 번씩 (휴대폰은 1만)
       for (const from of DIFF ? [[1, 41, 81][DIFF - 1]] : PHONE ? [1] : [1, 41, 81]) {
         const day = await t.js(`[...Array(20).keys()].map(i => i + ${from}).find(d => Day.schedule(d)[2].game === '${game}')`);
-        await t.js(`(Object.keys(GUIDES).forEach(id => { G.save.guides[id] = id !== '${game}' || ${from} !== 1; }), G.save.day = ${day}, G.save.todayDay = 0, G.stars = 0, goto('LESSON', { index: 2 }), true)`);
+        await t.js(`(Object.keys(GUIDES).forEach(id => { G.save.guides[id] = id !== '${game}' || ${from} !== 1; }), G.save.day = ${day}, G.save.todayDay = 0, G.hits = 0, goto('LESSON', { index: 2 }), true)`);
         const tag = `${game}-${from}`;
         if (from === 1) {
           // 처음에는 안내가 먼저 나온다
@@ -116,9 +116,9 @@ export default async (t) => {
       await t.step('공을 놓쳐도 벌칙 없음', async () => {
         await t.js("(G.save.day = 1, goto('LESSON', { index: 2 }), true)");
         await tapButton(t, 'lesson-start');
-        const stars = await t.js('G.stars');
+        const stars = await t.js('G.hits');
         await t.waitFor('G.scene.air.some(b => b.out)', { timeout: 12000 });
-        await t.check('바닥에 닿으면 위로하고 별은 그대로', `G.scene.msg === LINES.recess.drop && G.stars === ${stars} && G.scene.phase === 'play'`);
+        await t.check('바닥에 닿으면 위로하고 점수는 그대로', `G.scene.msg === LINES.recess.drop && G.hits === ${stars} && G.scene.phase === 'play'`);
         await sleep(250);
         await t.shot('rc-ball-drop', '공 놓침');
         await t.waitFor('G.scene.air.some(b => !b.out)', { timeout: 4000 });
@@ -135,7 +135,7 @@ export default async (t) => {
         const x = await t.js('G.scene.st.x');
         await sleep(300);
         await t.shot('rc-statue-caught', '움직여서 들킴');
-        await t.check('그 자리에 멈추고 별은 그대로', `G.scene.st.x === ${x} && G.scene.count === 0 && G.scene.msg === LINES.recess.moved`);
+        await t.check('그 자리에 멈추고 점수는 그대로', `G.scene.st.x === ${x} && G.scene.count === 0 && G.scene.msg === LINES.recess.moved`);
       });
     }
   }

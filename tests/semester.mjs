@@ -1,5 +1,6 @@
 // 한 학기 100일: 수학이 한 번도 반복되지 않고 정답이 맞는지, 나온 문제 기억하기, 단계별 칠판 화면.
 // 실행: node ~/.claude/skills/dev-webgame-browser-test/scripts/tool.mjs run tests/semester.mjs --url http://localhost:3100 --out test-results/semester
+import { writeAnswer } from './write-helper.mjs';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function tap(t, key) {
   await t.waitFor(`G.buttons.some(b => b.key === '${key}' && !b.disabled)`, { timeout: 5000 });
@@ -104,7 +105,7 @@ export default async (t) => {
   });
 
   await t.step('나온 문제 기억하기', async () => {
-    await t.js("(G.save.used = {}, G.save.day = 1, G.save.todayDay = 0, G.stars = 0, goto('LESSON', { index: Day.schedule(G.save.day).findIndex(s => s.id === 'math') }), true)");
+    await t.js("(G.save.used = {}, G.save.day = 1, G.save.todayDay = 0, G.hits = 0, goto('LESSON', { index: Day.schedule(G.save.day).findIndex(s => s.id === 'math') }), true)");
     await tap(t, 'lesson-start');
     await t.js("(goto('TITLE'), true)");
     await t.check('도중에 나가면 기억하지 않음', "!G.save.used.calc");
@@ -112,7 +113,8 @@ export default async (t) => {
     await tap(t, 'lesson-start');
     for (let i = 0; i < 5; i++) {
       const a = await t.js('G.scene.quiz[G.scene.qi].answer');
-      await tap(t, 'opt-' + a);
+      if (await t.js('!!G.scene.pad')) await writeAnswer(t);
+      else await tap(t, 'opt-' + a);
       await t.check(`${i + 1}번 정답`, 'G.scene.solved');
       const next = await t.js("(G.buttons.find(b => /next/.test(b.key)) || {}).key");
       await tap(t, next);

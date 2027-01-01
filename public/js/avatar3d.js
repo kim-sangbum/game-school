@@ -196,6 +196,7 @@ function buildAvatar(look, opts = {}) {
   }
   const mouth = mesh(new THREE.TorusGeometry(0.07, 0.018, 6, 12, Math.PI), '#c92a2a', [0, -0.15, 0.49]);
   mouth.rotation.z = Math.PI;
+  mouth.name = 'mouth'; // 급식에서 입을 따로 그린다 (lesson-lunch.js)
   head.add(mouth);
 
   // 우비 모자는 머리 장식이 없을 때만 쓰고, 있으면 등 뒤로 젖힌다
@@ -225,15 +226,20 @@ function buildAvatar(look, opts = {}) {
     head,
     arms, // [오른팔, 왼팔] (rotation.z를 키우면 손을 든다)
     legs, // (rotation.x를 -1.4로 하면 앞으로 뻗어 앉는다)
-    update(dt, moving) {
-      if (moving) walkT += dt * 9;
+    /** mood: 1 통통 뛰듯, -1 고개를 숙이고 터벅터벅 (Mood.gait). 걷는 속도는 같다 */
+    update(dt, moving, mood = 0) {
+      if (moving) walkT += dt * (mood > 0 ? 10 : mood < 0 ? 6.5 : 9);
+      const ease = Math.min(1, dt * 6);
+      head.rotation.x = U.lerp(head.rotation.x, mood < 0 ? 0.3 : 0, ease);
+      mouth.rotation.z = mood < 0 ? 0 : Math.PI;
+      mouth.scale.setScalar(mood > 0 ? 1.5 : 1);
       const k = moving ? Math.sin(walkT) : 0;
       for (let i = 0; i < 2; i++) {
         const dir = i === 0 ? 1 : -1;
-        legs[i].rotation.x = U.lerp(legs[i].rotation.x, k * 0.7 * dir, Math.min(1, dt * 14));
-        arms[i].rotation.x = U.lerp(arms[i].rotation.x, -k * 0.6 * dir, Math.min(1, dt * 14));
+        legs[i].rotation.x = U.lerp(legs[i].rotation.x, k * (mood < 0 ? 0.4 : 0.7) * dir, Math.min(1, dt * 14));
+        arms[i].rotation.x = U.lerp(arms[i].rotation.x, -k * (mood > 0 ? 1 : mood < 0 ? 0.25 : 0.6) * dir, Math.min(1, dt * 14));
       }
-      body.position.y = moving ? Math.abs(Math.sin(walkT)) * 0.06 : U.lerp(body.position.y, 0, Math.min(1, dt * 10));
+      body.position.y = moving ? Math.abs(Math.sin(walkT)) * (mood > 0 ? 0.24 : mood < 0 ? 0.02 : 0.06) : U.lerp(body.position.y, 0, Math.min(1, dt * 10));
     },
   };
 }
@@ -286,8 +292,8 @@ function buildHair(head, look, mesh, DS, hood) {
   const c = look.hairColor || '#3b2416';
   const wear = look.headwear || 'none';
   const low = hood || wear === 'navycap' || !!Wardrobe.item('headwear', wear).cover;
-  const ears = wear === 'cat' || wear === 'bunny' || wear === 'phones'; // 옆·위쪽 자리를 쓰는 장식
-  const onTop = ears || wear === 'crown' || wear === 'tiara' || wear === 'unicorn' || wear === 'flower';
+  const ears = wear === 'cat' || wear === 'bunny' || wear === 'bear' || wear === 'phones'; // 옆·위쪽 자리를 쓰는 장식
+  const onTop = ears || wear === 'crown' || wear === 'tiara' || wear === 'unicorn' || wear === 'flower' || wear === 'bigbow' || wear === 'sprout';
   const add = (geo, pos, scale) => {
     const m = mesh(geo, c, pos, DS);
     if (scale) m.scale.set(...scale);
@@ -394,6 +400,15 @@ function buildHeadwear(head, type, mesh, bandR) {
     return m;
   };
   const band = (color, tube = 0.045) => put(new THREE.TorusGeometry(bandR, tube, 8, 28, Math.PI), color, [0, 0, 0], [-0.25, 0, 0]);
+  /** 핀: 머리 겉면 (x, y, z)에 붙어 바깥과 앞쪽 사이를 본다 */
+  const pin = (x, y, z, k = 1) => {
+    const g = new THREE.Group();
+    g.position.set(x, y, z).multiplyScalar(1.04);
+    g.lookAt(x * 2.4, y * 1.7, z * 3);
+    g.scale.setScalar(k);
+    head.add(g);
+    return g;
+  };
   const dome = (color, r, y, tilt, end = 0.5) => put(new THREE.SphereGeometry(r, 24, 12, 0, Math.PI * 2, 0, Math.PI * end), color, [0, y, 0], [tilt, 0, 0], DS);
   switch (type) {
     case 'ribbon':
@@ -445,6 +460,122 @@ function buildHeadwear(head, type, mesh, bandR) {
         g.add(back, star, glint);
         head.add(g);
       }
+      break;
+    case 'berrypin':
+      for (const [x, y, z, k] of [[0.42, 0.34, 0.4, 1], [0.17, 0.54, 0.38, 0.75]]) {
+        const g = pin(x, y, z, k);
+        const fruit = mesh(new THREE.SphereGeometry(0.17, 14, 12), '#f03e3e', [0, 0, 0]);
+        fruit.scale.set(1, 1.2, 0.6);
+        g.add(fruit);
+        for (const [sx, sy] of [[-0.07, 0.05], [0.07, 0.05], [0, -0.03], [-0.06, -0.1], [0.06, -0.1]]) g.add(mesh(new THREE.SphereGeometry(0.018, 6, 5), '#ffe066', [sx, sy, 0.1]));
+        for (const a of [-0.9, 0, 0.9]) {
+          const leaf = mesh(new THREE.ConeGeometry(0.05, 0.15, 6), '#40c057', [Math.sin(a) * 0.07, 0.19, 0.03]);
+          leaf.rotation.z = -a * 1.3;
+          g.add(leaf);
+        }
+      }
+      break;
+    case 'butterfly': {
+      const g = pin(0.38, 0.42, 0.4, 1.15);
+      for (const s of [-1, 1]) {
+        for (const [x, y, r, c] of [[0.13, 0.08, 0.14, '#9775fa'], [0.1, -0.1, 0.1, '#f783ac']]) {
+          const wing = mesh(new THREE.SphereGeometry(r, 12, 10), c, [x * s, y, 0]);
+          wing.scale.set(1, 1.15, 0.25);
+          wing.rotation.y = -0.45 * s;
+          g.add(wing, mesh(new THREE.SphereGeometry(r * 0.35, 8, 6), '#fff3bf', [x * s, y, 0.045]));
+        }
+        const feeler = mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 5), '#495057', [0.04 * s, 0.2, 0.02]);
+        feeler.rotation.z = -0.4 * s;
+        g.add(feeler);
+      }
+      g.add(mesh(new THREE.CapsuleGeometry(0.03, 0.2, 4, 8), '#495057', [0, 0, 0.03]));
+      break;
+    }
+    case 'cherry': {
+      const g = pin(0.42, 0.4, 0.38, 1.1);
+      for (const s of [-1, 1]) {
+        g.add(mesh(new THREE.SphereGeometry(0.11, 14, 12), '#e03131', [0.11 * s, -0.1, 0.02]), mesh(new THREE.SphereGeometry(0.025, 6, 5), '#ffffff', [0.11 * s - 0.03, -0.06, 0.115]));
+        const stem = mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.24, 6), '#2b8a3e', [0.055 * s, 0.07, 0.02]);
+        stem.rotation.z = 0.42 * s;
+        g.add(stem);
+      }
+      const leaf = mesh(new THREE.SphereGeometry(0.09, 10, 8), '#51cf66', [0.08, 0.18, 0.02]);
+      leaf.scale.set(1.2, 0.55, 0.3);
+      g.add(leaf);
+      break;
+    }
+    case 'bigbow':
+      for (const s of [-1, 1]) {
+        const loop = put(new THREE.SphereGeometry(0.2, 14, 12), '#e03131', [0.22 * s, 0.68, 0.06], [0, 0, 0.35 * s]);
+        loop.scale.set(1.25, 0.95, 0.5);
+        const tail = put(new THREE.ConeGeometry(0.1, 0.34, 8), '#c92a2a', [0.15 * s, 0.5, -0.02 + 0.2], [0.5, 0, 0.5 * s]);
+        tail.scale.z = 0.4;
+        for (const [x, y] of [[0.22, 0.74], [0.32, 0.66], [0.17, 0.63]]) put(new THREE.SphereGeometry(0.03, 8, 6), '#ffffff', [x * s, y, 0.155]);
+      }
+      put(new THREE.SphereGeometry(0.085, 12, 10), '#c92a2a', [0, 0.66, 0.12]);
+      break;
+    case 'pearl':
+      band('#f1f3f5', 0.025);
+      for (let i = 0; i < 13; i++) {
+        const a = (i / 12 - 0.5) * 2.5;
+        put(new THREE.SphereGeometry(i % 2 ? 0.05 : 0.07, 12, 10), i % 2 ? '#ffe3ec' : '#ffffff', [Math.sin(a) * (bandR + 0.02), Math.cos(a) * (bandR + 0.02) * 0.97, Math.cos(a) * 0.15]);
+      }
+      break;
+    case 'rainbowpin': {
+      const g = pin(0.38, 0.38, 0.42, 1.1);
+      ['#ff6b6b', '#ffd43b', '#51cf66', '#4dabf7', '#9775fa'].forEach((c, i) => g.add(mesh(new THREE.TorusGeometry(0.2 - i * 0.032, 0.018, 6, 20, Math.PI), c, [0, -0.06, 0.02])));
+      for (const s of [-1, 1]) for (const [x, y, r] of [[0.14, -0.07, 0.07], [0.21, -0.09, 0.055]]) g.add(mesh(new THREE.SphereGeometry(r, 10, 8), '#ffffff', [x * s, y, 0.03]));
+      break;
+    }
+    case 'sprout':
+      put(new THREE.CylinderGeometry(0.022, 0.028, 0.26, 8), '#37b24d', [0, 0.68, 0.1]);
+      for (const s of [-1, 1]) {
+        const leaf = put(new THREE.SphereGeometry(0.14, 12, 10), '#69db7c', [0.13 * s, 0.85, 0.1], [0.2, 0, 0.5 * s]);
+        leaf.scale.set(1.15, 0.42, 0.75);
+      }
+      break;
+    case 'candy': {
+      const g = pin(0.4, 0.38, 0.4, 1.1);
+      const ball = mesh(new THREE.SphereGeometry(0.12, 14, 12), '#ff8fab', [0, 0, 0]);
+      ball.scale.z = 0.7;
+      g.add(ball);
+      for (const x of [-0.05, 0.05]) {
+        const line = mesh(new THREE.TorusGeometry(0.108, 0.016, 6, 20), '#ffffff', [x, 0, 0]);
+        line.rotation.y = Math.PI / 2;
+        line.scale.x = 0.75;
+        g.add(line);
+      }
+      for (const s of [-1, 1]) {
+        const wrap = mesh(new THREE.ConeGeometry(0.1, 0.15, 8), '#74c0fc', [0.17 * s, 0, 0]);
+        wrap.rotation.z = (Math.PI / 2) * s;
+        wrap.scale.z = 0.5;
+        g.add(wrap);
+      }
+      g.rotation.z += 0.5;
+      break;
+    }
+    case 'bear':
+      band('#8d5524');
+      for (const s of [-1, 1]) {
+        const ear = put(new THREE.SphereGeometry(0.19, 14, 12), '#a47148', [0.4 * s, 0.58, 0], [0, 0, 0]);
+        ear.scale.z = 0.55;
+        const inner = put(new THREE.SphereGeometry(0.11, 12, 10), '#ffd8a8', [0.4 * s, 0.57, 0.07]);
+        inner.scale.z = 0.5;
+      }
+      break;
+    case 'wizard': {
+      dome('#5f3dc4', 0.645, 0.06, -0.12);
+      put(new THREE.CylinderGeometry(0.95, 0.98, 0.05, 28), '#5f3dc4', [0, 0.16, 0], [-0.12, 0, 0]);
+      put(new THREE.ConeGeometry(0.56, 1.05, 24), '#5f3dc4', [0, 0.86, -0.1], [-0.16, 0, 0]);
+      put(new THREE.CylinderGeometry(0.64, 0.65, 0.1, 24, 1, true), '#fcc419', [0, 0.23, -0.01], [-0.12, 0, 0], DS);
+      const star = put(starGeometry(0.17, 0.05), '#ffd43b', [0, 0.66, 0.46], [-0.5, 0, 0]);
+      star.castShadow = false;
+      for (const [x, y, z] of [[0.3, 0.72, 0.24], [-0.26, 0.9, 0.2], [0.12, 1.08, 0.19]]) put(new THREE.SphereGeometry(0.035, 8, 6), '#fff3bf', [x, y, z]);
+      break;
+    }
+    case 'halo':
+      put(new THREE.TorusGeometry(0.4, 0.05, 10, 32), '#ffd43b', [0, 0.98, -0.02], [Math.PI / 2 - 0.3, 0, 0]);
+      put(new THREE.TorusGeometry(0.4, 0.022, 8, 32), '#fff9db', [0, 1.02, -0.02], [Math.PI / 2 - 0.3, 0, 0]);
       break;
     case 'beret': {
       const b = put(new THREE.SphereGeometry(0.68, 24, 14), '#e03131', [0.05, 0.37, -0.05], [-0.1, 0, -0.16]);
@@ -557,7 +688,14 @@ function buildBackpack(body, item, mesh) {
   } else {
     g.add(mesh(new THREE.BoxGeometry(0.64, 0.68, 0.3), item.color));
   }
-  if (item.id === 'dino') {
+  if (item.id === 'wings') {
+    for (const s of [-1, 1]) for (const [x, y, len, a] of [[0.5, 0.2, 0.36, 0.75], [0.48, 0.02, 0.3, 0.35], [0.42, -0.13, 0.22, 0]]) {
+      const f = mesh(new THREE.SphereGeometry(1, 12, 10), '#ffffff', [x * s, y, -0.08]);
+      f.scale.set(len, 0.11, 0.07);
+      f.rotation.z = a * s;
+      g.add(f);
+    }
+  } else if (item.id === 'dino') {
     for (let i = 0; i < 4; i++) {
       const sp = mesh(new THREE.ConeGeometry(0.09, 0.2, 4), '#ffa94d', [0, 0.3 - i * 0.18, -0.22]);
       sp.rotation.x = -Math.PI / 2;

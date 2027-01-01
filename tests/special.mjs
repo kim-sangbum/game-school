@@ -66,7 +66,7 @@ export default async (t) => {
 
   for (const day of days) {
     await t.step(`${day}일째`, async () => {
-      await t.js(`(G.save.day = ${day}, G.save.todayDay = 0, G.stars = 0, goto('TITLE'), true)`);
+      await t.js(`(G.save.day = ${day}, G.save.todayDay = 0, G.hits = 0, goto('TITLE'), true)`);
       await sleep(300);
       if (!PHONE) await t.shot(`title-${day}`, `${day}일째 첫 화면`);
       const i = await t.js(`Day.schedule(${day}).findIndex(s => s.special)`);
@@ -105,7 +105,7 @@ export default async (t) => {
       await t.check('101일째로 이어짐 (5단계, 자유 등교)', "G.save.day === 101 && Day.level(101) === 5 && Day.weekLabel(101) === '자유 등교' && !Day.special(101)");
     });
     await t.step('1일째부터 다시', async () => {
-      await t.js("(G.save.used = { calc: ['a'] }, G.save.totalStars = 321, G.save.plantStage = 4, G.save.stickers = [{ id: '🎓', x: null, y: null }], G.save.unlockedItems = ['crown'], goto('GAME_OVER'), true)");
+      await t.js("(G.save.used = { calc: ['a'] }, G.save.points = 321, G.save.plantStage = 4, G.save.stickers = [{ id: '🎓', x: null, y: null }], G.save.owned = ['headwear:crown'], goto('GAME_OVER'), true)");
       await tapButton(t, 'restart-term');
       await sleep(300);
       await t.check('한 번 누르면 아직 그대로', "G.state === 'GAME_OVER' && G.save.day === 101 && G.scene.sure && Speech.has(LINES.restart)");
@@ -114,7 +114,7 @@ export default async (t) => {
       await t.waitFor("G.state === 'PREP'");
       await t.reload();
       await t.waitFor("G.state === 'TITLE'");
-      await t.check('1일째, 나온 문제·화분은 처음으로, 별·스티커·옷은 그대로', "G.save.day === 1 && Object.keys(G.save.used).length === 0 && G.save.plantStage === 0 && G.save.arrivedDay === 0 && G.save.doneDay === 0 && G.save.totalStars === 321 && G.save.stickers.length === 1 && G.save.unlockedItems.includes('crown')");
+      await t.check('1일째, 나온 문제·화분은 처음으로, 포인트·스티커·옷은 그대로', "G.save.day === 1 && Object.keys(G.save.used).length === 0 && G.save.plantStage === 0 && G.save.arrivedDay === 0 && G.save.doneDay === 0 && G.save.points === 321 && G.save.stickers.length === 1 && G.save.owned.includes('headwear:crown')");
     });
   }
 };

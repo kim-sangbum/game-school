@@ -74,7 +74,7 @@ export default async (t) => {
     for (const d of [1, 2, 3]) {
       if (PHONE && d !== 3) continue;
       await t.step(`${game} 난이도 ${d}`, async () => {
-        await t.js(`(G.save.day = ${base + (d - 1) * 40}, G.save.todayDay = 0, G.stars = 0, goto('LESSON', { index: Day.schedule(G.save.day).findIndex(s => s.id === 'p34') }), true)`);
+        await t.js(`(G.save.day = ${base + (d - 1) * 40}, G.save.todayDay = 0, G.hits = 0, goto('LESSON', { index: Day.schedule(G.save.day).findIndex(s => s.id === 'p34') }), true)`);
         await t.check(`${game}: 요일 과목·난이도`, `G.scene.slot.game === '${game}' && G.scene.diff === ${d}`);
         await doGroup(t, { tapButton, dragL }, { tag: `${game}-d${d}` });
         if (d === 1) await t.shot(`${game}-result`, `${game} 결과`);

@@ -162,12 +162,12 @@ export default async (t) => {
   });
 
   await t.step('하교 화면에서 열고 닫기', async () => {
-    await t.js("(G.stars = 7, goto('GAME_OVER'), true)");
+    await t.js("(G.hits = 7, goto('GAME_OVER'), true)");
     const praise = await t.js('G.scene.praise');
     await sleep(300);
     await t.shot(tag + 'gameover', '하교 화면');
     await tap(t, 'sticker-book');
     await tap(t, 'book-close');
-    await t.check('하교 화면으로 돌아오고 별·칭찬 그대로', `G.state === 'GAME_OVER' && G.stars === 7 && G.scene.praise === ${JSON.stringify(praise)}`);
+    await t.check('하교 화면으로 돌아오고 별·칭찬 그대로', `G.state === 'GAME_OVER' && G.hits === 7 && G.scene.praise === ${JSON.stringify(praise)}`);
   });
 };

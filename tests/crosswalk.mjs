@@ -32,9 +32,9 @@ export default async (t) => {
       const waited = (await t.js('G.scene.t')) - at;
       await t.check(`도착 뒤 약 5초 기다림 (${waited.toFixed(1)})`, String(waited >= 4.95 && waited < 5.6));
       await t.check('초록불이 되면 건너라고 안내', `${cw}.say === LINES.signal.go`);
-      const stars = await t.js('G.stars');
+      const stars = await t.js('G.hits');
       await walk(t, 'ArrowUp', `${Y} < 845 || G.scene.mode !== 'walk'`);
-      await t.check('건너면 별 +1', `G.stars === ${stars} + 1`);
+      await t.check('건너면 점수 +1', `G.hits === ${stars} + 1`);
       await t.waitFor(`G.scene.phase(${cw}) < 3 || G.state !== 'COMMUTE'`, { timeout: 12000 });
       await t.check('그다음은 평소처럼 신호가 돎', `G.state !== 'COMMUTE' || (${cw}.wait === null && !G.scene.isGreen(${cw}))`);
     });

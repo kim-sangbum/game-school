@@ -15,7 +15,7 @@ export default async (t) => {
   await t.setDevice(PHONE ? { width: 844, height: 390, deviceScaleFactor: 2, mobile: true, touch: true } : '1280x720');
   await t.goto();
   await t.waitFor("G.state === 'TITLE' && World3D.ok && !!G.scene.three", { timeout: 15000 });
-  await t.js("(Object.keys(GUIDES).forEach(id => { G.save.guides[id] = true; }), G.save.day = 2, G.save.totalStars = 45, goto('PREP'), true)");
+  await t.js("(Object.keys(GUIDES).forEach(id => { G.save.guides[id] = true; }), G.save.day = 2, G.save.owned = Object.entries(Wardrobe.ITEMS).flatMap(([c, l]) => l.filter(i => i.price && i.id !== 'hanbok').map(i => c + ':' + i.id)), goto('PREP'), true)");
   await tap(t, 'note-open');
   await sleep(200);
   await tap(t, 'note-close');
@@ -23,13 +23,18 @@ export default async (t) => {
   for (const cat of ['hair', 'headwear', 'face', 'top', 'bottom', 'shoes', 'bag']) {
     await t.step(cat, async () => {
       await tap(t, 'tab-' + cat);
-      await t.waitFor(`Wardrobe.ITEMS.${cat}.every(i => i.id === 'none' || G.scene.thumbs[G.scene.thumbKey('${cat}', i.id)])`, { timeout: 15000 });
+      await t.waitFor(`Wardrobe.ownedItems('${cat}').every(i => i.id === 'none' || DressCard.get('${cat}', i.id))`, { timeout: 15000 });
       await sleep(150);
-      await t.check('카드가 화면 안, 서로 겹치지 않음', `(() => { const bs = G.buttons.filter(b => /^(item|haircolor|color|dress|tab)-/.test(b.key)); return bs.length >= Wardrobe.ITEMS.${cat}.length + 8 && bs.every((a, i) => a.x >= 530 && a.x + a.w <= 1280 && a.y + a.h <= 720 && bs.every((b, j) => i === j || !U.overlap(a, b))); })()`);
+      await t.check('카드가 화면 안, 서로 겹치지 않음', `(() => { const bs = G.buttons.filter(b => /^(item|haircolor|color|dress|tab|closet)-/.test(b.key)); return bs.length >= Math.min(15, Wardrobe.ownedItems('${cat}').length) + 8 && bs.every((a, i) => a.x >= 530 && a.x + a.w <= 1280 && a.y + a.h <= 720 && bs.every((b, j) => i === j || !U.overlap(a, b))); })()`);
       await t.shot(tag + cat, cat);
-      const ids = await t.js(`Wardrobe.ITEMS.${cat}.filter(i => Wardrobe.isUnlocked(i)).map(i => i.id)`);
+      const ids = await t.js(`Wardrobe.ownedItems('${cat}').map(i => i.id)`);
       const bad = [];
       for (const id of ids) {
+        while (await t.js("G.buttons.some(b => b.key === 'closet-prev' && !b.disabled)") && ids.indexOf(id) === 0) await tap(t, 'closet-prev');
+        if (!(await t.js(`G.buttons.some(b => b.key === 'item-${cat}-${id}')`))) {
+          await tap(t, 'closet-next');
+          await t.shot(`${tag}${cat}-2`, '다음 쪽');
+        }
         await tap(t, `item-${cat}-${id}`);
         if (!(await t.js(`G.save.avatar.look.${cat} === '${id}'`))) bad.push(id);
       }
@@ -43,9 +48,12 @@ export default async (t) => {
     await t.check('색이 바뀜', "G.save.avatar.look.topColor === Wardrobe.COLORS[4] && Wardrobe.colorOf(G.save.avatar.look, 'top') === Wardrobe.COLORS[4]");
     await tap(t, 'item-top-stripe');
     await t.check('다른 옷은 원래 색부터', "G.save.avatar.look.topColor === 'auto'");
-    await tap(t, 'item-top-hanbok');
-    await t.check('별 80 한복은 안내만', "G.save.avatar.look.top === 'stripe' && G.scene.msg.includes('별 80')");
-    await t.check('별 45면 반짝 구두는 열림, 높은 운동화는 추천 운동화로 봄', "Wardrobe.isUnlocked(Wardrobe.item('shoes', 'glitter')) && Wardrobe.matches(2, { top: 'hoodie', shoes: 'high' })");
+    await t.check('안 산 한복은 옷장에 없음', "!G.buttons.some(b => b.key === 'item-top-hanbok')");
+    await t.check('기본 30개 + 편의점 50개', "(() => { const all = Object.values(Wardrobe.ITEMS).flat().filter(i => i.id !== 'none'); return all.filter(i => !i.price).length === 30 && all.filter(i => i.price).length === 50 && DECO_TABS.flatMap(x => x.items).length === 50; })()");
+    await t.check('100일 모두 기본 아이템으로 추천 코디를 입을 수 있음', "(() => { const free = c => Wardrobe.ITEMS[c].filter(i => !i.price).map(i => i.id); for (let d = 1; d <= 100; d++) if (!free('top').some(top => free('shoes').some(shoes => Wardrobe.matches(d, { top, shoes })))) return false; return true; })()");
+    await t.check('처음 모습은 모두 기본 아이템', "Object.keys(Wardrobe.ITEMS).every(c => !Wardrobe.item(c, Wardrobe.DEFAULT_LOOK[c]).price)");
+    await t.check('높은 운동화는 추천 운동화로 봄', "Wardrobe.matches(2, { top: 'hoodie', shoes: 'high' })");
+    await t.check('예전 저장: 별 45개 → 45점, 별로 연 것과 입은 것은 산 것', "(() => { const s = Store.clean({ day: 3, totalStars: 45, points: 20, unlockedItems: ['crown'], avatar: { look: { top: 'dress', headwear: 'cat' } } }); const o = s.owned.sort().join(); return s.points === 65 && o === 'bag:rainbow,face:heart,headwear:cat,headwear:crown,shoes:glitter,top:dress' && Store.clean(JSON.parse(JSON.stringify(s))).points === 65; })()");
     await t.check('예전 저장에 없던 색은 원래 색', "(() => { const s = Store.clean({ day: 3, avatar: { look: { hair: 'bob', top: 'dress' } } }); return s.avatar.look.topColor === 'auto' && s.avatar.look.top === 'dress'; })()");
   });
   await t.step('모자와 머리 조합', async () => {

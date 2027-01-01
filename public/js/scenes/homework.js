@@ -2,7 +2,7 @@
 /*
  * HOMEWORK_NOTE (하교 알림장 쓰기): 선생님이 🔊로 내일 준비물 문장을 불러 주면,
  * 섞인 낱말 카드를 순서대로 눌러 알림장 문장을 완성한다. 학교 종례 칸(SCHOOL)에서 들어온다.
- * 완성하면 별 +1 → 「방과후 영어」(LESSON, 하루 한 번) / 「걸어서 집에 가기」(COMMUTE home) / 「바로 집에 가기」 → GAME_OVER.
+ * 완성하면 1점 → 「방과후 영어」(LESSON, 하루 한 번) / 「걸어서 집에 가기」(COMMUTE home) / 「바로 집에 가기」 → GAME_OVER.
  * 종례까지 마치고 나갔다 오면({ done: true }) 고르는 화면부터 보여 준다.
  * GAME_OVER (하교): 오늘 별·누적 별·칭찬 한마디·휴식 안내, 「내일 또 가기」·「처음으로」.
  * 학기가 끝나면(100일째부터) 「자유롭게 다니기」 / 「1일째부터 다시」(두 번 눌러야 시작)를 고른다.
@@ -156,7 +156,7 @@ Scenes.HOMEWORK_NOTE = {
       this.wrongStreak = 0;
       Sfx.tap();
       if (this.filled >= this.hw.words.length) {
-        addStar(640, 300);
+        addPoint(640, 300);
         this.msg = '알림장을 다 썼어요! 최고!';
         Voice.speakAll(this.tip ? [LINES.hwGood, this.tip.say] : [this.hw.sentence, LINES.hwGood]);
         this.doneT = this.tip ? 4.4 : 2.2; // 우산 안내를 끝까지 듣게
@@ -182,6 +182,12 @@ Scenes.GAME_OVER = {
       sv.doneDay = sv.day;
       Store.persist();
     }
+    // 아주 좋은 기분으로 집에 왔다 (하루 한 번)
+    this.happy = !this.already && !arg.seen && Mood.value >= MOOD.great && sv.happyDay !== sv.day;
+    if (this.happy) {
+      sv.happyDay = sv.day;
+      addPoints(MOOD.happy, 330, 250);
+    }
     this.praise = this.pickPraise();
     this.three = buildStage('sky', sv.avatar.look);
     if (!this.already && !arg.seen) Voice.speak(`오늘도 수고했어요! ${this.praise}`);
@@ -191,6 +197,7 @@ Scenes.GAME_OVER = {
     if (G.save.day === Day.TERM) return '100일 동안 정말 멋졌어요!';
     if (this.already) return '오늘은 벌써 하교했어요. 내일 또 만나요!';
     if (Day.special(G.save.day)) return `${Day.special(G.save.day).name}, 즐거웠지요?`;
+    if (this.happy) return LINES.mood.happyHome;
     if (log.bonus) return '추천 코디를 멋지게 입었어요!';
     if (log.crossings >= 2) return '신호를 잘 지켜 건넜어요!';
     if (log.route === 'side') return '좌우를 잘 살폈어요!';
@@ -209,9 +216,8 @@ Scenes.GAME_OVER = {
     const sv = G.save;
     D.text(sv.day === Day.TERM ? '여름방학이에요! 정말 수고했어요' : '하교! 오늘도 수고했어요', 640, 70 + Math.sin(this.t * 2) * 4, { size: 54, color: '#ffffff', outline: '#1d6fa5' });
     D.rr(680, 130, 570, 300, 30, 'rgba(255,255,255,0.94)', '#2b2d42', 3);
-    D.text(`오늘 ⭐ ${G.stars}개 · 모두 ⭐ ${sv.totalStars}개`, 965, 166, { size: 34 });
-    drawCoin(790, 215, 18);
-    D.text(`오늘 ${(G.dayLog || {}).points || 0}점 · 모두 ${sv.points}점`, 985, 217, { size: 30, color: '#d9480f' });
+    drawCoin(738, 190, 26);
+    D.text(`오늘 ${(G.dayLog || {}).points || 0}점 · 모두 ${sv.points}점`, 990, 192, { size: 38, color: '#d9480f' });
     D.text('👏 ' + this.praise, 965, 270, { size: this.praise.length > 16 ? 26 : 30, color: '#e76f51' });
     const next = Day.special(sv.day + 1);
     if (next) {
@@ -251,14 +257,14 @@ Scenes.GAME_OVER = {
   },
 };
 
-/** 새 학기: 별·스티커·옷은 그대로, 날짜·나온 문제·화분만 처음으로 */
+/** 새 학기: 포인트·스티커·옷은 그대로, 날짜·나온 문제·화분만 처음으로 */
 function restartTerm() {
   Object.assign(G.save, { used: {}, plantStage: 0 });
   startFrom(1);
 }
 /** 고른 날부터 다시: 날짜와 「그날 했음」 기록만 바꾼다. 나온 문제는 기억하므로 안 나온 것, 오래된 것부터 나온다 */
 function startFrom(day) {
-  Object.assign(G.save, { day: day - 1, arrivedDay: 0, doneDay: 0, todayDay: 0, todayPeriod: 0, bonusDay: 0, englishDay: 0, plantDay: 0, onTimeDay: 0, pianoDay: 0, artDay: 0, tkdDay: 0 });
+  Object.assign(G.save, { day: day - 1, arrivedDay: 0, doneDay: 0, todayDay: 0, todayPeriod: 0, bonusDay: 0, englishDay: 0, plantDay: 0, onTimeDay: 0, moodDay: 0, happyDay: 0, snackDay: 0, pianoDay: 0, artDay: 0, tkdDay: 0 });
   nextDay();
 }
 
@@ -266,7 +272,7 @@ function nextDay() {
   G.save.day++;
   G.save.maxDay = Math.max(G.save.maxDay, G.save.day);
   Store.persist();
-  G.stars = 0;
+  G.hits = 0;
   G.dayLog = { bonus: false, crossings: 0, route: null };
   Sfx.init();
   goto('PREP');

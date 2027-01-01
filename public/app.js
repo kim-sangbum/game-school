@@ -12,7 +12,6 @@ function boot() {
   }
   loading.hidden = true;
   G.save = Store.load();
-  Wardrobe.checkUnlocks();
   resize();
   goto('TITLE');
   requestAnimationFrame(frame);

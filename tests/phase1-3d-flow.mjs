@@ -4,6 +4,7 @@
 //   → 다음 날 PREP(이대로 갈래요) → COMMUTE(정문) → 휴대폰에서 학교 하루 → 화면 크기
 // 실행: node ~/.claude/skills/dev-webgame-browser-test/scripts/tool.mjs run tests/phase1-3d-flow.mjs --url http://localhost:3100 --out test-results/phase1-3d
 // 조작은 모두 실제 입력(마우스·키보드·터치)으로 한다. t.js()는 상태 읽기와 대기 조건에만 쓴다.
+import { writeAnswer } from './write-helper.mjs';
 import { doGroup } from './group-play.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -105,18 +106,16 @@ async function doPrep(t, { variant, shots = true }) {
   const rec = await t.js(`Wardrobe.recommend(${day})`);
   const goodTop = rec.top ? rec.top[0] : 'vest';
   const badTop = rec.top ? (rec.top[0] === 'raincoat' ? 'hoodie' : 'raincoat') : 'raincoat';
-  const stars0 = await t.js('G.stars');
+  const stars0 = await t.js('G.hits');
 
   if (variant === 'bonus') {
     // 자유 코디: 머리 모양·머리색·장식 바꾸기
     await pickItem(t, 'hair', 'bun');
     await tapButton(t, 'haircolor-2');
-    await pickItem(t, 'headwear', 'cat');
+    await pickItem(t, 'headwear', 'starpin');
     await pickItem(t, 'face', 'round');
-    await t.check('코디가 저장되고 3D 아바타에 반영', "G.save.avatar.look.hair === 'bun' && G.save.avatar.look.headwear === 'cat' && G.save.avatar.look.face === 'round' && G.save.avatar.look.hairColor === Wardrobe.HAIR_COLORS[2] && G.scene.avatar.root.parent === G.scene.three.scene");
-    await t.check('잠긴 왕관은 고를 수 없음', "G.save.avatar.look.headwear !== 'crown'");
-    await pickItem(t, 'headwear', 'crown');
-    await t.check('왕관(별 10) 누르면 안내만', "G.save.avatar.look.headwear === 'cat' && G.scene.msg.includes('별 10')");
+    await t.check('코디가 저장되고 3D 아바타에 반영', "G.save.avatar.look.hair === 'bun' && G.save.avatar.look.headwear === 'starpin' && G.save.avatar.look.face === 'round' && G.save.avatar.look.hairColor === Wardrobe.HAIR_COLORS[2] && G.scene.avatar.root.parent === G.scene.three.scene");
+    await t.check('안 산 왕관은 옷장에 없음', "!G.buttons.some(b => b.key === 'item-headwear-crown')");
     // 360° 돌리기
     const spin0 = await t.js('G.scene.spin');
     await dragL(t, { x: 200, y: 400 }, { x: 420, y: 400 });
@@ -126,38 +125,38 @@ async function doPrep(t, { variant, shots = true }) {
     // 추천과 다른 코디 → 별 없음, 「이대로 갈래요」
     await pickItem(t, 'top', badTop);
     await tapButton(t, 'dress-done');
-    await t.check('추천과 다름: 별 없이 안내 + 이대로 갈래요', `G.stars === ${stars0} && G.scene.offer && G.buttons.some(b => b.key === 'dress-anyway')`);
+    await t.check('추천과 다름: 점수 없이 안내 + 이대로 갈래요', `G.hits === ${stars0} && G.scene.offer && G.buttons.some(b => b.key === 'dress-anyway')`);
     if (shots) await t.shot('dress-offer', '추천과 다른 코디');
     // 추천 코디 → 보너스 별
     await pickItem(t, 'top', goodTop);
     await pickItem(t, 'shoes', rec.shoes[0]);
     await tapButton(t, 'dress-done');
-    await t.check('추천 코디: 보너스 별 +1', `G.stars === ${stars0} + 1 && G.save.bonusDay === ${day}`);
+    await t.check('추천 코디: 보너스 점수 +1', `G.hits === ${stars0} + 1 && G.save.bonusDay === ${day}`);
     await t.waitFor("G.scene.step === 'bag'", { timeout: 4000 });
   } else {
     await pickItem(t, 'top', badTop);
-    await pickItem(t, 'bag', 'starkey');
+    await pickItem(t, 'bag', 'sky');
     await tapButton(t, 'dress-done');
     await t.waitFor('G.scene.offer');
     await tapButton(t, 'dress-anyway');
-    await t.check('이대로 갈래요: 별 없이 가방 단계로', `G.scene.step === 'bag' && G.stars === ${stars0} && G.save.avatar.look.top === '${badTop}'`);
+    await t.check('이대로 갈래요: 점수 없이 가방 단계로', `G.scene.step === 'bag' && G.hits === ${stars0} && G.save.avatar.look.top === '${badTop}'`);
   }
   await passGuide(t);
   await sleep(1200); // 카메라가 가방으로
 
   // ③ 가방 (3D 책가방의 화면 범위로 놓기)
-  const stars1 = await t.js('G.stars');
+  const stars1 = await t.js('G.hits');
   const items = await t.js('G.scene.items.map(i => ({ id: i.id, need: i.need, x: i.hx + 60, y: i.hy + 60 }))');
   const bag = await t.js('(() => { const r = G.scene.bagRect(); return { x: r.x + r.w / 2, y: r.y + r.h / 2 }; })()');
   const wrong = items.find((i) => !i.need);
   await dragL(t, wrong, bag);
-  await t.check('필요 없는 물건은 가방에 안 들어감', `!G.scene.items.find(i => i.id === '${wrong.id}').packed && G.stars === ${stars1}`);
+  await t.check('필요 없는 물건은 가방에 안 들어감', `!G.scene.items.find(i => i.id === '${wrong.id}').packed && G.hits === ${stars1}`);
   await t.waitFor(`!G.scene.items.find(i => i.id === '${wrong.id}').returning && G.scene.items.find(i => i.id === '${wrong.id}').shake <= 0`);
   await t.check('거절된 물건은 제자리로', `(() => { const i = G.scene.items.find(i => i.id === '${wrong.id}'); return i.x === i.hx && i.y === i.hy; })()`);
   await t.check('준비물이 다 들어가기 전에는 출발 버튼 없음', "!G.buttons.some(b => b.key === 'go-school')");
   const need = items.filter((i) => i.need);
   for (const it of need) await dragL(t, it, bag);
-  await t.check('준비물을 모두 3D 가방에 넣음', `G.scene.packed === ${need.length} && G.stars === ${stars1 + need.length}`);
+  await t.check('준비물을 모두 3D 가방에 넣음', `G.scene.packed === ${need.length} && G.hits === ${stars1 + need.length}`);
   if (shots) await t.shot('bag-done', '가방 챙기기 완료');
   await tapButton(t, 'go-school');
   await t.waitFor("G.state === 'COMMUTE'");
@@ -201,7 +200,7 @@ async function doKorean(t, { checks = true } = {}) {
   await t.waitFor("G.state === 'LESSON' && G.scene.phase === 'intro'");
   await tapButton(t, 'lesson-start');
   await t.waitFor("G.scene.phase === 'play'");
-  const stars0 = await t.js('G.stars');
+  const stars0 = await t.js('G.hits');
   const voice = await t.js('Object.keys(Speech.items).length > 0 || Voice.hasKorean()');
   if (checks) {
     await t.check(`국어 구성 (받아쓰기 음성 ${voice ? '있음' : '없음'})`, voice
@@ -212,7 +211,7 @@ async function doKorean(t, { checks = true } = {}) {
     await t.check('띄어쓰기 보기: 띄어쓰기만 다름', "G.scene.quiz.filter(q => q.type === 'spacing').every(q => q.options.every(o => o.replace(/ /g, '') === q.options[q.answer].replace(/ /g, '')))");
     const wrong = await t.js('(G.scene.quiz[0].answer + 1) % 3');
     await tapButton(t, 'opt-' + wrong);
-    await t.check('받침: 오답이면 별 그대로', `G.stars === ${stars0} && G.scene.qi === 0 && !G.scene.solved`);
+    await t.check('받침: 오답이면 점수 그대로', `G.hits === ${stars0} && G.scene.qi === 0 && !G.scene.solved`);
     await sleep(400);
     await tapButton(t, 'opt-' + wrong);
     await t.check('받침: 2연속 오답 → 힌트', 'G.scene.wrongStreak >= 2 && G.scene.msg.includes("반짝")');
@@ -221,7 +220,8 @@ async function doKorean(t, { checks = true } = {}) {
   for (let i = 0; i < 5; i++) {
     await t.waitFor(`G.scene.qi === ${i} && !G.scene.solved`);
     const q = await t.js('G.scene.quiz[G.scene.qi]');
-    if (q.type === 'dictation') {
+    if (q.write) await writeAnswer(t);
+    else if (q.type === 'dictation') {
       if (checks && i === 3) {
         await t.check('받아쓰기: 미리 만든 음성 파일 재생', `Speech.last && Speech.last.text === ${JSON.stringify(q.say)} && !Speech.last.slow && Speech.last.src.endsWith('.mp3')`);
         await sleep(700);
@@ -251,41 +251,42 @@ async function doKorean(t, { checks = true } = {}) {
     await tapButton(t, 'quiz-next');
   }
   await t.waitFor("G.scene.phase === 'result'", { timeout: 5000 });
-  if (checks) await t.check('국어: 5문제 정답 → 별 +5, 스티커 1장', `G.stars === ${stars0} + 5 && G.save.stickers.length >= 1 && G.save.todayPeriod === G.scene.index + 1`);
+  if (checks) await t.check('국어: 5문제 정답 → 점수 +5, 스티커 1장', `G.hits === ${stars0} + 5 && G.save.stickers.length >= 1 && G.save.todayPeriod === G.scene.index + 1`);
 }
 /** 수학: 5문제 (첫 문제는 오답 1번 확인) */
 async function doMath(t, { checks = true, shot = null } = {}) {
   await t.waitFor("G.state === 'LESSON' && G.scene.phase === 'intro'");
   await tapButton(t, 'lesson-start');
   await t.waitFor("G.scene.phase === 'play'");
-  const stars0 = await t.js('G.stars');
+  const stars0 = await t.js('G.hits');
   const unit = await t.js('G.scene.slot.game');
   if (checks) {
     await t.check(`수학(${unit}): 선택형 5문제, 보기 3개·서로 다름`, "G.scene.quiz.length === 5 && G.scene.quiz.every(q => q.type === 'choice' && q.options.length === 3 && new Set(q.options).size === 3 && q.answer >= 0)");
     await t.check('수학 안내: 미리 만든 음성', "Speech.last && Speech.last.src.startsWith('audio/lines/') && Speech.last.text === G.scene.quiz[0].ask");
     const wrong = await t.js('(G.scene.quiz[0].answer + 1) % 3');
     await tapButton(t, 'opt-' + wrong);
-    await t.check('수학: 오답이면 별 그대로', `G.stars === ${stars0} && !G.scene.solved && G.scene.mistakes === 1`);
+    await t.check('수학: 오답이면 점수 그대로', `G.hits === ${stars0} && !G.scene.solved && G.scene.mistakes === 1`);
     await sleep(400);
   }
   for (let i = 0; i < 5; i++) {
     await t.waitFor(`G.scene.qi === ${i} && !G.scene.solved`);
     if (shot && i === 0) await t.shot(shot, `수학 문제 (${unit})`);
     if (checks && i === 3) await t.shot('math-story', '수학 문제 4번');
-    await tapButton(t, 'opt-' + (await t.js('G.scene.quiz[G.scene.qi].answer')));
+    if (await t.js('!!G.scene.pad')) await writeAnswer(t);
+    else await tapButton(t, 'opt-' + (await t.js('G.scene.quiz[G.scene.qi].answer')));
     await t.waitFor('G.scene.solved');
     if (checks && i === 0) await t.shot('math-tip', '수학 정답 + 설명');
     await tapButton(t, 'quiz-next');
   }
   await t.waitFor("G.scene.phase === 'result'", { timeout: 5000 });
-  if (checks) await t.check('수학: 5문제 정답 → 별 +5', `G.stars === ${stars0} + 5`);
+  if (checks) await t.check('수학: 5문제 정답 → 점수 +5', `G.hits === ${stars0} + 5`);
 }
 /** 급식: 음식을 알맞은 칸으로 끌어 놓는다 (처음 음식은 틀린 칸 2번 → 힌트) */
 async function doLunch(t, { checks = true } = {}) {
   await t.waitFor("G.state === 'LESSON' && G.scene.phase === 'intro'");
   await tapButton(t, 'lesson-start');
   await t.waitFor("G.scene.phase === 'play'");
-  const stars0 = await t.js('G.stars');
+  const stars0 = await t.js('G.hits');
   const n = await t.js('G.scene.foods.length');
   const center = (sel) => t.js(`(() => { const c = ${sel}; return { x: c.x + (c.w || c.size || 120) / 2, y: c.y + (c.h || c.size || 120) / 2 }; })()`);
   if (checks) {
@@ -295,7 +296,7 @@ async function doLunch(t, { checks = true } = {}) {
     const f0 = await center('G.scene.foods.slice(-1)[0]');
     const wrongCell = await center('G.scene.cells.find(c => c.cat !== G.scene.foods.slice(-1)[0].cat)');
     await dragL(t, f0, wrongCell);
-    await t.check('급식: 틀린 칸이면 제자리로, 별 그대로', `G.stars === ${stars0} && (f => !f.placed && f.x === f.hx && f.wrong === 1)(G.scene.foods.slice(-1)[0])`);
+    await t.check('급식: 틀린 칸이면 제자리로, 점수 그대로', `G.hits === ${stars0} && (f => !f.placed && f.x === f.hx && f.wrong === 1)(G.scene.foods.slice(-1)[0])`);
     await sleep(450);
     await dragL(t, f0, wrongCell);
     await t.check('급식: 같은 음식 2번 틀리면 맞는 칸 반짝', 'G.scene.foods.slice(-1)[0].wrong === 2 && G.scene.msg.includes("반짝")');
@@ -316,13 +317,21 @@ async function doLunch(t, { checks = true } = {}) {
     await t.shot('lunch-full', '다 담은 식판');
     const s = await t.js("G.scene.foods.find(f => f.cat === 'side')");
     await dragL(t, { x: s.x + 75, y: s.y + 75 }, { x: 640, y: 150 });
-    await t.check('급식: 담은 반찬을 반찬칸 안에서 다시 옮김, 별 그대로', `(() => { const f = G.scene.foods.find(f => f.name === '${s.name}'); return Math.abs(f.x - 565) < 3 && f.y >= 114 && f.placed && G.stars === ${stars0} + ${n}; })()`);
+    await t.check('급식: 담은 반찬을 반찬칸 안에서 다시 옮김, 점수 그대로', `(() => { const f = G.scene.foods.find(f => f.name === '${s.name}'); return Math.abs(f.x - 565) < 3 && f.y >= 114 && f.placed && G.hits === ${stars0} + ${n}; })()`);
     await dragL(t, { x: 640, y: 189 }, { x: 640, y: 660 });
     await t.check('급식: 칸 밖에 놓으면 있던 자리로', `Math.abs(G.scene.foods.find(f => f.name === '${s.name}').x - 565) < 3 && G.scene.phase === 'play'`);
   }
+  if (checks) await t.check(`급식: 모두 담으면 점수 +${n}`, `G.hits === ${stars0} + ${n}`);
   await tapButton(t, 'lunch-done');
+  await passGuide(t);
+  await t.waitFor("G.scene.meal === 'eat' && !!G.scene.mouth");
+  const side = await t.js("(f => ({ x: f.ex, y: f.ey, name: f.name }))(G.scene.foods.find(f => f.cat === 'side'))");
+  await dragL(t, side, await t.js('({ x: G.scene.mouth.x, y: G.scene.mouth.y + 26 })'));
+  if (checks) await t.check('급식: 입까지 끌면 한 입 먹음', `G.scene.foods.find(f => f.name === '${side.name}').left === 2`);
+  await tapButton(t, 'lunch-full');
+  await dragL(t, { x: 340, y: 370 }, { x: 960, y: 340 });
   await t.waitFor("G.scene.phase === 'result'", { timeout: 5000 });
-  if (checks) await t.check(`급식: 모두 담으면 별 +${n}`, `G.stars === ${stars0} + ${n}`);
+  if (checks) await t.check('급식: 식판을 돌려주면 끝, 덜 먹어도 벌칙 없음', `G.hits === ${stars0} + ${n}`);
 }
 /** 학교 하루를 끝까지: 국어 → (쉬는 시간) 수학 → 운동장/체육관 … 종례 알림장 */
 async function doSchoolDay(t, { checks = true, from = 0, to = 6 } = {}) {
@@ -364,25 +373,26 @@ async function doHomework(t) {
   await t.waitFor("G.state === 'HOMEWORK_NOTE'");
   await passGuide(t);
   const words = await t.js('G.scene.hw.words');
-  const before = await t.js('G.stars');
+  const before = await t.js('G.hits');
   // 틀린 카드 먼저
   const wrongIdx = await t.js('G.scene.cards.find(c => c.word !== G.scene.hw.words[0]).index');
   await tapButton(t, 'word-' + wrongIdx);
   await t.check('알림장: 틀린 카드는 흔들리고 안 채워짐', 'G.scene.filled === 0 && G.scene.cards.some(c => c.shake > 0)');
   for (let i = 0; i < words.length; i++) await tapButton(t, 'word-' + i);
-  await t.check('알림장 문장 완성: 별 +1', `G.scene.filled === ${words.length} && G.stars === ${before} + 1`);
+  await t.check('알림장 문장 완성: 점수 +1', `G.scene.filled === ${words.length} && G.hits === ${before} + 1`);
   await t.waitFor('G.scene.choose', { timeout: 20000 });
   return words;
 }
 
 export default async (t) => {
+  const step = (name, fn) => (process.env.ONLY === 'phone' && !name.startsWith('휴대폰') ? null : t.step(name, fn)); // ONLY=phone: 휴대폰 부분만 (2일째 중간놀이부터)
   await t.setDevice('1280x720');
   await t.goto();
   await t.js('localStorage.clear(), location.reload(), true');
   await sleep(1000);
   await t.waitFor("G.state === 'TITLE'");
 
-  await t.step('TITLE: 3D 무대 + 이름', async () => {
+  await step('TITLE: 3D 무대 + 이름', async () => {
     await t.waitFor('World3D.ok && !!G.scene.three', { timeout: 10000 }); // G.state는 처음부터 TITLE이라 3D 준비를 따로 기다린다
     await t.check('WebGL 3D 준비됨', 'World3D.ok && !!G.scene.three');
     await t.shot('title', '타이틀 (3D)');
@@ -395,14 +405,14 @@ export default async (t) => {
     await t.check('이름이 저장됨', "G.save.avatar.name === '하늘'");
   });
 
-  await t.step('PREP (1일째 월·흐림): 추천 코디 보너스', async () => {
+  await step('PREP (1일째 월·흐림): 추천 코디 보너스', async () => {
     await tapButton(t, 'go');
     await t.waitFor("G.state === 'PREP'");
-    await t.check('학교 가기 → PREP, 별 0', 'G.stars === 0');
+    await t.check('학교 가기 → PREP, 별 0', 'G.hits === 0');
     await doPrep(t, { variant: 'bonus' });
   });
 
-  await t.step('COMMUTE: 조이스틱·시점·충돌', async () => {
+  await step('COMMUTE: 조이스틱·시점·충돌', async () => {
     await t.shot('commute-start', '3D 등굣길 출발');
     await keyDown(t, 'left');
     await sleep(700);
@@ -429,7 +439,7 @@ export default async (t) => {
     await walkUntil(t, 'right', `${P}.x >= 980`);
   });
 
-  await t.step('COMMUTE: 신호 (횡단보도 A)', async () => {
+  await step('COMMUTE: 신호 (횡단보도 A)', async () => {
     await t.waitFor(`${phaseOf('A')} < 1.5`, { timeout: 25000, interval: 30 });
     await keyDown(t, 'up');
     await sleep(500);
@@ -437,14 +447,14 @@ export default async (t) => {
     await t.check('빨간불: 횡단보도에 못 들어감', `${P}.y >= 1011 && !${P}.crossing`);
     await t.check('빨간불: 교통지도 선생님 안내', "G.scene.crosswalks[0].sayT > 0 && G.scene.crosswalks[0].say.includes('빨간불')");
     await t.shot('red-light', '빨간불 안내 (3D)');
-    const before = await t.js('G.stars');
+    const before = await t.js('G.hits');
     await t.waitFor(`${phaseOf('A')} >= 3 && ${phaseOf('A')} < 4.5`, { timeout: 25000, interval: 30 });
     await walkUntil(t, 'up', `${P}.y < 845`);
-    await t.check('초록불: 건너면 별 +1', `G.stars === ${before} + 1`);
+    await t.check('초록불: 건너면 점수 +1', `G.hits === ${before} + 1`);
     await t.shot('crossed', '횡단보도 건넘');
   });
 
-  await t.step('COMMUTE: 쪽문 길 → 도착', async () => {
+  await step('COMMUTE: 쪽문 길 → 도착', async () => {
     await walkUntil(t, 'up', `${P}.y <= 595`);
     await t.shot('park', '공원 길');
     await walkUntil(t, 'right', "G.scene.mode !== 'walk'");
@@ -460,7 +470,7 @@ export default async (t) => {
     await t.shot('school-start', '3D 학교 현관 + 시간표');
   });
 
-  await t.step('SCHOOL: 벽·다른 문', async () => {
+  await step('SCHOOL: 벽·다른 문', async () => {
     const y0 = await t.js(`${P}.y`);
     await walkUntil(t, await keyToward(t, 0, -1), `${P}.y < 200`, 1200).catch(() => {});
     await t.check('주차장에서 북쪽 학교 밖으로 이동만 (벽 통과 없음)', `${P}.y >= 0`);
@@ -473,7 +483,7 @@ export default async (t) => {
     await t.shot('school-other-door', '다른 반 문 안내');
   });
 
-  await t.step('수학 단계 점검 (정답 검산은 semester.mjs)', async () => {
+  await step('수학 단계 점검 (정답 검산은 semester.mjs)', async () => {
     await t.check('1단계 받아올림 없음, 2~5단계 이야기 2문제, 3단계 받아올림·받아내림, 5단계는 50까지', `(() => {
       const two = (q) => q.board.text.match(/\\d+/g).slice(0, 2).map(Number);
       const minus = (q) => /−|남을까요/.test(q.board.text);
@@ -487,11 +497,11 @@ export default async (t) => {
       return true; })()`);
   });
 
-  await t.step('SCHOOL → 국어 → 수학 → 중간놀이 → 급식 → 종례', async () => {
+  await step('SCHOOL → 국어 → 수학 → 중간놀이 → 급식 → 종례', async () => {
     await doSchoolDay(t, { checks: true, from: 0 }).catch((e) => { throw e; });
   });
 
-  await t.step('하교: 종례 알림장 → 하교 화면', async () => {
+  await step('하교: 종례 알림장 → 하교 화면', async () => {
     await t.check('하루 시간표 6칸을 모두 지나 종례', "G.state === 'HOMEWORK_NOTE' && G.save.todayPeriod === 5");
     await doHomework(t);
     await sleep(300);
@@ -505,10 +515,10 @@ export default async (t) => {
     await t.shot('gameover', '하교 화면');
   });
 
-  await t.step('다음 날 + 일시정지', async () => {
+  await step('다음 날 + 일시정지', async () => {
     await tapButton(t, 'next-day');
     await t.waitFor("G.state === 'PREP'");
-    await t.check('내일 또 가기 → 2일째 PREP, 별 0', "G.save.day === 2 && G.stars === 0");
+    await t.check('내일 또 가기 → 2일째 PREP, 별 0', "G.save.day === 2 && G.hits === 0");
     await tapButton(t, 'pause');
     await t.check('⏸ → 일시정지', 'G.paused === true');
     await t.shot('paused', '일시정지');
@@ -516,25 +526,25 @@ export default async (t) => {
     await t.check('계속하기 → 재개', 'G.paused === false');
   });
 
-  await t.step('새로고침 후 저장 유지 → 이대로 갈래요', async () => {
+  await step('새로고침 후 저장 유지 → 이대로 갈래요', async () => {
     await t.reload();
     await sleep(800);
     await t.waitFor("G.state === 'TITLE'");
-    await t.check('저장 복원 (이름·코디·별)', "G.save.day === 2 && G.save.avatar.name === '하늘' && G.save.avatar.look.hair === 'bun' && G.save.totalStars >= 6");
+    await t.check('저장 복원 (이름·코디·별)', "G.save.day === 2 && G.save.avatar.name === '하늘' && G.save.avatar.look.hair === 'bun' && G.save.points >= 6");
     await tapButton(t, 'go');
     await t.waitFor("G.state === 'PREP'");
     await doPrep(t, { variant: 'anyway', shots: false });
   });
 
-  await t.step('COMMUTE: 정문 길 (횡단보도 B)', async () => {
+  await step('COMMUTE: 정문 길 (횡단보도 B)', async () => {
     await walkUntil(t, 'up', `${P}.y <= 1062`);
     await walkUntil(t, 'right', `${P}.x >= 1980`, 25000);
     await t.waitFor(`${phaseOf('B')} >= 3 && ${phaseOf('B')} < 4.5`, { timeout: 25000, interval: 30 });
-    const before = await t.js('G.stars');
+    const before = await t.js('G.hits');
     await walkUntil(t, 'up', "G.scene.mode !== 'walk'");
-    await t.check('횡단보도 B 건너면 별 +1', `G.stars === ${before} + 1`);
+    await t.check('횡단보도 B 건너면 점수 +1', `G.hits === ${before} + 1`);
     await t.check('정문 도착', "G.scene.route === 'main'");
-    await t.check('누적 별 10 → 왕관 해금', "G.save.totalStars >= 10 && G.save.unlockedItems.includes('crown')");
+await t.check('포인트가 계속 쌓임', 'G.save.points >= 10');
     await t.waitFor("G.state === 'SCHOOL'", { timeout: 5000 });
     await t.check('정문으로 오면 정문 앞에서 시작', `${P}.y > 1000`);
     await sleep(600);
@@ -546,8 +556,13 @@ export default async (t) => {
     await t.shot('school-recess', '중간놀이 장소 안내');
   });
 
-  await t.step('휴대폰 844×390', async () => {
+  await step('휴대폰 844×390', async () => {
     await t.setDevice({ width: 844, height: 390, deviceScaleFactor: 3, mobile: true, touch: true });
+    if (process.env.ONLY === 'phone') {
+      await t.goto();
+      await t.waitFor("G.state === 'TITLE' && World3D.ok && !!G.scene.three", { timeout: 20000 });
+      await t.js("(Object.keys(GUIDES).forEach(id => { G.save.guides[id] = true; }), Object.assign(G.save, { day: 2, maxDay: 2, arrivedDay: 2, todayDay: 2, todayPeriod: 2 }), Store.persist(), true)");
+    }
     await t.reload();
     await sleep(1000);
     await t.waitFor("G.state === 'TITLE'");
@@ -569,12 +584,12 @@ export default async (t) => {
     await tapButton(t, 'note-open');
     await tapButton(t, 'note-close');
     await sleep(900);
-    await pickItem(t, 'headwear', 'crown');
-    await t.check('휴대폰: 해금된 왕관 착용', "G.save.avatar.look.headwear === 'crown'");
+    await pickItem(t, 'headwear', 'cap');
+    await t.check('휴대폰: 모자 바꿔 쓰기', "G.save.avatar.look.headwear === 'cap'");
     await t.shot('phone-dress', '휴대폰 코디');
   });
 
-  await t.step('태블릿 1024×768 · 세로', async () => {
+  await step('태블릿 1024×768 · 세로', async () => {
     await t.setDevice({ width: 1024, height: 768, deviceScaleFactor: 2, mobile: true, touch: true });
     await t.reload();
     await sleep(1000);

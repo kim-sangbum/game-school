@@ -95,14 +95,14 @@ export default async (t) => {
   });
 
   await t.step('이 날만 다시 하기: 놓친 생일잔치', async () => {
-    const before = await t.js('({ n: G.save.stickers.length, total: G.save.totalStars })');
+    const before = await t.js('({ n: G.save.stickers.length, total: G.save.points })');
     await tapButton(t, 'replay-' + (await idx(20, 'p34')));
     await tapButton(t, 'lesson-start');
     await t.check('그날 활동이 열리고 저장된 날짜는 그대로', `G.scene.slot.game === 'sp-birthday' && G.save.day === 20 && (Store.persist(), ${saved}.day === 47)`);
     const spots = await t.js('G.scene.spots');
     for (const s of spots) await clickL(t, s.x, s.y);
     await t.waitFor("G.scene.phase === 'result'", { timeout: 5000 });
-    await t.check('별 5개, 아직 없던 기념 스티커', `G.save.totalStars === ${before.total} + 5 && G.save.stickers.length === ${before.n} + 1 && G.scene.sticker === '🎂'`);
+    await t.check('5점(10점은 없음), 아직 없던 기념 스티커', `G.save.points === ${before.total} + 5 && G.save.stickers.length === ${before.n} + 1 && G.scene.sticker === '🎂'`);
     await t.check('오늘 진행은 그대로', 'G.save.todayDay === 47 && G.save.todayPeriod === 2');
     await tapButton(t, 'lesson-next');
     await t.check('달력의 그날로 돌아옴', "G.state === 'CALENDAR' && G.scene.picked === 20 && G.save.day === 47 && !G.replay");
@@ -110,7 +110,7 @@ export default async (t) => {
     await tapButton(t, 'lesson-start');
     for (const s of spots) await clickL(t, s.x, s.y);
     await t.waitFor("G.scene.phase === 'result'", { timeout: 5000 });
-    await t.check('두 번째는 별만', `G.scene.sticker === null && G.save.stickers.length === ${before.n} + 1`);
+    await t.check('두 번째는 점수만', `G.scene.sticker === null && G.save.stickers.length === ${before.n} + 1`);
     await t.shot('result', '다시 해 보기 결과');
     await tapButton(t, 'lesson-next');
   });
@@ -154,7 +154,7 @@ export default async (t) => {
   });
 
   await t.step('이 날부터 다시 하기', async () => {
-    const before = await t.js('({ n: G.save.stickers.length, total: G.save.totalStars, used: JSON.stringify(G.save.used) })');
+    const before = await t.js('({ n: G.save.stickers.length, total: G.save.points, used: JSON.stringify(G.save.used) })');
     await tapButton(t, 'calendar');
     await tapButton(t, 'month-1');
     await tapButton(t, 'day-30');
@@ -168,7 +168,7 @@ export default async (t) => {
     await tapButton(t, 'from-here');
     await tapButton(t, 'from-here');
     await t.waitFor("G.state === 'PREP'");
-    await t.check('30일째 등교준비, 별·스티커·나온 문제 그대로', `G.save.day === 30 && G.save.maxDay === 47 && G.save.arrivedDay === 0 && G.save.todayPeriod === 0 && G.save.totalStars === ${before.total} && G.save.stickers.length === ${before.n} && JSON.stringify(G.save.used) === ${JSON.stringify(before.used)}`);
+    await t.check('30일째 등교준비, 별·스티커·나온 문제 그대로', `G.save.day === 30 && G.save.maxDay === 47 && G.save.arrivedDay === 0 && G.save.todayPeriod === 0 && G.save.points === ${before.total} && G.save.stickers.length === ${before.n} && JSON.stringify(G.save.used) === ${JSON.stringify(before.used)}`);
     await t.js("(goto('CALENDAR'), true)");
     await tapButton(t, 'month-2');
     await tapButton(t, 'day-47');

@@ -75,16 +75,16 @@ export default async (t) => {
           await tap(t, 'eng-listen');
           await t.check('다시 듣기: 글자(낱말)만 재생', `Speech.last && Speech.last.text === '${q.s}'`);
         }
-        const stars = await t.js('G.stars');
+        const stars = await t.js('G.hits');
         if (i === 1) {
           const wrong = (q.a + 1) % 3;
           await tap(t, 'opt-' + wrong);
-          await t.check('오답: 별 그대로, 같은 문제', `G.stars === ${stars} && !G.scene.solved && G.scene.wrongStreak === 1`);
+          await t.check('오답: 점수 그대로, 같은 문제', `G.hits === ${stars} && !G.scene.solved && G.scene.wrongStreak === 1`);
           await tap(t, 'opt-' + wrong);
           await t.check('2번 틀리면 힌트', `G.scene.wrongStreak === 2 && G.scene.msg === LINES.hint`);
         }
         await tap(t, 'opt-' + q.a);
-        await t.check(`${i + 1}번 ${q.m} ${q.L}: 별 +1`, `G.stars === ${stars} + 1 && G.scene.solved`);
+        await t.check(`${i + 1}번 ${q.m} ${q.L}: 점수 +1`, `G.hits === ${stars} + 1 && G.scene.solved`);
         if (i < 2 || q.L === 'X') {
           await t.waitFor(`Speech.last && Speech.last.text === '${q.w}'`, { timeout: AUDIO_WAIT });
           await sleep(500);

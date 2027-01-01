@@ -32,6 +32,7 @@ Scenes.COMMUTE = {
   ...Walk3D,
   ...Playground,
   ...AcademyStreet,
+  ...SnackWalk,
   pausable: true,
 
   enter(arg = {}) {
@@ -52,6 +53,9 @@ Scenes.COMMUTE = {
     this.joy = null; // { id, dx, dy }
     this.camDrag = null; // { id, x, sx, sy, moved }
     this.initRides();
+    this.munch = null; // 걸으면서 먹는 간식 (mood.js)
+    this.cheerCd = 12; // 기분이 처졌을 때 짝꿍이 권하는 말
+    this.greeted = new Set();
     this.yaw = 0; // 0 = 북쪽을 바라봄
     this.storeCd = 0; // 아침에 편의점 앞에서 하는 말을 되풀이하지 않게
     this.academySaid = false;
@@ -522,7 +526,7 @@ Scenes.COMMUTE = {
       s.position.set(x, 1.7, 0.4);
       g.add(s);
     }
-    this.storeSign = World3D.label(this.home ? '스티커 팔아요 ▼' : '학교 끝나고 와요', 5.4, { size: 58, color: this.home ? '#d9480f' : '#868e96' });
+    this.storeSign = World3D.label(this.home ? '구경하고 가요 ▼' : '학교 끝나고 와요', 5.4, { size: 58, color: this.home ? '#d9480f' : '#868e96' });
     this.storeSign.position.set(0, 4.9, 1);
     g.add(World3D.bake(solid), this.storeSign);
     return g;
@@ -595,6 +599,8 @@ Scenes.COMMUTE = {
     if (this.mode === 'ride') this.updateRide(dt);
     else if (this.mode === 'walk') {
       this.walkStep(dt);
+      this.munchUpdate(dt);
+      if (this.mode === 'walk') this.cheerUp(dt);
       if (this.mode === 'walk') this.checkRides();
       if (this.mode === 'walk' && (this.checkStore() || this.checkAcademy())) return; // 가게로 들어가 3D 자원이 정리됨
     }
@@ -762,7 +768,7 @@ Scenes.COMMUTE = {
     cw.violations = 0;
     G.dayLog.crossings++;
     const sp = this.hudOf(this.player.x, this.player.y, 3) || { x: 640, y: 300 };
-    addStar(sp.x, sp.y);
+    addPoint(sp.x, sp.y);
     this.teacherSay(cw, '안전하게 잘 건넜어요!', true);
   },
 
@@ -883,6 +889,10 @@ Scenes.COMMUTE = {
     if (!f) return;
     f.sayT = 2.5;
     Sfx.tap();
+    if (!this.greeted.has(f)) {
+      this.greeted.add(f);
+      Mood.add(MOOD.greet);
+    }
     if (f.hello) {
       f.sayT = 4;
       this.helloT = 2;
@@ -920,12 +930,12 @@ Scenes.COMMUTE = {
     }
     this.drawHomeTalk();
     this.drawSignalPanel();
-    if (this.home) drawPointBox(900, 12, 250);
-    else if (this.mode !== 'leave') this.drawClock();
+    if (!this.home && this.mode !== 'leave') this.drawClock();
     if (this.mode === 'walk') {
       this.drawJoystick();
-      if (this.dragTipT > 0) D.text('화면을 끌면 둘러봐요 ↔', 1000, 680, { size: 26, color: '#ffffff', outline: '#2b2d42' });
+      if (this.dragTipT > 0) D.text('화면을 끌면 둘러봐요 ↔', 1000, 560, { size: 26, color: '#ffffff', outline: '#2b2d42' });
     }
+    this.munchDraw();
     if (this.ride) D.text('누르면 내려요', 640, 682, { size: 30, color: '#ffffff', outline: '#2b2d42' });
     if (this.mode === 'check') this.drawGateCheck();
     if (this.mode === 'gate') this.drawGatePick();

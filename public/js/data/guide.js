@@ -12,7 +12,7 @@ const GUIDES = {
   ],
   dress: [
     { text: '마음에 드는 옷을 눌러요', demo: 'tap', icons: ['👕', '👖', '👟'], at: 1 },
-    { text: '추천 옷을 입으면 별을 받아요', demo: 'look', icons: ['👕', '⭐'] },
+    { text: '추천 옷을 입으면 점수를 받아요', demo: 'look', icons: ['👕', '🪙'] },
   ],
   bag: [{ text: '준비물을 끌어서 가방에 넣어요', demo: 'drag', icons: ['📒', '🎒'] }],
   commute: [
@@ -28,6 +28,10 @@ const GUIDES = {
     { text: '알맞은 글을 골라 눌러요', demo: 'tap', icons: ['가', '나', '다'], at: 1 },
     { text: '잘 듣고 카드를 차례로 눌러요', demo: 'order', icons: ['1', '2', '3'] },
   ],
+  write: [
+    { text: '빈칸에 손가락으로 써요', demo: 'write' },
+    { text: '다 쓰면 「다 썼어요」를 눌러요', demo: 'writeDone' },
+  ],
   'math-calc': [{ text: '문제를 보고 답을 눌러요', demo: 'tap', icons: ['1', '2', '3'], at: 1 }],
   'math-clock': [
     { text: '짧은 바늘은 몇 시를 알려 줘요', demo: 'clock', hand: 'short' },
@@ -37,7 +41,7 @@ const GUIDES = {
   // 중간놀이 6가지
   'rc-ball': [
     { text: '떨어지는 공을 톡 눌러 올려요', demo: 'keepup', icons: ['🎈'] },
-    { text: '세 번 올리면 별 하나!', demo: 'look', icons: ['🎈', '⚽', '🏀', '⭐'] },
+    { text: '세 번 올리면 1점!', demo: 'look', icons: ['🎈', '⚽', '🏀', '🪙'] },
   ],
   'rc-rope': [{ text: '줄이 내려오면 눌러서 뛰어요', demo: 'rope' }],
   'rc-statue': [
@@ -53,6 +57,12 @@ const GUIDES = {
   lunch: [
     { text: '음식을 끌어서 칸에 담아요', demo: 'drag', icons: ['🍚', '🍽️'] },
     { text: '반찬은 놓고 싶은 자리에 놓아요', demo: 'drag', icons: ['🍗', '🍽️'] },
+  ],
+  mood: [{ text: '놀고 먹으면 기분이 좋아져요', demo: 'mood' }],
+  snack: [{ text: '간식을 끌어서 입에 넣어요', demo: 'drag', icons: ['🍙', '😋'] }],
+  'lunch-eat': [
+    { text: '음식을 떠서 입에 쏙 넣어요', demo: 'drag', icons: ['🥄', '😋'] },
+    { text: '다 먹으면 식판을 갖다 놓아요', demo: 'drag', icons: ['🍽️', '🧺'] },
   ],
   music: [
     { text: '실로폰 소리를 잘 들어요', demo: 'listen', icons: ['🎵'] },
@@ -91,7 +101,7 @@ const GUIDES = {
     { text: '알맞은 글자를 눌러요', demo: 'tap', icons: ['A', 'B', 'C'], at: 1 },
   ],
   store: [
-    { text: '마음에 드는 스티커를 눌러요', demo: 'tap', icons: ['🌟', '💎', '🦋'], at: 1 },
+    { text: '마음에 드는 것을 눌러요', demo: 'tap', icons: ['🌟', '🎀', '🦋'], at: 1 },
     { text: '모은 포인트로 살 수 있어요', demo: 'look', icons: ['🏫', '🎁'] },
   ],
   piano: [

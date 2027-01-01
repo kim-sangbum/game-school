@@ -225,5 +225,5 @@ const SHAPE_MAKE = {
 };
 
 function makeMathQuiz(unit, level) {
-  return { calc: makeCalc, clock: makeClock, shape: (l) => SHAPE_MAKE[l]() }[unit](level);
+  return Writing.math({ calc: makeCalc, clock: makeClock, shape: (l) => SHAPE_MAKE[l]() }[unit](level)); // 2문제는 손으로 쓴다 (write.js)
 }
