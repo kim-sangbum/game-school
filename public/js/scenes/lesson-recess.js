@@ -392,7 +392,7 @@ const LessonRecess = {
       Sfx.bad();
       if (this.wrongStreak >= 2) this.msg = LINES.recess.hint;
       else this.msg = c.n === h.stone ? LINES.recess.stone : LINES.ask['rc-hop'];
-      if (this.wrongStreak === 2) Voice.speak(this.msg);
+      if (this.wrongStreak === 2) this.sayOnce(this.msg);
       return;
     }
     h.at = c.n;

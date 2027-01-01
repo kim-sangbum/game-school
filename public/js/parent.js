@@ -6,9 +6,11 @@
  */
 const BACKUP_APP = 'game-school';
 const UNDO_KEY = SAVE_KEY + '.before-restore';
+const UNDO_ART = ART_KEY + '.before-restore';
 
 const Backup = {
-  text: () => JSON.stringify({ app: BACKUP_APP, version: 1, savedAt: new Date().toISOString(), save: G.save }),
+  text: () => JSON.stringify({ app: BACKUP_APP, version: 1, savedAt: new Date().toISOString(), save: G.save, ...Backup.arts() }),
+  arts: () => ({ art: Gallery.all(), academyArt: Gallery.all('academy'), wallArt: Gallery.wall() }),
   fileName() {
     const d = new Date();
     const two = (n) => String(n).padStart(2, '0');
@@ -44,19 +46,36 @@ const Backup = {
       return null;
     }
   },
-  /** 저장 값을 바꾸고 첫 화면으로. 바꾸기 전 진도는 한 번 되돌릴 수 있게 남긴다 */
-  apply(save, keepUndo) {
+  /** 파일에 든 그림. 그림을 담지 않던 옛 파일이면 null (지금 그림을 그대로 둔다) */
+  parseArt(text) {
     try {
+      const o = JSON.parse(text);
+      return Array.isArray(o.art) ? { art: Gallery.clean(o.art), academyArt: Gallery.clean(o.academyArt), wallArt: Gallery.clean([o.wallArt])[0] || null } : null;
+    } catch (e) {
+      return null;
+    }
+  },
+  /** 저장 값을 바꾸고 첫 화면으로. 바꾸기 전 진도는 한 번 되돌릴 수 있게 남긴다 */
+  apply(save, keepUndo, art) {
+    try {
+      localStorage.removeItem(UNDO_ART);
       if (keepUndo) localStorage.setItem(UNDO_KEY, JSON.stringify(G.save));
       else localStorage.removeItem(UNDO_KEY);
+      if (keepUndo && art) localStorage.setItem(UNDO_ART, JSON.stringify(this.arts()));
     } catch (e) {
       /* 되돌리기만 없다 */
+    }
+    if (art) {
+      Gallery.replace(art.art);
+      Gallery.replace(art.academyArt, 'academy');
+      Gallery.setWall(art.wallArt);
     }
     G.save = save;
     G.stars = 0;
     Store.persist();
     goto('TITLE');
   },
+  undoArt: () => Backup.parseArt(localStorage.getItem(UNDO_ART)),
   undo() {
     try {
       return Store.clean(JSON.parse(localStorage.getItem(UNDO_KEY)));
@@ -112,7 +131,7 @@ const ParentPage = {
     const sv = G.save;
     this.show(
       this.el('h2', '', '부모님 화면'),
-      this.el('p', '', `${sv.avatar.name} · ${Day.weekLabel(sv.day)}, ${sv.day}일째 · ⭐ ${sv.totalStars}개 · 스티커 ${sv.stickers.length}장`),
+      this.el('p', '', `${sv.avatar.name} · ${Day.weekLabel(sv.day)}, ${sv.day}일째 · ⭐ ${sv.totalStars}개 · 스티커 ${sv.stickers.length}장 · 포인트 ${sv.points}점`),
       ...this.results(),
       ...this.missed(),
       ...this.backup(message),
@@ -136,6 +155,9 @@ const ParentPage = {
     if (rows.length) out.push(this.el('table', '', this.el('tbody', '', ...rows)));
     else out.push(this.el('p', 'parent-note', '아직 기록이 없어요. 지금부터 푸는 국어·수학·영어 문제가 여기에 모여요.'));
     if (play.length) out.push(this.el('p', 'parent-note', '마친 활동: ' + play.join(' · ')));
+    const songs = SONGS.filter((s) => G.save.piano[s.id]).map((s) => `${s.name} ${PIANO_STEPS.filter((_, k) => G.save.piano[s.id] & (1 << k)).length}/5`);
+    const academy = [songs.length ? `피아노(${songs.join(', ')})` : '', Gallery.all('academy').length ? `미술 작품 ${Gallery.all('academy').length}점` : '', G.save.tkdCount ? `태권도 ${BELTS[G.save.tkdBelt].name}, 연습 ${G.save.tkdCount}번` : ''].filter(Boolean);
+    if (academy.length) out.push(this.el('p', 'parent-note', '학원: ' + academy.join(' · ')));
     return out;
   },
   missed() {
@@ -162,26 +184,27 @@ const ParentPage = {
       const f = input.files[0];
       input.value = '';
       if (!f) return;
-      const save = f.size < 5e6 ? Backup.parse(await f.text()) : null;
-      if (save) this.confirm(save, '이 파일의 진도로 바꿀까요?', true);
+      const text = f.size < 2e7 ? await f.text() : '';
+      const save = Backup.parse(text);
+      if (save) this.confirm(save, '이 파일의 진도로 바꿀까요?', true, Backup.parseArt(text));
       else note.textContent = '이 게임에서 저장한 파일이 아니거나 파일이 깨졌어요. 진도는 그대로예요.';
     });
     const row = this.el('div', 'parent-row',
       this.button('💾 파일로 저장하기', 'primary', async () => { note.textContent = await Backup.save(); }, 'backup-save'),
       this.button('📂 저장한 파일 불러오기', '', () => input.click(), 'backup-load'));
     const undo = Backup.undo();
-    if (undo) row.append(this.button('↩ 불러오기 전으로', '', () => this.confirm(undo, '불러오기 전 진도로 되돌릴까요?', false), 'backup-undo'));
+    if (undo) row.append(this.button('↩ 불러오기 전으로', '', () => this.confirm(undo, '불러오기 전 진도로 되돌릴까요?', false, Backup.undoArt()), 'backup-undo'));
     return [
       this.el('h3', '', '진도 지키기'),
-      this.el('p', 'parent-note', '진도는 이 기기의 브라우저에만 저장돼요. 방문 기록을 지우거나 기기를 바꾸면 사라지니, 가끔 파일로 저장해 두세요. 파일에는 아이 이름과 진도가 들어 있어요.'),
+      this.el('p', 'parent-note', '진도는 이 기기의 브라우저에만 저장돼요. 방문 기록을 지우거나 기기를 바꾸면 사라지니, 가끔 파일로 저장해 두세요. 파일에는 아이 이름과 진도, 아이가 그린 그림이 들어 있어요.'),
       row, input, note,
     ];
   },
-  confirm(save, question, keepUndo) {
+  confirm(save, question, keepUndo, art) {
     const line = (label, s) => this.el('p', '', this.el('b', '', label + ' '), `${s.avatar.name} · ${s.day}일째 · ⭐ ${s.totalStars}개 · 스티커 ${s.stickers.length}장`);
     this.show(this.el('h2', '', question), line('지금', G.save), line('바꾼 뒤', save), this.el('div', 'parent-row',
       this.button('네, 바꿀게요', 'primary', () => {
-        Backup.apply(save, keepUndo);
+        Backup.apply(save, keepUndo, art);
         this.home('진도를 바꿨어요.');
       }, 'restore-ok'),
       this.button('아니요', '', () => this.home('진도는 그대로예요.'), 'restore-no')));

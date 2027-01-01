@@ -86,12 +86,7 @@ const TeacherHint = {
   },
   pattern: (q) => ['앞에서부터 소리 내어 읽어 봐요. 같은 순서가 또 나와요', q.tip],
 
-  // ───────── 미술·특별한 날 ─────────
-  sym(q) {
-    const names = q.swatches[q.answer].map((c) => PAINTS[c].name);
-    return ['가운데를 접는다고 생각하고, 반대쪽 같은 자리를 봐요', names.length > 1 ? `①은 ${names[0]}, ②는 ${names[1]}!` : `반대쪽 같은 자리는 ${names[0]}!`];
-  },
-  fold: (q, n) => [n ? `「${q.parts[n - 1]}」 다음에는 무엇을 할까요?` : '접기 전에 종이를 어떻게 할까요?', `${nth(n + 1)}는 「${q.parts[n]}」 차례예요`],
+  // ───────── 특별한 날 ─────────
   special: (q) => [q.mix ? `섞으면 ${MIX_HINT[q.mix[2]]} 같은 색이 돼요` : '나도 친구도 안전하고 기분 좋은 것을 골라요', q.tip],
 
   // ───────── 영어 ─────────

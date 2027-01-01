@@ -37,6 +37,7 @@ Scenes.HOMEWORK_NOTE = {
     this.three.avatar.root.rotation.y = -0.6;
     this.three.puppy.root.position.set(5.2, 0, 1.6);
     this.msg = LINES.homeworkStart;
+    this.academy = false; // 어느 학원에 갈지 고르는 중
     this.choose = !!arg.done;
     if (this.choose) {
       this.filled = n;
@@ -118,26 +119,30 @@ Scenes.HOMEWORK_NOTE = {
     if (this.choose) this.renderChoose();
     D.msgBar(this.msg, 20, 740);
   },
-  /** 종례 뒤: 방과후 영어(하루 한 번) / 걸어서 집에 가기 / 바로 집에 가기 */
+  /** 종례 뒤: 방과후 영어(하루 한 번) / 학원 가기 / 걸어서 집에 가기 / 바로 집에 가기 */
   renderChoose() {
     const did = G.save.englishDay === G.save.day;
     fillScreen('rgba(20, 24, 40, 0.45)');
     D.blocker();
-    D.rr(240, 120, 800, 430, 36, '#fffdf7', '#2b2d42', 4);
-    D.text('오늘 수업 끝! 🎉', 640, 195, { size: 48 });
-    const opts = [
+    D.rr(90, 120, 1100, 430, 36, '#fffdf7', '#2b2d42', 4);
+    D.text(this.academy ? '어느 학원에 갈까요?' : '오늘 수업 끝! 🎉', 640, 195, { size: 48 });
+    const opts = this.academy ? [
+      ...Object.entries(ACADEMIES).map(([id, A]) => ({ id: 'academy-' + id, icon: A.icon, name: A.short, sub: Academy.doneToday(id) ? '✔ 또 가도 돼요' : '학원 가기', fill: A.color, go: () => goto(A.scene, { from: 'note' }) })),
+      { id: 'academy-back', icon: '↩️', name: '돌아가기', sub: '', fill: '#868e96', go: () => { Sfx.tap(); this.academy = false; } },
+    ] : [
       { id: 'after-english', icon: '🔤', name: '방과후 영어', sub: did ? '✔ 오늘 했어요' : '하고 싶으면 해요', fill: '#4dabf7', off: did, go: () => goto('LESSON', { slot: Day.AFTER_ENGLISH }) },
+      { id: 'academy', icon: '🎹', name: '학원 가기', sub: '피아노·미술·태권도', fill: '#845ef7', go: () => { Sfx.tap(); this.academy = true; this.msg = LINES.academy.which; Voice.speak(this.msg); } },
       { id: 'walk-home', icon: '🚶', name: '걸어서', sub: '집에 가기', fill: '#2b9348', go: () => goto('COMMUTE', { home: true }) },
       { id: 'go-home', icon: '🏠', name: '바로', sub: '집에 가기', fill: '#ff9f1c', go: () => goto('GAME_OVER') },
     ];
     opts.forEach((o, i) => {
       const color = o.off ? '#495057' : '#ffffff';
       D.button({
-        id: o.id, x: 264 + i * 256, y: 260, w: 240, h: 240, fill: o.off ? '#e9ecef' : o.fill, disabled: o.off,
+        id: o.id, x: 116 + i * 264, y: 260, w: 240, h: 240, fill: o.off ? '#e9ecef' : o.fill, disabled: o.off,
         draw: (x, y) => {
           D.emoji(o.icon, x + 120, y + 78, 84);
           D.text(o.name, x + 120, y + 155, { size: 38, color });
-          D.text(o.sub, x + 120, y + 202, { size: i ? 34 : 26, color });
+          D.text(o.sub, x + 120, y + 202, { size: o.sub.length > 6 ? 24 : 32, color });
         },
         onTap: o.go,
       });
@@ -204,15 +209,17 @@ Scenes.GAME_OVER = {
     const sv = G.save;
     D.text(sv.day === Day.TERM ? '여름방학이에요! 정말 수고했어요' : '하교! 오늘도 수고했어요', 640, 70 + Math.sin(this.t * 2) * 4, { size: 54, color: '#ffffff', outline: '#1d6fa5' });
     D.rr(680, 130, 570, 300, 30, 'rgba(255,255,255,0.94)', '#2b2d42', 3);
-    D.text(`오늘 ⭐ ${G.stars}개 · 모두 ⭐ ${sv.totalStars}개`, 965, 180, { size: 34 });
-    D.text('👏 ' + this.praise, 965, 250, { size: this.praise.length > 16 ? 26 : 30, color: '#e76f51' });
+    D.text(`오늘 ⭐ ${G.stars}개 · 모두 ⭐ ${sv.totalStars}개`, 965, 166, { size: 34 });
+    drawCoin(790, 215, 18);
+    D.text(`오늘 ${(G.dayLog || {}).points || 0}점 · 모두 ${sv.points}점`, 985, 217, { size: 30, color: '#d9480f' });
+    D.text('👏 ' + this.praise, 965, 270, { size: this.praise.length > 16 ? 26 : 30, color: '#e76f51' });
     const next = Day.special(sv.day + 1);
     if (next) {
-      D.text('🥤 물 마시고 👀 눈도 쉬어요', 965, 320, { size: 30, color: '#2b9348' });
-      D.text(`내일은 ${next.icon} ${next.name}!`, 965, 378, { size: 34, color: '#e8590c' });
+      D.text('🥤 물 마시고 👀 눈도 쉬어요', 965, 328, { size: 30, color: '#2b9348' });
+      D.text(`내일은 ${next.icon} ${next.name}!`, 965, 384, { size: 34, color: '#e8590c' });
     } else {
-      D.text('🥤 물 마시고 쉬어요', 965, 320, { size: 30, color: '#2b9348' });
-      D.text('👀 눈도 쉬게 해 줘요', 965, 375, { size: 30, color: '#2b9348' });
+      D.text('🥤 물 마시고 쉬어요', 965, 328, { size: 30, color: '#2b9348' });
+      D.text('👀 눈도 쉬게 해 줘요', 965, 384, { size: 30, color: '#2b9348' });
     }
     if (sv.day <= Day.TERM) {
       // 한 학기 가운데 어디쯤인지
@@ -251,7 +258,7 @@ function restartTerm() {
 }
 /** 고른 날부터 다시: 날짜와 「그날 했음」 기록만 바꾼다. 나온 문제는 기억하므로 안 나온 것, 오래된 것부터 나온다 */
 function startFrom(day) {
-  Object.assign(G.save, { day: day - 1, arrivedDay: 0, doneDay: 0, todayDay: 0, todayPeriod: 0, bonusDay: 0, englishDay: 0, plantDay: 0 });
+  Object.assign(G.save, { day: day - 1, arrivedDay: 0, doneDay: 0, todayDay: 0, todayPeriod: 0, bonusDay: 0, englishDay: 0, plantDay: 0, onTimeDay: 0, pianoDay: 0, artDay: 0, tkdDay: 0 });
   nextDay();
 }
 

@@ -15,6 +15,7 @@ window.NEIGHBORHOOD = {
     north: '301동', // 도로 건너편, 공원 옆
   },
   store: '편의점 · 동네마트',
+  plaza: '햇살 상가',
   kinder: '병설유치원',
   park: '숲속 산책로',
   trail: '나무 산책길', // 집 뒤로 돌아 횡단보도로 이어지는 길

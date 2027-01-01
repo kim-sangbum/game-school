@@ -29,6 +29,7 @@ Scenes.PREP = {
     this.hintT = 0;
     this.packed = 0;
     this.bagPop = 0;
+    this.wallArt = null;
     this.thumbs = {}; // 코디 카드 그림 (한 프레임에 하나씩 찍는다)
     this.buildItems();
     this.buildRoom();
@@ -94,6 +95,7 @@ Scenes.PREP = {
     add(new THREE.BoxGeometry(1.2, 1.2, 0.15), '#e76f51', 2.2, 1.5, -1.85);
     // 책꽂이 책
     ['#ff6b6b', '#4dabf7', '#51cf66', '#ffd43b'].forEach((c, i) => add(new THREE.BoxGeometry(0.2, 0.7, 0.55), c, 3.6 + i * 0.22, 1.95, -4.5));
+    this.hangArt(scene);
     // 알림장 (반짝임)
     this.note = new THREE.Group();
     this.note.position.set(1.9, 1.62, -3.7);
@@ -123,6 +125,23 @@ Scenes.PREP = {
     this.three = { scene, camera };
   },
 
+  /** 전시실에서 고른 내 그림 한 점을 책상 위 벽에 건다 */
+  hangArt(scene) {
+    const work = Gallery.wall();
+    if (!work) return;
+    const im = new Image();
+    im.onload = () => {
+      if (!this.three || this.three.scene !== scene) return; // 벌써 방을 떠났다
+      const tex = new THREE.Texture(im);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.needsUpdate = true;
+      scene.add(World3D.mesh(new THREE.BoxGeometry(2.9, 1.76, 0.12), World3D.mat('#a47148'), { x: 2.5, y: 3.9, z: -5, cast: false }));
+      this.wallArt = new THREE.Mesh(new THREE.PlaneGeometry(2.66, 1.54), new THREE.MeshBasicMaterial({ map: tex }));
+      this.wallArt.position.set(2.5, 3.9, -4.92);
+      scene.add(this.wallArt);
+    };
+    im.src = work.img;
+  },
   buildBag() {
     while (this.bag.children.length) {
       const c = this.bag.children.pop();

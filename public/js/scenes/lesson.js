@@ -3,7 +3,7 @@
  * LESSON (수업, 2D 화면): 학교(SCHOOL)에서 장소 문에 들어오면 열린다. 3D는 쓰지 않는다.
  * 흐름: 시작 카드 → 활동 → 결과(별·스티커) → 같은 교실에서 이어지면 쉬는 시간 카드 → 다음 수업,
  *       장소가 바뀌면 SCHOOL로 돌아가 다음 장소를 안내한다.
- * 활동 종류(kind): quiz(국어·수학·미술, 문제 5개) | 중간놀이 6가지(lesson-recess.js) | recess(풍선·장난감 잡기) | lunch(급식 식판 담기)
+ * 활동 종류(kind): quiz(국어·수학, 문제 5개) | paint(미술) | 중간놀이 6가지(lesson-recess.js) | recess(풍선·장난감 잡기) | lunch(급식 식판 담기)
  *   방과후 영어도 quiz이고, 종례 화면에서 { slot }으로 바로 들어와 마치면 GAME_OVER(하교)로 간다.
  *   | music·drama(시범 보고 따라 하기) | tidy(교실 정리) | care(돌봄). 연결표는 LESSON_KINDS.
  */
@@ -45,7 +45,7 @@ const LESSON_GAMES = {
   music: { kind: 'music', title: '음악 — 실로폰', sub: '듣고 똑같이 쳐 봐요', make: makeMelodies },
   tidy: { kind: 'tidy', title: '바른 생활 — 교실 정리', sub: LINES.ask.tidy },
   care: { kind: 'care', title: '슬기로운 생활 — 돌봄', sub: LINES.ask.care },
-  art: { kind: 'quiz', title: '미술 — 색과 종이접기', sub: '똑같은 짝을 찾고 순서를 맞춰요', make: makeArtQuiz },
+  art: { kind: 'paint', title: '미술 — 그리고 칠하기', sub: '정답은 없어요. 마음껏 칠해요' }, // 오늘의 그림은 enter의 makeArt
   english: { kind: 'quiz', title: '방과후 영어 — 알파벳', sub: '듣고, 보고, 글자를 찾아요', make: () => makeEnglishQuiz(Day.level(G.save.day)) },
   drama: { kind: 'drama', title: '연극 — 따라 하기', sub: '보고 똑같이 해 봐요', make: makeDrama },
   ...RECESS_GAMES, // 중간놀이 6가지 (lesson-recess.js)
@@ -59,6 +59,7 @@ const LESSON_KINDS = {
   tidy: { start: 'startTidy', update: 'updateLunch', render: 'renderTidy', down: 'grabFood', move: 'dragFood', up: 'dropFood' },
   music: { start: 'startSeq', update: 'updateSeq', render: 'renderMusic' },
   drama: { start: 'startSeq', update: 'updateSeq', render: 'renderDrama' },
+  paint: { start: 'startPaint', render: 'renderPaint', down: 'paintDown', move: 'paintMove', up: 'paintUp' },
   care: { start: 'startCare', update: 'updateCare', render: 'renderCare' },
   spots: { start: 'startSpots', update: 'updateSpots', render: 'renderSpots', down: 'tapSpot' },
   ceremony: { start: 'startCeremony', render: 'renderCeremony' },
@@ -74,6 +75,8 @@ function drawPlaceBg(place) {
     ctx.fillRect(-2000, 600, 5000, 400);
     D.rr(200, 70, 880, 330, 18, '#2d6a4f', '#8d5524', 12);
     D.rr(1100, 120, 150, 200, 12, '#a5d8ff', '#ffffff', 8);
+    const art = place === 'class' && Gallery.all().slice(-1)[0];
+    if (art) Gallery.frame(art, 22, 130, 142); // 가장 최근에 그린 그림
     D.text(place === 'after' ? '방과후 교실' : `1학년 ${window.NEIGHBORHOOD.myClass}반`, 1175, 350, { size: 24, color: '#7f5539' });
   } else if (place === 'playground' || place === 'gym') {
     const gym = place === 'gym';
@@ -158,11 +161,14 @@ Scenes.LESSON = {
     this.game = LESSON_GAMES[this.slot.game];
     this.diff = Day.difficulty(G.save.day);
     Fresh.begin();
+    this.artwork = null; // 방금 그린 그림 (결과 카드)
+    if (this.game.kind === 'paint') this.game = { ...this.game, ...makeArt(G.save.day) };
     this.t = 0;
     this.stars0 = G.stars;
     this.sticker = null;
     this.mistakes = 0;
     this.wrongStreak = 0;
+    this.said = new Set(); // 이번 수업에서 이미 읽어 준 말 (sayOnce)
     this.missN = 0; // 지금 문제를 틀린 횟수 (2번부터 선생님 힌트)
     this.shake = -1;
     this.phase = 'intro'; // intro → play → result → (break)
@@ -180,6 +186,13 @@ Scenes.LESSON = {
     this.t += dt;
     if (this.shake >= 0) this.shake = Math.max(-1, this.shake - dt);
     this.act('update', dt);
+  },
+
+  /** 한 수업에서 같은 우리말 안내는 한 번만 읽는다. 영어 글자·낱말은 문제 내용이라 늘 읽는다 (🔊를 누르면 언제나 다시 읽는다) */
+  sayOnce(...parts) {
+    const list = parts.filter((p) => !/[가-힣]/.test(p) || !this.said.has(p));
+    parts.forEach((p) => this.said.add(p));
+    if (list.length) Voice.speakAll(list);
   },
 
   // ───────── 진행 ─────────
@@ -209,7 +222,7 @@ Scenes.LESSON = {
     this.missN = 0;
     this.msg = q.ask;
     if (q.type === 'dictation') this.dictate();
-    else Voice.speakAll(q.voice || [q.ask]);
+    else this.sayOnce(...(q.voice || [q.ask]));
   },
   /** 받아쓰기 불러 주기: 미리 만든 음성 파일, 없으면 기기 음성 */
   dictate(slow = false) {
@@ -223,8 +236,7 @@ Scenes.LESSON = {
     this.solved = true;
     this.wrongStreak = 0;
     this.msg = U.shuffle(['딩동댕! 맞았어요', '정답이에요!', '잘했어요!'])[0];
-    if (q.tipVoice) Voice.speakAll(q.tipVoice);
-    else Voice.speak(LINES.correct(q));
+    this.sayOnce(...(q.tipVoice || [LINES.correct(q)]));
   },
   wrong(i, hintMsg = LINES.hint, wrongMsg = LINES.wrong) {
     this.shake = 0.35;
@@ -239,7 +251,7 @@ Scenes.LESSON = {
     this.missed = true;
     Sfx.bad();
     this.msg = this.wrongStreak >= 2 ? hintMsg : wrongMsg;
-    if (this.wrongStreak >= 2) Voice.speak(this.msg);
+    if (this.wrongStreak >= 2) this.sayOnce(this.msg);
   },
   /** 선택형: 보기 고르기 */
   pick(i, x, y) {
@@ -253,7 +265,7 @@ Scenes.LESSON = {
     const c = q.cards[k];
     if (this.solved || c.used) return;
     if (c.order !== this.filled) {
-      this.wrong(k, LINES.hint, q.wrongLine || LINES.wrongDict);
+      this.wrong(k, LINES.hint, LINES.wrongDict);
       return;
     }
     c.used = true;
@@ -290,6 +302,7 @@ Scenes.LESSON = {
       G.save.englishDay = G.save.day; // 방과후 영어는 시간표 칸이 아니라 날짜로 기억한다
       Store.persist();
     }
+    addPoints(POINTS.lesson, 845, 400);
     this.msg = msg || LINES.done(this.slot);
     Voice.speak(this.msg);
   },
@@ -331,12 +344,14 @@ Scenes.LESSON = {
   },
   onPause() {
     if (this.drag) this.cancelDrag();
+    if (this.game.kind === 'paint' && this.phase === 'play') PaintDesk.stop();
     this.hold = this.aim = null;
   },
 
   // ───────── 그리기 ─────────
   render() {
-    drawPlaceBg(this.slot.place);
+    if (this.game.kind === 'paint' && this.phase === 'play') fillScreen('#e9d5b5'); // 책상
+    else drawPlaceBg(this.slot.place);
     D.rr(560, 16, 600, 70, 35, 'rgba(255,255,255,0.92)', '#2b2d42', 3);
     const head = this.slot.label === this.slot.name ? this.slot.name : `${this.slot.label} · ${this.slot.name}`;
     D.text(`${head}${this.slot.sub ? ' (' + this.slot.sub + ')' : ''}`, 860, 52, { size: this.slot.sub.length > 8 ? 26 : 30 });
@@ -381,7 +396,7 @@ Scenes.LESSON = {
     const lines = this.splitLines(text, maxW);
     const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 44;
     const h = lines.length * size * 1.3 + 22;
-    const cy = !quiz ? 656 : { spacing: 506, dictation: 353, fold: 366, english: 391 }[type] || 386;
+    const cy = !quiz ? 656 : { spacing: 506, dictation: 353, english: 391 }[type] || 386;
     const x = quiz ? 640 - w / 2 + 36 : 946;
     D.emoji('👩‍🏫', x - 48, cy, 70);
     D.rr(x, cy - h / 2, w, h, 22, '#fff9db', '#f59f00', 4);
@@ -417,8 +432,6 @@ Scenes.LESSON = {
     if (q.type === 'batchim') this.renderBatchim(q);
     else if (q.type === 'spacing') this.renderSpacing(q);
     else if (q.type === 'dictation') this.renderDictation(q);
-    else if (q.type === 'sym') this.renderSym(q);
-    else if (q.type === 'fold') this.renderFold(q);
     else if (q.type === 'english') this.renderEnglish(q);
     else if (q.type === 'special') this.renderSpecialQuiz(q);
     else this.renderChoice(q);
@@ -610,6 +623,7 @@ Scenes.LESSON = {
     D.text(`이번 시간 ⭐ ${G.stars - this.stars0}개`, 640, 296, { size: 34 });
     D.rr(570, 330, 140, 140, 70, '#fff3bf', '#f59f00', 5);
     D.emoji(this.sticker || '👏', 640, 402, 90);
+    if (this.artwork) Gallery.frame(this.artwork, 322, 340, 212);
     D.text(!this.sticker ? '다시 해 보기 성공!' : this.slot.special ? '기념 스티커를 받았어요!' : '스티커를 받았어요!', 640, 520, { size: 30, color: '#e76f51' });
     D.button({ id: 'lesson-next', x: 1000, y: 610, w: 260, h: 96, label: G.replay ? '📅 달력' : '다음 →', fill: '#06d6a0', color: '#ffffff', size: 38, onTap: () => this.leave() });
   },

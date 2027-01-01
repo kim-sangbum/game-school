@@ -26,6 +26,8 @@ const CELLS = {
   dessert: { x: 750, y: 326, w: 180, h: 196, label: '후식' },
 };
 const FOOD_SIZE = 120;
+const LUNCH_SIZE = 150; // 급식 음식 (테두리 없이 음식만 크게)
+const sizeOfFood = (f) => f.size || FOOD_SIZE;
 
 const LessonPlay = {
   // ───────── 특별한 날: 풍선·장난감 잡기 ─────────
@@ -37,7 +39,7 @@ const LessonPlay = {
     this.recessStars = 0;
     this.pops = [];
     this.msg = this.game.ask;
-    Voice.speak(this.msg);
+    this.sayOnce(this.msg);
   },
   updateRecess(dt) {
     this.timeLeft -= dt;
@@ -121,7 +123,7 @@ const LessonPlay = {
   // ───────── 급식: 식판 담기 ─────────
   startLunch() {
     const pickF = (cat, n) => U.shuffle(FOODS[cat]).slice(0, n).map(([e, name]) => ({ e, name, cat }));
-    const [sides, desserts] = { 1: [1, 0], 2: [4, 0], 3: [3, 1] }[this.diff];
+    const [sides, desserts] = { 1: [3, 0], 2: [4, 0], 3: [3, 1] }[this.diff];
     // 같은 식단은 다시 나오지 않는다
     const foods = Fresh.make('menu', () => [...pickF('rice', 1), ...pickF('soup', 1), ...pickF('side', sides), ...pickF('dessert', desserts)], (list) => list.map((f) => f.name).sort().join());
     this.cells = Object.entries(CELLS).filter(([k]) => k !== 'dessert' || this.diff === 3).map(([k, c]) => ({ ...c, cat: k, count: 0 }));
@@ -130,17 +132,18 @@ const LessonPlay = {
       Object.assign(this.cells.find((c) => c.cat === 'rice'), { w: 280 });
       Object.assign(this.cells.find((c) => c.cat === 'soup'), { x: 650, w: 280 });
     }
-    // 음식 카드: 식판 왼쪽·오른쪽 두 줄
+    this.lunchReady = false; // 다 담고 「잘 먹겠습니다!」를 기다리는 중
+    // 음식: 식판 왼쪽·오른쪽 두 줄
     this.foods = U.shuffle(foods).map((f, i) => {
       const col = i % 2;
       const row = Math.floor(i / 2);
-      const hx = col === 0 ? 60 + (row % 2) * 120 : 980 + (row % 2) * 120;
-      const hy = 110 + row * 140;
-      return { ...f, x: hx, y: hy, hx, hy, placed: false, wrong: 0, shake: 0 };
+      const hx = col === 0 ? 20 + (row % 2) * 140 : 970 + (row % 2) * 140;
+      const hy = 108 + row * 164;
+      return { ...f, size: LUNCH_SIZE, x: hx, y: hy, hx, hy, placed: false, wrong: 0, shake: 0 };
     });
     this.drag = null;
     this.msg = LINES.ask.lunch;
-    Voice.speak(this.msg);
+    this.sayOnce(this.msg);
   },
   updateLunch(dt) {
     for (const f of this.foods) f.shake = Math.max(0, f.shake - dt);
@@ -149,9 +152,11 @@ const LessonPlay = {
     if (this.drag) return;
     for (let i = this.foods.length - 1; i >= 0; i--) {
       const f = this.foods[i];
-      if (f.placed || f.shake > 0) continue;
-      if (U.inRect(p, { x: f.x, y: f.y, w: FOOD_SIZE, h: FOOD_SIZE })) {
+      // 담은 반찬은 반찬칸 안에서 다시 옮길 수 있다
+      if ((f.placed && !(f.size && f.cat === 'side')) || f.shake > 0) continue;
+      if (U.inRect(p, { x: f.x, y: f.y, w: sizeOfFood(f), h: sizeOfFood(f) })) {
         this.drag = { f, id: p.id, dx: p.x - f.x, dy: p.y - f.y };
+        if (f.size) this.foods.push(this.foods.splice(i, 1)[0]); // 집은 음식이 맨 위
         Sfx.tap();
         return;
       }
@@ -166,26 +171,33 @@ const LessonPlay = {
     if (!this.drag || p.id !== this.drag.id) return;
     const f = this.drag.f;
     this.drag = null;
-    const center = { x: f.x + FOOD_SIZE / 2, y: f.y + FOOD_SIZE / 2 };
+    const center = { x: f.x + sizeOfFood(f) / 2, y: f.y + sizeOfFood(f) / 2 };
     const cell = this.cells.find((c) => U.inRect(center, c));
-    if (!cell) {
+    if (!cell || (f.placed && cell.cat !== f.cat)) {
       f.x = f.hx;
       f.y = f.hy;
       return;
     }
     if (cell.cat === f.cat) {
-      // 칸 안 자리: 반찬 칸은 4자리 (교실 정리는 renderTidy가 바구니 안에 그린다)
-      const slot = cell.count++;
-      const n = cell.cat === 'side' ? 4 : 1;
-      const sw = cell.w / n;
-      f.x = cell.x + sw * slot + (sw - FOOD_SIZE) / 2;
-      f.y = cell.y + (cell.h - FOOD_SIZE) / 2 + 8;
+      const again = f.placed;
+      cell.count++;
+      if (f.size) this.putFood(f, cell); // 교실 정리는 renderTidy가 바구니 안에 그린다
       f.placed = true;
+      if (again) {
+        Sfx.tap();
+        return;
+      }
       this.wrongStreak = 0;
       const tidy = this.game.kind === 'tidy';
       this.msg = `${f.name}${josa(f.name, '은', '는')} ${cell.label} ${this.game.unit || (tidy ? '바구니' : '칸')}!`;
       addStar(center.x, center.y);
-      if (this.foods.every((x) => x.placed)) this.finish(tidy ? this.game.end || LINES.tidyDone : LINES.lunchDone);
+      if (!this.foods.every((x) => x.placed)) return;
+      if (tidy) this.finish(this.game.end || LINES.tidyDone);
+      else {
+        this.lunchReady = true;
+        this.msg = LINES.lunchReady;
+        this.sayOnce(this.msg);
+      }
       return;
     }
     f.wrong++;
@@ -194,9 +206,23 @@ const LessonPlay = {
     this.mistakes++;
     Sfx.bad();
     this.msg = f.wrong >= 2 ? LINES.hintDrop : LINES.wrongDrop;
-    Voice.speak(this.msg);
+    this.sayOnce(this.msg);
     f.x = f.hx;
     f.y = f.hy;
+  },
+  /** 밥·국·후식은 칸 가운데, 반찬은 놓은 자리 그대로 (칸 밖으로 나가지 않게만) */
+  putFood(f, cell) {
+    const s = LUNCH_SIZE;
+    const pad = 14; // 그림 둘레의 빈 곳은 칸을 조금 넘어도 된다
+    if (f.cat === 'side') {
+      f.x = U.clamp(f.x, cell.x - pad, cell.x + cell.w - s + pad);
+      f.y = U.clamp(f.y, cell.y - pad, cell.y + cell.h - s + pad);
+    } else {
+      f.x = cell.x + (cell.w - s) / 2;
+      f.y = cell.y + (cell.h - s) / 2 + 8;
+    }
+    f.hx = f.x;
+    f.hy = f.y;
   },
   cancelDrag() {
     const f = this.drag.f;
@@ -217,9 +243,23 @@ const LessonPlay = {
     }
     // 음식 (끄는 것은 맨 위)
     const order = [...this.foods.filter((f) => !this.drag || f !== this.drag.f), ...(this.drag ? [this.drag.f] : [])];
-    for (const f of order) this.drawDragCard(f);
+    for (const f of order) this.drawFood(f);
+    if (this.lunchReady) D.button({ id: 'lunch-done', x: 950, y: 612, w: 314, h: 96, label: '잘 먹겠습니다!', fill: '#06d6a0', color: '#ffffff', size: 38, onTap: () => this.finish(LINES.lunchDone) });
   },
-  /** 끌 수 있는 카드 한 장 (급식 음식·정리할 물건) */
+  /** 음식: 테두리 없이 크게. 밥과 국은 담으면 칸을 가득 채운다 */
+  drawFood(f) {
+    const cx = f.x + LUNCH_SIZE / 2 + (f.shake > 0 ? Math.sin(f.shake * 50) * 10 : 0);
+    const cy = f.y + LUNCH_SIZE / 2;
+    const held = this.drag && this.drag.f === f;
+    const full = f.placed && (f.cat === 'rice' || f.cat === 'soup');
+    ctx.fillStyle = 'rgba(43,45,66,0.14)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + (held ? 70 : full ? 62 : 46), full ? 72 : 54, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    D.emoji(f.e, cx, cy + (f.placed ? 0 : -10), held ? 132 : full ? 158 : 122);
+    if (!f.placed) D.text(f.name, cx, cy + 66, { size: 26, outline: '#fff4e6', color: f.shake > 0 ? '#e63946' : '#2b2d42' });
+  },
+  /** 끌 수 있는 카드 한 장 (정리할 물건) */
   drawDragCard(f) {
     const sx = f.shake > 0 ? Math.sin(f.shake * 50) * 10 : 0;
     if (!f.placed) D.rr(f.x + sx, f.y + 6, FOOD_SIZE, FOOD_SIZE, 22, 'rgba(0,0,0,0.15)');

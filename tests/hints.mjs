@@ -53,9 +53,6 @@ export default async (t) => {
     await show('drama', `${go('drama', 90)}, G.scene.missN = 2, G.scene.seqMode = 'input', G.scene.filled = 1`);
     await show('tidy', `${go('tidy', 90)}, G.scene.foods[0].wrong = 2`);
     await show('lunch', `${go('lunch', 90)}, G.scene.foods[0].wrong = 2`);
-    await show('fold', `${go('art', 90)}, G.scene.missN = 2, G.scene.filled = 1`);
-    await show('grid', `${go('art', 90)}, G.scene.qi = 2, G.scene.missN = 3`);
-    await show('figure', `${go('art', 5)}, G.scene.missN = 2`);
     for (const [lv, d] of [[1, 1], [3, 41], [5, 81]]) await show(`english${lv}`, `G.save.day = ${d}, goto('LESSON', { slot: Day.AFTER_ENGLISH }), G.scene.start(), G.scene.qi = 2, G.scene.missN = ${lv === 1 ? 2 : 3}`);
     await show('special', `${go('sp-safety', 65)}, G.scene.missN = 3`);
   });
@@ -71,7 +68,7 @@ export default async (t) => {
       Fresh.begin();
       for (let d = 1; d <= 100; d++) { G.save.day = d; const L = Day.level(d);
         for (const u of ['calc', 'clock', 'shape']) makeMathQuiz(u, L).forEach(q => look(q, d + u));
-        makeKoreanQuiz(L).forEach(q => look(q, d + 'ko')); makeEnglishQuiz(L).forEach(q => look(q, d + 'en')); makeArtQuiz(Day.difficulty(d)).forEach(q => look(q, d + 'art')); }
+        makeKoreanQuiz(L).forEach(q => look(q, d + 'ko')); makeEnglishQuiz(L).forEach(q => look(q, d + 'en')); }
       for (const id of ['enter', 'safety', 'science']) makeSpecialQuiz(id).forEach(q => look(q, id));
       return { n, bad: bad.slice(0, 15), sample: Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, [...new Set(v)].filter((_, i, a) => i % Math.ceil(a.length / 12) === 0)])) };
     })()`);

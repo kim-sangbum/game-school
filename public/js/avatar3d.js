@@ -10,7 +10,9 @@ function shade3(color, k) {
   return '#' + new THREE.Color(color).offsetHSL(0, 0, k).getHexString();
 }
 
+/** opts.dobok: 도복을 입힌다. 띠 색 [색] 또는 품띠처럼 [위, 아래] */
 function buildAvatar(look, opts = {}) {
+  if (opts.dobok) look = { ...look, top: 'sport', topColor: '#f8f9fa', bottom: 'track', bottomColor: '#f8f9fa', headwear: 'none' };
   const M = (c, o) => World3D.mat(c, o);
   const DS = { side: THREE.DoubleSide };
   const mesh = (geo, color, pos = [0, 0, 0], o) => {
@@ -41,9 +43,10 @@ function buildAvatar(look, opts = {}) {
     hip.position.set(0.16 * s, 0.95, 0);
     const r = longLegs && bottom.id !== 'leggings' ? 0.13 : 0.12;
     hip.add(mesh(new THREE.CylinderGeometry(r, r - 0.01, 0.8, 10), legColor, [0, -0.4, 0]));
-    if (!dress && bottom.id === 'track') hip.add(mesh(new THREE.BoxGeometry(0.03, 0.78, 0.07), botColor === '#f8f9fa' ? '#4dabf7' : '#ffffff', [0.125 * s, -0.4, 0]));
+    if (!dress && bottom.id === 'track' && !opts.dobok) hip.add(mesh(new THREE.BoxGeometry(0.03, 0.78, 0.07), botColor === '#f8f9fa' ? '#4dabf7' : '#ffffff', [0.125 * s, -0.4, 0]));
     if (!dress && bottom.id === 'shorts') hip.add(mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.32, 10), botColor, [0, -0.12, 0]));
-    hip.add(buildShoe(look, mesh));
+    if (opts.dobok) hip.add(mesh(new THREE.BoxGeometry(0.2, 0.12, 0.34), SKIN3, [0, -0.83, 0.07])); // 맨발
+    else hip.add(buildShoe(look, mesh));
     body.add(hip);
     return hip;
   });
@@ -96,6 +99,22 @@ function buildAvatar(look, opts = {}) {
   } else if (top === 'cardigan') {
     body.add(mesh(new THREE.BoxGeometry(0.04, 0.6, 0.04), '#e8590c', [0, 1.27, 0.355]));
     for (let i = 0; i < 3; i++) body.add(mesh(new THREE.SphereGeometry(0.035, 8, 6), '#e8590c', [0.06, 1.12 + i * 0.15, 0.36]));
+  } else if (opts.dobok) {
+    // 여민 깃과 띠
+    for (const s of [-1, 1]) {
+      const collar = mesh(new THREE.BoxGeometry(0.07, 0.5, 0.04), opts.dobok[0] === '#212529' ? '#212529' : '#dee2e6', [0.085 * s, 1.4, 0.33]);
+      collar.rotation.z = -0.36 * s;
+      body.add(collar);
+    }
+    cyl(0.37, 0.42, 0.34, 0.92, '#f8f9fa', 16); // 저고리 자락
+    const belts = opts.dobok[1] ? [[1.115, opts.dobok[0]], [1.055, opts.dobok[1]]] : [[1.085, opts.dobok[0]]];
+    for (const [y, c] of belts) cyl(0.385, 0.39, 0.12 / belts.length, y, c, 20);
+    body.add(mesh(new THREE.BoxGeometry(0.13, 0.13, 0.08), opts.dobok[0], [0, 1.085, 0.4]));
+    for (const s of [-1, 1]) {
+      const tail = mesh(new THREE.BoxGeometry(0.08, 0.34, 0.03), opts.dobok[s > 0 ? opts.dobok.length - 1 : 0], [0.08 * s, 0.9, 0.44]);
+      tail.rotation.z = 0.3 * s;
+      body.add(tail);
+    }
   } else if (top === 'sport') {
     cyl(0.345, 0.35, 0.07, 1.3, mainColor === '#f8f9fa' ? '#ff6b6b' : '#ffffff', 16);
   } else if (coat) {
@@ -413,7 +432,19 @@ function buildHeadwear(head, type, mesh, bandR) {
       });
       break;
     case 'starpin':
-      for (const [x, y, r] of [[0.39, 0.33, 0.13], [0.25, 0.48, 0.08]]) put(new THREE.CylinderGeometry(r, r, 0.05, 5), '#fcc419', [x, y, 0.35], [Math.PI / 2, 0, 0]);
+      // 오각별 두 개: 머리 겉면에 붙어 바깥을 보고, 작은 빛이 번갈아 반짝인다
+      for (const [x, y, z, r, i] of [[0.4, 0.36, 0.42, 0.21, 0], [0.16, 0.56, 0.4, 0.13, 1]]) {
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+        g.lookAt(x * 2.4, y * 1.7, z * 3); // 앞에서도 별이 보이게 조금 앞쪽으로 돌린다
+        const back = mesh(starGeometry(r * 1.22, 0.03), '#ffffff', [0, 0, 0]);
+        const star = mesh(starGeometry(r, 0.07), '#ffc300', [0, 0, 0.02]);
+        const glint = new THREE.Mesh(starGeometry(r * 0.62, 0.01, 4, 0.22), World3D.basic('#ffffff'));
+        glint.position.set(r * 0.42, r * 0.42, 0.12);
+        glint.onBeforeRender = () => glint.scale.setScalar(0.35 + 0.65 * Math.abs(Math.sin(performance.now() / 420 + i * 1.6)));
+        g.add(back, star, glint);
+        head.add(g);
+      }
       break;
     case 'beret': {
       const b = put(new THREE.SphereGeometry(0.68, 24, 14), '#e03131', [0.05, 0.37, -0.05], [-0.1, 0, -0.16]);
@@ -609,6 +640,18 @@ function replaceAvatar(parent, old, look, opts) {
   a.root.rotation.y = rotY;
   parent.add(a.root);
   return a;
+}
+
+/** 별 모양 판 (points = 뾰족한 끝의 수, inner = 안쪽 반지름 비율) */
+function starGeometry(r, depth, points = 5, inner = 0.5) {
+  const s = new THREE.Shape();
+  for (let i = 0; i < points * 2; i++) {
+    const a = (i * Math.PI) / points + Math.PI / 2;
+    const q = i % 2 ? r * inner : r;
+    s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q);
+  }
+  s.closePath();
+  return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false });
 }
 
 const TEACHER_LOOK = { hair: 'bob', hairColor: '#2b2b2b', headwear: 'navycap', face: 'none', top: 'safety', bottom: 'jeans', shoes: 'sneakers', bag: null };

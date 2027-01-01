@@ -50,7 +50,10 @@ const GUIDES = {
   ],
   'rc-bubble': [{ text: '비눗방울을 톡톡 눌러요', demo: 'tap', icons: ['🔵'] }],
   'rc-bag': [{ text: '바구니까지 끌어서 놓아요', demo: 'drag', icons: ['👝', '🧺'] }],
-  lunch: [{ text: '음식을 끌어서 칸에 담아요', demo: 'drag', icons: ['🍚', '🍽️'] }],
+  lunch: [
+    { text: '음식을 끌어서 칸에 담아요', demo: 'drag', icons: ['🍚', '🍽️'] },
+    { text: '반찬은 놓고 싶은 자리에 놓아요', demo: 'drag', icons: ['🍗', '🍽️'] },
+  ],
   music: [
     { text: '실로폰 소리를 잘 들어요', demo: 'listen', icons: ['🎵'] },
     { text: '들은 차례대로 눌러요', demo: 'order', icons: ['도', '레', '미'] },
@@ -61,8 +64,8 @@ const GUIDES = {
     { text: '햄스터를 누르면 먹이를 줘요', demo: 'tap', icons: ['🐹'] },
   ],
   art: [
-    { text: '빈칸에 올 색을 골라 눌러요', demo: 'tap', icons: ['🔴', '🟡', '🔵'], at: 1 },
-    { text: '종이는 접는 차례대로 눌러요', demo: 'order', icons: ['1', '2', '3'] },
+    { text: '도구와 색을 골라요', demo: 'tap', icons: ['🖍️', '🖌️', '🌈'], at: 1 },
+    { text: '종이에 마음껏 칠해요', demo: 'drag', icons: ['🖍️', '🖼️'] },
   ],
   drama: [
     { text: '선생님 동작을 잘 봐요', demo: 'look', icons: ['👀', '👩‍🏫'] },
@@ -86,6 +89,22 @@ const GUIDES = {
   english: [
     { text: '영어 소리를 잘 들어요', demo: 'listen', icons: ['🔤'] },
     { text: '알맞은 글자를 눌러요', demo: 'tap', icons: ['A', 'B', 'C'], at: 1 },
+  ],
+  store: [
+    { text: '마음에 드는 스티커를 눌러요', demo: 'tap', icons: ['🌟', '💎', '🦋'], at: 1 },
+    { text: '모은 포인트로 살 수 있어요', demo: 'look', icons: ['🏫', '🎁'] },
+  ],
+  piano: [
+    { text: '치고 싶은 노래를 골라요', demo: 'tap', icons: ['⭐', '🦋', '🔔'], at: 1 },
+    { text: '반짝이는 건반을 눌러요', demo: 'order', icons: ['도', '레', '미'] },
+  ],
+  artroom: [
+    { text: '그리고 싶은 종이를 골라요', demo: 'tap', icons: ['🖍️', '🐟', '🤖'], at: 1 },
+    { text: '다 그리면 전시실에 걸려요', demo: 'look', icons: ['🎨', '🖼️'] },
+  ],
+  tkd: [
+    { text: '사범님 동작을 잘 봐요', demo: 'look', icons: ['👀', '🥋'] },
+    { text: '본 차례대로 동작을 눌러요', demo: 'order', icons: ['✊', '✋', '🦶'] },
   ],
   book: [
     { text: '스티커를 끌어서 붙여요', demo: 'drag', icons: ['🦄', '🖼️'] },

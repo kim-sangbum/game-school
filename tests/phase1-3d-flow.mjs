@@ -287,27 +287,40 @@ async function doLunch(t, { checks = true } = {}) {
   await t.waitFor("G.scene.phase === 'play'");
   const stars0 = await t.js('G.stars');
   const n = await t.js('G.scene.foods.length');
-  const center = (sel) => t.js(`(() => { const c = ${sel}; return { x: c.x + (c.w || 120) / 2, y: c.y + (c.h || 120) / 2 }; })()`);
+  const center = (sel) => t.js(`(() => { const c = ${sel}; return { x: c.x + (c.w || c.size || 120) / 2, y: c.y + (c.h || c.size || 120) / 2 }; })()`);
   if (checks) {
-    await t.check(`급식: 음식 ${n}개 (난이도 1은 밥·국·반찬)`, "G.scene.foods.map(f => f.cat).sort().join() === 'rice,side,soup' && G.scene.cells.length === 3");
+    await t.check(`급식: 음식 ${n}개 (난이도 1은 밥·국·반찬 3)`, "G.scene.foods.map(f => f.cat).sort().join() === 'rice,side,side,side,soup' && G.scene.cells.length === 3");
     await t.shot('lunch', '급식 식판');
-    const f0 = await center('G.scene.foods[0]');
-    const wrongCell = await center('G.scene.cells.find(c => c.cat !== G.scene.foods[0].cat)');
+    await t.js("(G.scene.foods.push(G.scene.foods.shift()), true)"); // 집으면 끝으로 가므로 미리 끝에 둔다
+    const f0 = await center('G.scene.foods.slice(-1)[0]');
+    const wrongCell = await center('G.scene.cells.find(c => c.cat !== G.scene.foods.slice(-1)[0].cat)');
     await dragL(t, f0, wrongCell);
-    await t.check('급식: 틀린 칸이면 제자리로, 별 그대로', `G.stars === ${stars0} && !G.scene.foods[0].placed && G.scene.foods[0].x === G.scene.foods[0].hx && G.scene.foods[0].wrong === 1`);
+    await t.check('급식: 틀린 칸이면 제자리로, 별 그대로', `G.stars === ${stars0} && (f => !f.placed && f.x === f.hx && f.wrong === 1)(G.scene.foods.slice(-1)[0])`);
     await sleep(450);
     await dragL(t, f0, wrongCell);
-    await t.check('급식: 같은 음식 2번 틀리면 맞는 칸 반짝', 'G.scene.foods[0].wrong === 2 && G.scene.msg.includes("반짝")');
+    await t.check('급식: 같은 음식 2번 틀리면 맞는 칸 반짝', 'G.scene.foods.slice(-1)[0].wrong === 2 && G.scene.msg.includes("반짝")');
     await sleep(150);
     await t.shot('lunch-hint', '급식 힌트 (맞는 칸 반짝)');
     await sleep(350);
   }
   for (let i = 0; i < n; i++) {
-    const from = await center(`G.scene.foods[${i}]`);
-    const to = await center(`G.scene.cells.find(c => c.cat === G.scene.foods[${i}].cat)`);
-    await dragL(t, from, to);
-    if (i < n - 1) await t.check(`급식: ${i + 1}번째 음식 담김`, `G.scene.foods[${i}].placed`);
+    // 집은 음식은 맨 위(배열 끝)로 가므로 아직 안 담은 첫 음식을 찾는다
+    const f = await t.js('G.scene.foods.find(f => !f.placed)');
+    const to = await center(`G.scene.cells.find(c => c.cat === '${f.cat}')`);
+    const sides = await t.js("G.scene.foods.filter(f => f.placed && f.cat === 'side').length");
+    if (f.cat === 'side') to.x += (sides - 1) * 130;
+    await dragL(t, { x: f.x + 75, y: f.y + 75 }, to);
+    if (checks) await t.check(`급식: ${i + 1}번째 음식 담김`, `G.scene.foods.find(f => f.name === '${f.name}').placed`);
   }
+  if (checks) {
+    await t.shot('lunch-full', '다 담은 식판');
+    const s = await t.js("G.scene.foods.find(f => f.cat === 'side')");
+    await dragL(t, { x: s.x + 75, y: s.y + 75 }, { x: 640, y: 150 });
+    await t.check('급식: 담은 반찬을 반찬칸 안에서 다시 옮김, 별 그대로', `(() => { const f = G.scene.foods.find(f => f.name === '${s.name}'); return Math.abs(f.x - 565) < 3 && f.y >= 114 && f.placed && G.stars === ${stars0} + ${n}; })()`);
+    await dragL(t, { x: 640, y: 189 }, { x: 640, y: 660 });
+    await t.check('급식: 칸 밖에 놓으면 있던 자리로', `Math.abs(G.scene.foods.find(f => f.name === '${s.name}').x - 565) < 3 && G.scene.phase === 'play'`);
+  }
+  await tapButton(t, 'lunch-done');
   await t.waitFor("G.scene.phase === 'result'", { timeout: 5000 });
   if (checks) await t.check(`급식: 모두 담으면 별 +${n}`, `G.stars === ${stars0} + ${n}`);
 }

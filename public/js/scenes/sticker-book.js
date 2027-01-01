@@ -90,6 +90,7 @@ Scenes.STICKER_BOOK = {
     this.trayPage = 0;
     this.selected = null; // 고른 스티커 (크기·돌리기 버튼이 보인다)
     this.drag = null; // { id(포인터), s, x, y, dx, dy, sx, sy, moved }
+    this.peel = null; // 뗄지 묻는 중인 산 스티커
     this.pop = null; // 방금 붙인 스티커 { s, t }
     this.msg = G.save.stickers.length ? LINES.book.start : LINES.book.empty;
     if (this.guideId()) Guide.first('book', () => Voice.speak(this.msg));
@@ -108,7 +109,7 @@ Scenes.STICKER_BOOK = {
   },
 
   // ───────── 스티커 ─────────
-  sizeOf: (s) => STICKER_SIZES[s.size == null ? 1 : s.size],
+  sizeOf: (s) => STICKER_SIZES[s.size == null ? 1 : s.size] * ((SHOP_BY_ID[s.id] || {}).scale || 1),
   placed() {
     return G.save.stickers.filter((s) => s.x != null && (s.page || 0) === this.page);
   },
@@ -201,11 +202,18 @@ Scenes.STICKER_BOOK = {
       return;
     }
     if (U.inRect(p, SHEET)) {
+      const first = s.x == null && isShopSticker(s.id);
       s.page = this.page;
       this.clampTo(s, (p.x + d.dx - SHEET.x) / SHEET.k, (p.y + d.dy - SHEET.y) / SHEET.k);
       this.toTop(s);
       this.select(s);
       this.changed(s);
+      if (first) Voice.speak(this.msg);
+    } else if (s.x != null && U.inRect(p, BOX) && isShopSticker(s.id)) {
+      // 산 스티커는 떼면 사라지므로 한 번 묻는다 (그동안 제자리에 있다)
+      this.peel = s;
+      this.msg = LINES.book.peel;
+      Voice.speak(this.msg);
     } else if (s.x != null && U.inRect(p, BOX)) {
       // 떼기: 상자로 돌아가고 크기·방향은 처음대로
       Object.assign(s, { x: null, y: null, page: 0, size: 1, rot: 0 });
@@ -217,6 +225,17 @@ Scenes.STICKER_BOOK = {
     }
     this.trayPage = Math.min(this.trayPage, this.trayPages() - 1);
   },
+  /** 산 스티커 떼기: 사라진다 */
+  tearOff(yes) {
+    const s = this.peel;
+    this.peel = null;
+    this.msg = LINES.book.start;
+    Sfx.tap();
+    if (!yes) return;
+    G.save.stickers.splice(G.save.stickers.indexOf(s), 1);
+    Store.persist();
+    this.msg = LINES.book.gone;
+  },
   onPause() {
     this.drag = null;
   },
@@ -226,7 +245,7 @@ Scenes.STICKER_BOOK = {
   },
   select(s) {
     this.selected = s;
-    this.msg = LINES.book.edit;
+    this.msg = isShopSticker(s.id) ? LINES.book.shop : LINES.book.edit;
   },
 
   // ───────── 그리기 ─────────
@@ -235,14 +254,15 @@ Scenes.STICKER_BOOK = {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(((s.rot || 0) * Math.PI) / 4);
-    D.emoji(s.id, 0, 0, this.sizeOf(s) * 0.82 * k * scale);
+    drawStickerArt(s.id, this.sizeOf(s) * k * scale, this.t);
     ctx.restore();
   },
   render() {
     fillScreen('#ffe8cc');
-    const kinds = new Set(G.save.stickers.map((s) => s.id)).size;
+    const bought = G.save.stickers.filter((s) => isShopSticker(s.id)).length;
+    const kinds = new Set(G.save.stickers.map((s) => s.id).filter((id) => !isShopSticker(id))).size;
     D.rr(560, 16, 600, 70, 35, 'rgba(255,255,255,0.92)', '#2b2d42', 3);
-    D.text(`📖 모은 스티커 ${kinds} / ${STICKERS.length + SPECIAL_STICKERS.length}`, 860, 52, { size: 32 });
+    D.text(`📖 모은 스티커 ${kinds} / ${STICKERS.length + SPECIAL_STICKERS.length}${bought ? ` · 🏪 ${bought}장` : ''}`, 860, 52, { size: 32 });
 
     // 도화지
     D.rr(SHEET.x - 6, SHEET.y - 2, SHEET.w + 12, SHEET.h + 12, 26, 'rgba(0,0,0,0.15)');
@@ -262,6 +282,19 @@ Scenes.STICKER_BOOK = {
     D.text(this.msg, SHEET.x + SHEET.w / 2, 636, { size: 38 });
     if (this.selected && !(d && d.moved)) this.renderTools();
     if (d && d.moved) this.drawSticker(d.s, d.x + d.dx, d.y + d.dy, SHEET.k);
+    if (this.peel) this.renderPeel();
+  },
+  renderPeel() {
+    fillScreen('rgba(20, 24, 40, 0.55)');
+    D.blocker();
+    D.rr(320, 150, 640, 420, 36, '#fffdf7', '#2b2d42', 4);
+    ctx.save();
+    ctx.translate(640, 265);
+    drawStickerArt(this.peel.id, 170, this.t);
+    ctx.restore();
+    D.text(LINES.book.peel, 640, 396, { size: 36 });
+    D.button({ id: 'peel-no', x: 356, y: 446, w: 274, h: 100, label: '그대로 둘래요', size: 34, fill: '#06d6a0', color: '#ffffff', onTap: () => this.tearOff(false) });
+    D.button({ id: 'peel-yes', x: 650, y: 446, w: 274, h: 100, label: '뗄래요', size: 34, onTap: () => this.tearOff(true) });
   },
   renderLeft() {
     D.button({ id: 'book-close', x: 16, y: 104, w: 112, h: 100, label: '닫기', size: 34, fill: '#ff9f1c', color: '#ffffff', onTap: () => this.close() });
@@ -291,7 +324,10 @@ Scenes.STICKER_BOOK = {
     const pages = this.trayPages();
     this.trayShown().forEach((g, i) => {
       const r = this.slotRect(i);
-      D.emoji(g[0].id, r.x + 43, r.y + 45, 60);
+      ctx.save();
+      ctx.translate(r.x + 43, r.y + 45);
+      drawStickerArt(g[0].id, isShopSticker(g[0].id) ? 80 : 73, this.t);
+      ctx.restore();
       if (g.length > 1) {
         D.rr(r.x + 46, r.y + 58, 42, 27, 13, '#e8590c');
         D.text('×' + g.length, r.x + 67, r.y + 72, { size: 20, color: '#ffffff' });

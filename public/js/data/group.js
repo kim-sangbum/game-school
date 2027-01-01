@@ -1,6 +1,6 @@
 'use strict';
 /*
- * 3·4교시(통합교과·연극) 데이터: 음악 가락, 연극 동작, 정리할 물건, 미술(대칭·종이접기) 문제.
+ * 3·4교시(통합교과·연극) 데이터: 음악 가락, 연극 동작, 정리할 물건. (미술은 data/art-pages.js)
  * 화면과 진행은 scenes/lesson-group.js. 이 파일은 tools/guide-lines.mjs도 읽으므로 화면 코드를 넣지 않는다.
  */
 
@@ -70,72 +70,4 @@ function makeTidy(diff) {
     const cats = U.shuffle(Object.keys(BASKETS)).slice(0, TIDY_COUNT[diff].length);
     return { cats, items: cats.flatMap((cat, i) => U.shuffle(TIDY_ITEMS[cat]).slice(0, TIDY_COUNT[diff][i]).map(([e, name]) => ({ e, name, cat }))) };
   }, (x) => x.items.map((it) => it.name).sort().join());
-}
-
-// ───────── 미술 ─────────
-const PAINTS = [
-  { name: '빨강', color: '#ff6b6b' },
-  { name: '주황', color: '#ff9f43' },
-  { name: '노랑', color: '#ffe066' },
-  { name: '초록', color: '#51cf66' },
-  { name: '파랑', color: '#4dabf7' },
-  { name: '보라', color: '#b197fc' },
-];
-const SYM_FIGURES = [
-  { id: 'butterfly', parts: 2 },
-  { id: 'heart', parts: 2 },
-  { id: 'tree', parts: 3 },
-  { id: 'house', parts: 2 },
-  { id: 'cake', parts: 3 },
-];
-const symTip = (name) => `왼쪽이 ${name}, 오른쪽도 ${name}!`;
-const SYM_TIP2 = '가운데를 접으면 같은 색이 만나요';
-/** 종이접기: 접는 순서대로 4단계 이름 (그림은 lesson-group.js의 drawFold) */
-const FOLDS = [
-  { id: 'plane', name: '비행기', steps: ['종이 펴기', '모서리 접기', '더 뾰족하게', '날개 펴기'] },
-  { id: 'boat', name: '배', steps: ['종이 펴기', '반으로 접기', '모서리 접기', '벌려서 배'] },
-  { id: 'dog', name: '강아지', steps: ['종이 펴기', '반으로 접기', '두 귀 접기', '얼굴 그리기'] },
-  { id: 'tulip', name: '튤립', steps: ['종이 펴기', '반으로 접기', '꽃잎 접기', '줄기 붙이기'] },
-  { id: 'heart', name: '하트', steps: ['종이 펴기', '위아래 접기', '올려 접기', '둥글게 접기'] },
-];
-const foldTip = (name) => `${name} 완성! 순서대로 잘 접었어요`;
-
-/** 미술 5문제: 1 대칭 그림 한 칸 / 2 대칭 무늬 두 칸 / 3 종이접기 순서 1 + 대칭 무늬 4 */
-function makeArtQuiz(diff) {
-  if (diff === 1) {
-    return U.shuffle(SYM_FIGURES).map((fig) => {
-      const { colors, blank } = Fresh.make('art', () => ({ colors: U.shuffle([0, 1, 2, 3, 4, 5]), blank: Math.floor(Math.random() * fig.parts) }), (x) => [fig.id, x.blank, ...x.colors.slice(0, fig.parts)].join('-'));
-      const ans = colors[blank];
-      const opts = U.shuffle([ans, colors[(blank + 1) % fig.parts], colors[5]]);
-      return {
-        type: 'sym', board: { kind: 'figure', id: fig.id, colors: colors.slice(0, fig.parts), blank }, ask: LINES.ask.sym1,
-        options: opts.map((c) => PAINTS[c].name), swatches: opts.map((c) => [c]), answer: opts.indexOf(ans), tip: symTip(PAINTS[ans].name),
-      };
-    });
-  }
-  const grid = () => {
-    const { pal, cells, blanks } = Fresh.make('art', () => {
-      const pal = U.shuffle([0, 1, 2, 3, 4, 5]).slice(0, 4);
-      // 왼쪽 반 3줄×2칸. 물어볼 두 칸은 색이 서로 다르다
-      const cells = U.shuffle([...pal, pal[0], pal[1]]);
-      const b1 = Math.floor(Math.random() * 6);
-      const b2 = U.shuffle([0, 1, 2, 3, 4, 5].filter((i) => cells[i] !== cells[b1]))[0];
-      const blanks = [b1, b2].sort((a, b) => a - b);
-      return { pal, cells, blanks };
-    }, (x) => x.cells.join('') + '-' + x.blanks.join(''));
-    const [a, b] = blanks.map((i) => cells[i]);
-    const other = pal.find((c) => c !== a && c !== b);
-    const good = [a, b];
-    const opts = U.shuffle([good, [b, a], [a, other]]);
-    return {
-      type: 'sym', board: { kind: 'grid', cells, blanks }, ask: LINES.ask.sym2,
-      options: opts.map((o) => o.map((c) => PAINTS[c].name).join('·')), swatches: opts, answer: opts.indexOf(good), tip: SYM_TIP2,
-    };
-  };
-  if (diff === 2) return [0, 1, 2, 3, 4].map(grid);
-  const [f] = Fresh.pick('fold', FOLDS, 1, (x) => x.id);
-  let order;
-  do order = U.shuffle([0, 1, 2, 3]); while (order.every((v, i) => v === i)); // 처음부터 순서대로면 다시 섞는다
-  const fold = { type: 'fold', fold: f, parts: f.steps, cards: order.map((o) => ({ w: f.steps[o], order: o, used: false })), ask: LINES.ask.fold, wrongLine: LINES.wrong, tip: foldTip(f.name) };
-  return [fold, ...[0, 1, 2, 3].map(grid)];
 }

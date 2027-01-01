@@ -74,6 +74,14 @@ function defaultSave() {
     bookPage: 0, // 스티커북에서 마지막으로 본 도화지
     plantStage: 0, // 돌봄 화분: 0 씨앗 → 1 새싹 → 2 잎 → 3 꽃봉오리 → 4 꽃
     englishDay: 0, // 방과후 영어를 마친 날 (하루 한 번)
+    points: 0, // 편의점에서 쓰는 포인트 (별과 따로, data/shop.js)
+    onTimeDay: 0, // 제시간 등교 포인트를 받은 날 (하루 한 번)
+    piano: {}, // 피아노 학원에서 마친 단계 { 노래: 비트 (1단계 = 1, 2단계 = 2, 3단계 = 4 …) }
+    pianoDay: 0, // 학원 포인트를 받은 날 (학원마다 하루 한 번)
+    artDay: 0,
+    tkdDay: 0,
+    tkdCount: 0, // 태권도 연습에 성공한 날 수 (줄지 않는다)
+    tkdBelt: 0, // 지금 띠 (data/academy.js BELTS의 차례)
     plantDay: 0, // 화분이 마지막으로 자란 날 (하루 한 번)
     used: {}, // 수업에서 이미 나온 문제 { 종류: [이름, 나온 순서대로] } (fresh.js)
     guides: {}, // 이미 본 짝꿍 안내 { 안내 이름: true } (guide.js)
@@ -101,6 +109,8 @@ const Store = {
     d.maxDay = Math.max(d.maxDay, d.day);
     d.bookPage = Math.min(d.bookPage, 3);
     d.plantStage = Math.min(d.plantStage, 4);
+    d.tkdBelt = Math.min(d.tkdBelt, BELTS.length - 1);
+    for (const [k, v] of Object.entries(obj(s.piano))) if (SONGS.some((x) => x.id === k)) d.piano[k] = count(v, 31);
     const avatar = obj(s.avatar);
     for (const k of ['name', 'buddy']) d.avatar[k] = text(avatar[k], 6).trim() || d.avatar[k];
     for (const k in d.avatar.look) if (/^#?[\w-]{1,20}$/.test(text(obj(avatar.look)[k], 99))) d.avatar.look[k] = avatar.look[k];
@@ -572,7 +582,7 @@ function updateFx(dt) {
     if (G.toast.t <= 0) G.toast = null;
   }
   for (const f of G.fx) f.t += dt;
-  G.fx = G.fx.filter((f) => f.t < 0.8);
+  G.fx = G.fx.filter((f) => f.t < (f.life || 0.8));
 }
 
 function drawToast() {
@@ -586,6 +596,13 @@ function drawToast() {
 
 function drawFx() {
   for (const f of G.fx) {
+    if (f.points) {
+      // 포인트: 제자리에서 떠오른다
+      const y = f.y - 70 * Math.min(1, f.t / 0.6);
+      drawCoin(f.x - 46, y, 26);
+      D.text('+' + f.points, f.x + 24, y + 2, { size: 46, color: '#d9480f', outline: '#ffffff' });
+      continue;
+    }
     const k = Math.min(1, f.t / 0.8);
     const e = 1 - (1 - k) * (1 - k);
     const x = U.lerp(f.x, 56, e);

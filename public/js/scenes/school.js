@@ -343,9 +343,10 @@ Scenes.SCHOOL = {
     }
   },
 
-  openBook() {
+  /** 2D 책·게시판을 연다. 닫으면 서 있던 자리로 */
+  openBook(scene = 'STICKER_BOOK') {
     const { x, y, face } = this.player;
-    goto('STICKER_BOOK', { back: 'SCHOOL', arg: { at: { player: { x, y, face, moving: false }, buddy: { ...this.buddy }, yaw: this.yaw } } });
+    goto(scene, { back: 'SCHOOL', arg: { at: { player: { x, y, face, moving: false }, buddy: { ...this.buddy }, yaw: this.yaw } } });
   },
 
   // ───────── HUD ─────────
@@ -384,6 +385,14 @@ Scenes.SCHOOL = {
           D.text('스티커북', x + 48, y + 78, { size: 20 });
         },
         onTap: () => this.openBook(),
+      });
+      D.button({
+        id: 'gallery', x: 1172, y: 228, w: 96, h: 96, fill: '#ffffff',
+        draw: (x, y) => {
+          D.emoji('🖼️', x + 48, y + 40, 46);
+          D.text('우리 작품', x + 48, y + 78, { size: 20 });
+        },
+        onTap: () => this.openBook('GALLERY'),
       });
     }
   },

@@ -58,12 +58,20 @@ export default async (t) => {
         await at(R.kind === 'slide' ? R.zone.x + 30 + dx : R.x + dx, R.y + dy);
         await walk(dir, "G.scene.mode === 'ride'");
         await t.check(`${id}: 가까이 가면 탐`, `G.scene.ride.id === '${id}'`);
-        const marks = R.kind === 'slide' ? [1, 1 + R.climb + R.go * 0.35, 1 + R.climb + R.go * 0.8] : R.kind === 'gym' ? [1.2, 3.2] : [R.time * 0.55];
+        const marks = R.kind === 'slide' ? [1, 1 + R.climb + R.go * 0.35, ...(R.spiral ? [1 + R.climb + R.go * 0.55, 1 + R.climb + R.go * 0.68] : []), 1 + R.climb + R.go * 0.8] : R.kind === 'gym' ? [1.2, 3.2] : [R.time * 0.55];
+        if (R.spiral) {
+          // 내려오는 내내 아이 바로 밑에 홈통이 있고, 얼굴은 나아가는 쪽을 본다
+          await t.js("(window.__sp = [], (() => { const s = G.scene, f = s.updateRide; let last = null; s.updateRide = function (dt) { f.call(this, dt); const r = this.ride, R = r && RIDES[r.id]; if (!r || r.t < 1 + R.climb + 0.2 || r.t > 1 + R.climb + R.go - 0.1) return; const p = this.avatar.root.position.clone(); const m = []; this.three.scene.traverse(o => { if (o.isMesh) m.push(o); }); let under = false; this.avatar.root.visible = false; const ray = new THREE.Raycaster(new THREE.Vector3(p.x, p.y + 1.6, p.z), new THREE.Vector3(0, -1, 0), 0, 1.6); const mine = new Set(); this.avatar.root.traverse(o => mine.add(o)); const hit = ray.intersectObjects(m.filter(o => !mine.has(o)), false)[0]; this.avatar.root.visible = true; under = !!hit; let ok = true; if (last) { const a = Math.atan2(p.x - last.x, p.z - last.z) - this.avatar.root.rotation.y; ok = Math.cos(a) > 0.8; } last = p; __sp.push([under, ok]); }; })(), true)");
+        }
         for (let i = 0; i < marks.length; i++) {
           await t.waitFor(`!G.scene.ride || G.scene.ride.t > ${marks[i]}`, { timeout: 20000, interval: 10 });
           await t.shot(`${tag}${id}-${i}`, id);
         }
         await t.waitFor("G.scene.mode === 'walk'", { timeout: 20000 });
+        if (R.spiral) {
+          const r = await t.js('[__sp.length, __sp.filter(x => x[0]).length, __sp.filter(x => x[1]).length]');
+          await t.check(`미끄럼틀 위로 내려오고 가는 쪽을 봄 (${r})`, String(r[0] > 10 && r[1] >= r[0] * 0.95 && r[2] >= r[0] * 0.95));
+        }
         await t.check(`${id}: 내려서 걸을 수 있음`, `!G.scene.ride && !G.scene.isBlocked(footBox(${P}.x, ${P}.y))`);
       });
     }

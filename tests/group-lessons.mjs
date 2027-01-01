@@ -65,14 +65,7 @@ export default async (t) => {
 
   if (!ONLY || ONLY === 'art') {
     await t.step('문제 만들기 점검 (단계마다 300번)', async () => {
-      await t.check('미술 대칭: 보기 3개가 서로 다르고 정답 색이 그림과 같음', `(() => {
-        for (const d of [1, 2]) for (let n = 0; n < 300; n++) for (const q of makeArtQuiz(d)) {
-          if (new Set(q.options).size !== 3 || q.answer < 0) return false;
-          const b = q.board, want = d === 1 ? [b.colors[b.blank]] : b.blanks.map(i => b.cells[i]);
-          if (q.swatches.filter(s => s.join() === want.join()).length !== 1 || q.swatches[q.answer].join() !== want.join()) return false;
-        }
-        return true; })()`);
-      await t.check('종이접기: 카드 4장이 섞여 나옴', "[...Array(300)].every(() => makeArtQuiz(3).slice(0, 1).every(q => q.type === 'fold' && q.cards.map(c => c.order).sort().join() === '0,1,2,3' && q.cards.some((c, i) => c.order !== i)))");
+      await t.check('미술: 색칠·반쪽·자유 그리기가 차례로', `[4, 9, 14, 19, 24, 29].map(d => makeArt(d).mode).join() === 'color,mirror,free,color,mirror,free'`);
       await t.check('연극: 같은 동작이 이어지지 않음', '[...Array(300)].every(() => [1, 2, 3].every(d => makeDrama(d).every(s => s.length === d + 2 && s.every((v, i) => v !== s[i - 1]))))');
     });
   }

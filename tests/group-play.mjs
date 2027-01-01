@@ -74,27 +74,40 @@ async function doCare(t, io, { checks, tag }) {
   return 3;
 }
 
+/** 미술: 아무것도 안 하고 누르기 → 도구·색 고르기 → 칠하기 → 되돌리기 → 완성 (별 5개, 우리 작품) */
 async function doArt(t, io, { checks, tag }) {
   const stars0 = await t.js('G.stars');
-  if (checks) await t.check(`${tag}: 5문제`, 'G.scene.quiz.length === 5');
-  for (let i = 0; i < 5; i++) {
-    await t.waitFor(`G.scene.qi === ${i} && !G.scene.solved`);
-    const q = await t.js('G.scene.quiz[G.scene.qi]');
-    const wrong = q.type === 'fold' ? 'card-' + q.cards.findIndex((c) => c.order === 3) : 'opt-' + ((q.answer + 1) % 3);
-    if (checks && i === 0) {
-      for (let k = 0; k < 2; k++) {
-        await io.tapButton(t, wrong);
-        await sleep(400);
-      }
-      await t.check(`${tag}: 오답 2번 → 별 그대로 + 힌트`, `G.stars === ${stars0} && G.scene.wrongStreak === 2 && G.scene.msg.includes('반짝')`);
-    }
-    if (checks) await t.shot(`${tag}-q${i + 1}`, `${tag} ${i + 1}번`);
-    if (q.type === 'fold') for (let o = 0; o < 4; o++) await io.tapButton(t, 'card-' + q.cards.findIndex((c) => c.order === o));
-    else await io.tapButton(t, 'opt-' + q.answer);
-    await t.check(`${tag}: ${i + 1}번 정답 → 별 +1`, `G.scene.solved && G.stars === ${stars0} + ${i + 1}`);
-    if (checks && (i === 0 || q.type === 'fold')) await t.shot(`${tag}-done${i + 1}`, `${tag} ${i + 1}번 정답`);
-    await io.tapButton(t, 'quiz-next');
+  const works = await t.js('Gallery.all().length');
+  const mode = await t.js('G.scene.game.mode');
+  if (checks) {
+    await io.tapButton(t, 'paint-done');
+    await t.check(`${tag}: 안 칠하면 끝나지 않음`, "G.scene.phase === 'play' && G.scene.msg === LINES.art.empty");
+    await t.shot(`${tag}-blank`, `${tag} 시작`);
   }
+  if (mode === 'mirror') {
+    await io.dragL(t, { x: 250, y: 300 }, { x: 400, y: 400 });
+    await t.check(`${tag}: 왼쪽 반은 칠해지지 않음`, 'Paint.touched === 0 && G.scene.msg === LINES.art.left');
+  }
+  for (const [i, tool] of ['pen', 'crayon', 'brush', 'rainbow'].entries()) {
+    await io.tapButton(t, 'tool-' + tool);
+    if (tool !== 'rainbow') await io.tapButton(t, 'color-' + [4, 9, 12][i]);
+    await io.dragL(t, { x: 620, y: 180 + i * 90 }, { x: 940, y: 210 + i * 90 });
+    if (checks) await t.check(`${tag}: ${tool} 선이 그려짐`, `Paint.touched === ${i + 1} && Paint.cx.getImageData(${Math.round((780 - 150) / 0.85)}, ${Math.round((195 + i * 90 - 106) / 0.85)}, 1, 1).data[3] > ${tool === 'crayon' ? -1 : 200}`);
+  }
+  await io.tapButton(t, 'tool-fill');
+  await io.tapButton(t, 'color-7');
+  await io.dragL(t, { x: 960, y: 125 }, { x: 960, y: 125 }, { steps: 1 });
+  await io.tapButton(t, 'tool-stamp');
+  await io.tapButton(t, 'stamp-5');
+  await io.dragL(t, { x: 880, y: 500 }, { x: 880, y: 500 }, { steps: 1 });
+  await t.check(`${tag}: 채우기·도장`, "Paint.touched === 6 && Paint.cx.getImageData(953, 22, 1, 1).data[3] === 255");
+  await io.tapButton(t, 'paint-undo');
+  await t.check(`${tag}: 되돌리기`, 'Paint.touched === 5');
+  await io.tapButton(t, 'tool-eraser');
+  await io.dragL(t, { x: 700, y: 560 }, { x: 800, y: 560 });
+  if (checks) await t.shot(`${tag}-painted`, `${tag} 칠한 뒤`);
+  await io.tapButton(t, 'paint-done');
+  await t.check(`${tag}: 별 +5, 우리 작품에 걸림`, `G.stars === ${stars0} + 5 && Gallery.all().length === ${Math.min(24, works + 1)} && Gallery.all().slice(-1)[0].title === G.scene.game.page.name`);
   return 5;
 }
 

@@ -359,6 +359,7 @@ const Playground = {
       h = H + 0.08 - SIT_H * down;
       this.avatar.update(dt, r.t < t1 + 0.3);
       if (down > 0) sit(-1.45 * down, -0.6 * down);
+      if (R.spiral) face -= (down * Math.PI) / 2; // 내려갈 쪽으로 돌아앉는다
     } else {
       const k = U.clamp((r.t - t2) / go, 0, 1);
       const up = ease(t3 + 0.05, t3 + 0.4); // 다 내려와 일어선다
@@ -369,7 +370,7 @@ const Playground = {
         v = -Math.sin(a) * SPIRAL.r;
         h = U.lerp(H + 0.1, 0.27, kk) - SIT_H;
         // 진행 방향 (세계 좌표: x = cx - u, z = cz - v)
-        face = Math.atan2(Math.cos(a), Math.sin(a));
+        face = a - Math.PI * 2;
         v -= up * 3.4;
       } else {
         u = -0.75 + k * k * (L + 0.25);
@@ -413,10 +414,10 @@ function buildSlide(H = 2, L = 3, [c1, c2] = ['#ff6b6b', '#fa5252'], spiral = nu
       const k = i / N;
       const a = Math.PI + k * spiral.turns * Math.PI * 2;
       const y = H + 0.05 + (0.22 - H - 0.05) * k;
-      for (const [dr, dy] of [[-0.58, 0.42], [-0.5, 0], [0.5, 0], [0.58, 0.55]]) pos.push(spiral.ax + Math.cos(a) * (spiral.r + dr), y + dy, Math.sin(a) * (spiral.r + dr));
+      for (const [dr, dy] of [[-0.58, 0.42], [-0.5, 0], [0.5, 0], [0.58, 0.55]]) pos.push(spiral.ax + Math.cos(a) * (spiral.r + dr), y + dy, -Math.sin(a) * (spiral.r + dr)); // 도는 쪽은 poseSlide와 같아야 한다
       if (i < N) for (let j = 0; j < 3; j++) {
         const p = i * 4 + j;
-        idx.push(p, p + 4, p + 1, p + 1, p + 4, p + 5);
+        idx.push(p, p + 1, p + 4, p + 1, p + 5, p + 4);
       }
     }
     const geo = new THREE.BufferGeometry();

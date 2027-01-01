@@ -9,8 +9,8 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const load = (f) => readFileSync(root + 'public/js/' + f, 'utf8');
 const ctx = { window: {} };
 vm.createContext(ctx);
-for (const f of ['data/neighborhood.js', 'data/lines.js', 'data/guide.js', 'data/special.js', 'day.js', 'data/korean.js', 'data/group.js']) vm.runInContext(load(f), ctx);
-vm.runInContext('this.LINES = LINES; this.GUIDES = GUIDES; this.Day = Day; this.KOREAN = KOREAN; this.specialLines = [...Object.values(SPECIAL_LINES).flatMap((l) => [l.ask, l.end]), ...Object.values(SPECIAL_QUIZ).flat().flatMap(([, ask, tip]) => [ask, tip]), ...MIXES.flatMap((m) => [mixAsk(m), mixTip(m)])]; this.spacingAnswer = spacingAnswer; this.batchimSay = batchimSay; this.artTips = [...PAINTS.map((p) => symTip(p.name)), SYM_TIP2, ...FOLDS.map((f) => foldTip(f.name))];', ctx);
+for (const f of ['data/neighborhood.js', 'data/lines.js', 'data/guide.js', 'data/special.js', 'day.js', 'data/korean.js', 'data/group.js', 'data/art-pages.js', 'data/academy.js']) vm.runInContext(load(f), ctx);
+vm.runInContext('this.LINES = LINES; this.GUIDES = GUIDES; this.Day = Day; this.KOREAN = KOREAN; this.specialLines = [...Object.values(SPECIAL_LINES).flatMap((l) => [l.ask, l.end]), ...Object.values(SPECIAL_QUIZ).flat().flatMap(([, ask, tip]) => [ask, tip]), ...MIXES.flatMap((m) => [mixAsk(m), mixTip(m)])]; this.spacingAnswer = spacingAnswer; this.batchimSay = batchimSay; this.artAsks = ART_TOPICS.map((x) => x.ask); this.academyLines = [...SONGS.map((s) => s.name), ...PIANO_STEPS.map((s) => s.ask), ...TKD_MOVES.map((m) => m.say)];', ctx);
 const { LINES, GUIDES, Day, KOREAN } = ctx;
 
 // Voice.clean과 같게: 그림 글자 빼고 빈칸 정리
@@ -54,7 +54,8 @@ for (const src of Object.values(KOREAN.spacing).flat()) {
 for (const [, ans] of KOREAN.meaning) add(ans);
 
 ctx.specialLines.forEach(add); // 특별한 날
-ctx.artTips.forEach(add); // 미술 정답 설명
+ctx.artAsks.forEach(add); // 미술 시간 그리기 주제
+ctx.academyLines.forEach(add); // 학원: 노래 이름, 피아노 단계 안내, 태권도 동작
 
 const file = process.argv[2] || root + 'tools/guide-lines.json';
 writeFileSync(file, JSON.stringify([...out], null, 1) + '\n', 'utf8');
