@@ -29,12 +29,11 @@ Scenes.TAEKWONDO = {
     this.t = 0;
     this.build();
     this.menu(LINES.academy.tkdHello);
-    Guide.first('tkd', () => Voice.speak(this.msg));
+    Guide.first('tkd', () => {});
   },
   guideId: () => 'tkd',
   say(text) {
     this.msg = text;
-    Voice.speak(text);
   },
 
   // ───────── 3D 도장 ─────────
@@ -142,7 +141,6 @@ Scenes.TAEKWONDO = {
       this.endT = 0.9; // 자세를 보여 준 뒤 시범을 다시
       return;
     }
-    Voice.speak(TKD_MOVES[m].say);
     if (++this.i < this.form.length) return;
     this.mode = 'clear';
     this.endT = 1.3;

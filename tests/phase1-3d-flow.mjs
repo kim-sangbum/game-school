@@ -4,6 +4,7 @@
 //   → 다음 날 PREP(이대로 갈래요) → COMMUTE(정문) → 휴대폰에서 학교 하루 → 화면 크기
 // 실행: node ~/.claude/skills/dev-webgame-browser-test/scripts/tool.mjs run tests/phase1-3d-flow.mjs --url http://localhost:3100 --out test-results/phase1-3d
 // 조작은 모두 실제 입력(마우스·키보드·터치)으로 한다. t.js()는 상태 읽기와 대기 조건에만 쓴다.
+import { skipMorning } from './morning-helper.mjs';
 import { writeAnswer } from './write-helper.mjs';
 import { doGroup } from './group-play.mjs';
 
@@ -407,7 +408,7 @@ export default async (t) => {
 
   await step('PREP (1일째 월·흐림): 추천 코디 보너스', async () => {
     await tapButton(t, 'go');
-    await t.waitFor("G.state === 'PREP'");
+    await skipMorning(t);
     await t.check('학교 가기 → PREP, 별 0', 'G.hits === 0');
     await doPrep(t, { variant: 'bonus' });
   });
@@ -517,7 +518,7 @@ export default async (t) => {
 
   await step('다음 날 + 일시정지', async () => {
     await tapButton(t, 'next-day');
-    await t.waitFor("G.state === 'PREP'");
+    await skipMorning(t);
     await t.check('내일 또 가기 → 2일째 PREP, 별 0', "G.save.day === 2 && G.hits === 0");
     await tapButton(t, 'pause');
     await t.check('⏸ → 일시정지', 'G.paused === true');
@@ -532,7 +533,7 @@ export default async (t) => {
     await t.waitFor("G.state === 'TITLE'");
     await t.check('저장 복원 (이름·코디·별)', "G.save.day === 2 && G.save.avatar.name === '하늘' && G.save.avatar.look.hair === 'bun' && G.save.points >= 6");
     await tapButton(t, 'go');
-    await t.waitFor("G.state === 'PREP'");
+    await skipMorning(t);
     await doPrep(t, { variant: 'anyway', shots: false });
   });
 
@@ -579,7 +580,7 @@ await t.check('포인트가 계속 쌓임', 'G.save.points >= 10');
     await tapButton(t, 'go-home');
     await t.waitFor("G.state === 'GAME_OVER'", { timeout: 5000 });
     await tapButton(t, 'next-day');
-    await t.waitFor("G.state === 'PREP'");
+    await skipMorning(t);
     await t.check('휴대폰: 터치로 3일째 PREP', 'G.save.day === 3');
     await tapButton(t, 'note-open');
     await tapButton(t, 'note-close');

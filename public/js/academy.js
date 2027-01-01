@@ -70,7 +70,7 @@ const AcademyStreet = {
     const p = this.player;
     if (this.home && !this.academySaid && p.x > 2040 && p.y > 1090 && p.y < 1560) {
       this.academySaid = true;
-      this.speakBuddy(LINES.academy.invite, true);
+      this.speakBuddy(LINES.academy.invite);
     }
     const A = Object.values(ACADEMIES).find((a) => U.overlap(footBox(p.x, p.y), this.academyZone(a)));
     if (!A) return false;
@@ -81,7 +81,7 @@ const AcademyStreet = {
     }
     if (!this.storeCd) {
       this.storeCd = 6;
-      this.speakBuddy(LINES.academy.later, true);
+      this.speakBuddy(LINES.academy.later);
     }
     return false;
   },

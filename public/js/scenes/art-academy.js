@@ -11,7 +11,7 @@ Scenes.ART_ACADEMY = {
     this.thumbs = []; // 밑그림 작은 그림 (한 프레임에 하나씩 그린다)
     this.menu();
     if (arg.seen) return;
-    Guide.first('artroom', () => Voice.speak(this.msg));
+    Guide.first('artroom', () => {});
   },
   guideId: () => 'artroom',
   menu() {
@@ -23,7 +23,6 @@ Scenes.ART_ACADEMY = {
   },
   say(text) {
     this.msg = text;
-    Voice.speak(text);
   },
   open(page) {
     Sfx.tap();
@@ -139,7 +138,7 @@ Scenes.ART_ACADEMY = {
       onTap: () => {
         Gallery.setWall(on ? null : work);
         Sfx.good();
-        if (!on) Voice.speak(LINES.academy.artWall);
+        if (!on) this.msg = LINES.academy.artWall;
       },
     });
   },

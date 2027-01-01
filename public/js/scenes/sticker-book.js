@@ -93,8 +93,7 @@ Scenes.STICKER_BOOK = {
     this.peel = null; // 뗄지 묻는 중인 산 스티커
     this.pop = null; // 방금 붙인 스티커 { s, t }
     this.msg = G.save.stickers.length ? LINES.book.start : LINES.book.empty;
-    if (this.guideId()) Guide.first('book', () => Voice.speak(this.msg));
-    else Voice.speak(this.msg);
+    if (this.guideId()) Guide.first('book', () => {});
   },
   /** 붙일 스티커가 없으면 방법도 알려 주지 않는다 */
   guideId() {
@@ -208,12 +207,10 @@ Scenes.STICKER_BOOK = {
       this.toTop(s);
       this.select(s);
       this.changed(s);
-      if (first) Voice.speak(this.msg);
     } else if (s.x != null && U.inRect(p, BOX) && isShopSticker(s.id)) {
       // 산 스티커는 떼면 사라지므로 한 번 묻는다 (그동안 제자리에 있다)
       this.peel = s;
       this.msg = LINES.book.peel;
-      Voice.speak(this.msg);
     } else if (s.x != null && U.inRect(p, BOX)) {
       // 떼기: 상자로 돌아가고 크기·방향은 처음대로
       Object.assign(s, { x: null, y: null, page: 0, size: 1, rot: 0 });

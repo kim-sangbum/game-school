@@ -47,7 +47,7 @@ export default async (t) => {
       await at(1560, 1062);
       await t.shot(tag + 'enter', '큰길에서 들어가는 길');
       await walk('down', `${P}.y > 1345`, 8000);
-      await t.check('큰 놀이터 안내', 'G.scene.invited.big && Speech.last.text === LINES.ride.inviteBig');
+      await t.check('큰 놀이터 안내', 'G.scene.invited.big && (G.scene.buddySay || {}).text === LINES.ride.inviteBig');
       await t.shot(tag + 'park', '큰 놀이터');
     });
     const from = { slideBig: [60, 0, 'left'], slideTall: [60, 0, 'left'], slideSpiral: [60, 0, 'left'], swingA: [0, 62, 'up'], swingB: [0, 62, 'up'], seesawA: [0, 62, 'up'], seesawB: [0, 62, 'up'], spin: [0, -72, 'down'], gym: [0, 82, 'up'], sand: [0, 58, 'up'] };
@@ -89,8 +89,8 @@ export default async (t) => {
         const k = await t.js(`(() => { const v = new THREE.Vector3(); new THREE.Box3().setFromObject(G.scene.kids[${i}].sprite).getCenter(v); return World3D.toHud(v, G.scene.three.camera); })()`);
         await press(k.x, k.y);
         await sleep(250);
-        await t.check(`친구 ${i}에게 인사`, `G.scene.helloT > 0 && G.scene.kids[${i}].sayT > 0 && Speech.last.text === LINES.hi`);
-        await t.waitFor(`Speech.last.text === LINES.kids[${i}]`, { timeout: 20000, interval: 20 });
+        await t.check(`친구 ${i}에게 인사`, `G.scene.helloT > 0 && G.scene.kids[${i}].sayT > 0 && G.scene.helloText === LINES.hi`);
+        await t.check(`친구 ${i}의 대답`, `G.scene.kids[${i}].text === LINES.kids[${i}]`);
         await t.shot(tag + 'hi-' + i, '인사');
         await sleep(1500);
       }
@@ -101,20 +101,20 @@ export default async (t) => {
       await open(1);
       await t.check('8시 20분에서 시작', 'G.scene.clock < 2');
       await t.js('(G.scene.clock = SCHOOL_TIME - HURRY_TIME - 0.3, true)');
-      await t.waitFor('G.scene.hurried && Speech.last.text === LINES.clock.hurry', { timeout: 4000 });
+      await t.waitFor('G.scene.hurried && (G.scene.buddySay || {}).text === LINES.clock.hurry', { timeout: 4000 });
       await t.shot(tag + 'hurry', '재촉');
       await at(1890, 1452);
       await walk('up', "G.scene.mode === 'ride'");
       await t.js('(G.scene.clock = SCHOOL_TIME - 0.5, true)');
       await t.waitFor("G.scene.mode === 'done'", { timeout: 4000 });
-      await t.check('시간이 다 되면 놀다가도 학교로, 점수는 그대로', '!G.scene.ride && G.dayLog.onTime === false && Speech.last.text === LINES.clock.late && G.hits === 0');
+      await t.check('시간이 다 되면 놀다가도 학교로, 점수는 그대로', '!G.scene.ride && G.dayLog.onTime === false && (G.scene.buddySay || {}).text === LINES.clock.late && G.hits === 0');
       await t.shot(tag + 'late', '조금 늦음');
       await t.waitFor("G.state === 'SCHOOL'", { timeout: 30000 });
       await open(2);
       const z = await t.js('MAIN_GATE_ZONE');
       await at(z.x + z.w / 2, z.y + z.h + 40);
       await walk('up', "G.scene.mode !== 'walk'", 8000);
-      await t.check('제시간 도착', 'G.scene.mode === "done" && G.dayLog.onTime === true && Speech.last.text === LINES.clock.onTime');
+      await t.check('제시간 도착', 'G.scene.mode === "done" && G.dayLog.onTime === true && (G.scene.buddySay || {}).text === LINES.clock.onTime');
       await open(1, ', { home: true }');
       await t.js("(G.scene.leaveGate('side'), true)");
       await sleep(500);

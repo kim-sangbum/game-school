@@ -49,7 +49,7 @@ Scenes.PIANO = {
     this.lit = {}; // 건반 → 눌린 빛이 남은 시간
     this.sparks = [];
     this.menu(LINES.academy.pianoHello);
-    Guide.first('piano', () => Voice.speak(this.msg));
+    Guide.first('piano', () => {});
   },
   guideId: () => 'piano',
   menu(msg) {
@@ -61,7 +61,6 @@ Scenes.PIANO = {
   },
   say(text) {
     this.msg = text;
-    Voice.speak(text);
   },
   onPause() {
     this.held.clear();

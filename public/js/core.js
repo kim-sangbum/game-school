@@ -74,6 +74,9 @@ function defaultSave() {
     plantStage: 0, // 돌봄 화분: 0 씨앗 → 1 새싹 → 2 잎 → 3 꽃봉오리 → 4 꽃
     englishDay: 0, // 방과후 영어를 마친 날 (하루 한 번)
     mood: 60, // 오늘의 기분 0~100 (mood.js)
+    morningDay: 0, // 아래 둘이 가리키는 날 (scenes/morning.js)
+    morningAt: 0, // 아침에 일어나기에서 마치거나 넘긴 일의 수 (5면 등교준비로)
+    morningBits: 0, // 오늘 점수를 받은 아침 일 (비트)
     moodDay: 0, // mood가 가리키는 날
     happyDay: 0, // 좋은 기분으로 집에 온 포인트를 받은 날
     snacks: [], // 가방에 담은 간식 id (data/snack.js), 3개까지
@@ -166,15 +169,22 @@ const Voice = {
     return speechSynthesis.getVoices().some((x) => x.lang && x.lang.toLowerCase().replace('_', '-').startsWith('ko'));
   },
   /** 문장 읽기: 미리 만든 음성 파일(Speech)이 있으면 그것을, 없으면 기기 음성 */
-  speak(text, { rate = 0.95 } = {}) {
+  speak(text, { rate = 0.95, asked = false } = {}) {
     const clean = Voice.clean(text);
+    if (!asked && !SoundSet.voice && /[가-힣]/.test(clean)) return; // 음성을 껐으면 영어 소리만
     if (!clean) return;
     if (Speech.say(clean)) return;
     this.synth(clean, rate);
   },
+  /** 🔊를 눌러 달라고 한 것: 음성을 꺼 두었어도 읽는다 */
+  ask(text) {
+    if (Array.isArray(text)) this.speakAll(text, { asked: true });
+    else this.speak(text, { asked: true });
+  },
   /** 여러 토막을 차례로 읽기 (한국어 안내 + 영어 글자·낱말). 파일이 하나라도 없으면 모두 기기 음성 */
-  speakAll(parts) {
-    const list = parts.map((p) => Voice.clean(p)).filter(Boolean);
+  speakAll(parts, { asked = false } = {}) {
+    const list = parts.map((p) => Voice.clean(p)).filter((p) => p && (asked || SoundSet.voice || !/[가-힣]/.test(p)));
+    if (!list.length) return;
     if (list.every((p) => Speech.has(p))) Speech.sayAll(list);
     else list.forEach((p, i) => this.synth(p, 0.9, { queue: i > 0, lang: /[가-힣]/.test(p) ? 'ko' : 'en' }));
   },
@@ -246,6 +256,11 @@ const Speech = {
     this.last = { text, slow, src };
     a.play().catch(() => {});
     return true;
+  },
+  /** 이어 읽는 중이고 text를 아직 끝까지 못 읽었다 */
+  waiting(text) {
+    const a = this.audio;
+    return !!a && !a.error && this.has(text) && !(this.last.text === text && a.ended);
   },
   /** 여러 파일을 이어서 재생. 휴대폰이 막지 않도록 오디오 하나로 이어 간다 */
   sayAll(list) {
@@ -375,14 +390,17 @@ const D = {
     ctx.font = D.font(size);
     while (size > 22 && ctx.measureText(text).width > w - 120) ctx.font = D.font(--size);
     D.text(text, x + 90 + (w - 90) / 2, 659, { size });
-    if (Voice.ok) D.button({ id: 'speak-msg', x: x + w + 12, y: 610, w: 96, h: 96, label: '🔊', size: 44, onTap: () => Voice.speak(text) });
+    if (Voice.ok) D.button({ id: 'speak-msg', x: x + w + 12, y: 610, w: 96, h: 96, label: '🔊', size: 44, onTap: () => Voice.ask(text) });
   },
   /** 화면 전체를 덮어 아래 버튼·입력을 막는다 (오버레이용). */
   blocker() {
     G.buttons.push({ x: 0, y: 0, w: W, h: H, key: '__blocker' });
   },
   /** 말풍선: 꼬리 끝이 (x, y)이고 풍선은 위쪽에 그린다. */
+  /** o.speak: 누르면 읽어 준다 (🔊 표시) */
   bubble(x, y, text, o = {}) {
+    const say = text;
+    if (o.speak && Voice.ok) text += ' 🔊';
     const size = o.size || 30;
     ctx.font = D.font(size);
     const tw = ctx.measureText(text).width;
@@ -408,6 +426,9 @@ const D = {
     ctx.lineTo(x + 12, by + h);
     ctx.stroke();
     D.text(text, bx + w / 2, by + h / 2 + 2, { size, color: o.color || '#2b2d42' });
+    // 조이스틱과 겹치는 쪽은 걷기가 먼저다
+    const cut = by + h > 390 ? Math.max(0, 320 - bx) : 0;
+    if (o.speak && Voice.ok && !G.paused && !G.guide && w - cut > 50) G.buttons.unshift({ x: bx + cut, y: by - 8, w: w - cut, h: h + 24, key: 'bubble-speak', onTap: () => Voice.ask(say) });
   },
 };
 
@@ -477,6 +498,7 @@ function topButtonAt(p) {
 
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
+  Sfx.init(); // 브라우저는 첫 터치 뒤에야 소리를 허락한다
   if (G.modal) return;
   try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
   const p = toLogical(e);
@@ -581,12 +603,20 @@ function drawPauseOverlay() {
   fillScreen('rgba(20, 24, 40, 0.6)');
   D.blocker();
   const help = Guide.current(); // 이 장면에 다시 볼 안내가 있으면 버튼 한 줄 더
-  const top = help ? 90 : 150;
-  D.rr(340, top, 600, help ? 540 : 420, 36, '#fffdf7', '#2b2d42', 4);
-  D.text(G.portrait ? '화면을 옆으로 돌려 주세요' : '잠깐 쉬어요', 640, top + 90, { size: 48 });
-  if (help) D.button({ id: 'guide-replay', x: 440, y: 370, w: 400, h: 96, label: '❓ 방법 보기', fill: '#ffe066', size: 36, disabled: G.portrait, onTap: () => Guide.replay() });
-  D.button({ id: 'resume', x: 440, y: top + 160, w: 400, h: 100, label: '▶ 계속하기', fill: '#06d6a0', color: '#fff', size: 40, disabled: G.portrait, onTap: resume });
-  D.button({ id: 'to-title', x: 440, y: help ? 490 : 440, w: 400, h: 96, label: '처음으로', size: 36, onTap: () => goto('TITLE') });
+  const top = help ? 50 : 100;
+  D.rr(340, top, 600, help ? 626 : 520, 36, '#fffdf7', '#2b2d42', 4);
+  D.text(G.portrait ? '화면을 옆으로 돌려 주세요' : '잠깐 쉬어요', 640, top + 62, { size: 48 });
+  if (help) D.button({ id: 'guide-replay', x: 440, y: 280, w: 400, h: 96, label: '❓ 방법 보기', fill: '#ffe066', size: 36, disabled: G.portrait, onTap: () => Guide.replay() });
+  D.button({ id: 'resume', x: 440, y: top + 114, w: 400, h: 100, label: '▶ 계속하기', fill: '#06d6a0', color: '#fff', size: 40, disabled: G.portrait, onTap: resume });
+  D.button({ id: 'to-title', x: 440, y: help ? 392 : 330, w: 400, h: 96, label: '처음으로', size: 36, onTap: () => goto('TITLE') });
+  const y = help ? 510 : 450;
+  [['music', '🎵 음악'], ['voice', '💬 음성']].forEach(([k, label], i) => {
+    const on = SoundSet[k];
+    D.button({ id: k + '-toggle', x: 440 + i * 206, y, w: 194, h: 104, label: '', fill: on ? '#d3f9d8' : '#e9ecef', disabled: G.portrait, onTap: () => SoundSet.toggle(k), draw: (x, yy) => {
+      D.text(label, x + 97, yy + 34, { size: 32, color: on ? '#2b2d42' : '#868e96' });
+      D.text(on ? '켜짐 ✔' : '꺼짐', x + 97, yy + 76, { size: 27, color: on ? '#2b8a3e' : '#868e96' });
+    } });
+  });
 }
 
 function updateFx(dt) {
@@ -641,6 +671,7 @@ function frame(now) {
     if (G.scene.pausable && !G.guide) Mood.tick(dt);
     updateFx(dt);
   }
+  Music.tick(dt);
   World3D.render(G.scene.three);
   render();
   requestAnimationFrame(frame);

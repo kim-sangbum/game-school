@@ -43,14 +43,13 @@ Scenes.HOMEWORK_NOTE = {
       this.filled = n;
       for (const c of this.cards) c.used = true;
       this.msg = LINES.afterNote;
-      Voice.speak(this.msg);
     } else Guide.first('homework', () => this.speakTeacher());
   },
   guideId() {
-    return this.choose || this.doneT > 0 ? null : 'homework';
+    return this.choose || this.doneT ? null : 'homework';
   },
-  speakTeacher() {
-    Voice.speakAll([LINES.hwStart, this.hw.sentence]);
+  speakTeacher(asked = false) {
+    Voice.speakAll([LINES.hwStart, this.hw.sentence], { asked });
   },
   update(dt) {
     this.t += dt;
@@ -65,14 +64,16 @@ Scenes.HOMEWORK_NOTE = {
     const dist = 6.6 / (Math.tan((cam.fov * Math.PI) / 360) * aspect * frac);
     cam.position.set(0, 2.2, dist);
     cam.lookAt(0, 1.3, 0);
-    if (this.doneT > 0) {
+    if (this.doneT) {
       this.doneT -= dt;
+      // 음성 파일이 늦게 열려도 우산·옷 안내는 끝까지 듣게 기다린다 (길어도 5초 더)
+      if (this.tip && this.doneT <= 0 && this.doneT > -5 && Speech.waiting(this.tip.say)) return;
       if (this.doneT <= 0) {
+        this.doneT = 0;
         // 종례 끝: 방과후 영어 / 집에 가기
         if (this.index != null) School.complete(this.index);
         this.choose = true;
         this.msg = LINES.afterNote;
-        Voice.speak(this.msg);
       }
     }
   },
@@ -111,11 +112,11 @@ Scenes.HOMEWORK_NOTE = {
       if (hint) D.rr(c.x - 8, c.y - 8, HW_CARD.w + 16, HW_CARD.h + 16, 26, 'rgba(255, 214, 10, 0.8)');
       D.button({
         id: 'word-' + c.index, x: c.x + sx, y: c.y, w: HW_CARD.w, h: HW_CARD.h, label: c.word, size: 36,
-        stroke: c.shake > 0 ? '#e63946' : null, disabled: this.doneT > 0,
+        stroke: c.shake > 0 ? '#e63946' : null, disabled: !!this.doneT,
         onTap: () => this.pick(c),
       });
     }
-    if (Voice.ok) D.button({ id: 'teacher-speak', x: 1080, y: 130, w: 180, h: 110, label: '🔊 다시', size: 34, onTap: () => this.speakTeacher() });
+    if (Voice.ok) D.button({ id: 'teacher-speak', x: 1080, y: 130, w: 180, h: 110, label: '🔊 다시', size: 34, onTap: () => this.speakTeacher(true) });
     if (this.choose) this.renderChoose();
     D.msgBar(this.msg, 20, 740);
   },
@@ -131,7 +132,7 @@ Scenes.HOMEWORK_NOTE = {
       { id: 'academy-back', icon: '↩️', name: '돌아가기', sub: '', fill: '#868e96', go: () => { Sfx.tap(); this.academy = false; } },
     ] : [
       { id: 'after-english', icon: '🔤', name: '방과후 영어', sub: did ? '✔ 오늘 했어요' : '하고 싶으면 해요', fill: '#4dabf7', off: did, go: () => goto('LESSON', { slot: Day.AFTER_ENGLISH }) },
-      { id: 'academy', icon: '🎹', name: '학원 가기', sub: '피아노·미술·태권도', fill: '#845ef7', go: () => { Sfx.tap(); this.academy = true; this.msg = LINES.academy.which; Voice.speak(this.msg); } },
+      { id: 'academy', icon: '🎹', name: '학원 가기', sub: '피아노·미술·태권도', fill: '#845ef7', go: () => { Sfx.tap(); this.academy = true; this.msg = LINES.academy.which; } },
       { id: 'walk-home', icon: '🚶', name: '걸어서', sub: '집에 가기', fill: '#2b9348', go: () => goto('COMMUTE', { home: true }) },
       { id: 'go-home', icon: '🏠', name: '바로', sub: '집에 가기', fill: '#ff9f1c', go: () => goto('GAME_OVER') },
     ];
@@ -158,7 +159,7 @@ Scenes.HOMEWORK_NOTE = {
       if (this.filled >= this.hw.words.length) {
         addPoint(640, 300);
         this.msg = '알림장을 다 썼어요! 최고!';
-        Voice.speakAll(this.tip ? [LINES.hwGood, this.tip.say] : [this.hw.sentence, LINES.hwGood]);
+        if (this.tip) Voice.speak(this.tip.say);
         this.doneT = this.tip ? 4.4 : 2.2; // 우산 안내를 끝까지 듣게
       }
     } else {
@@ -166,7 +167,6 @@ Scenes.HOMEWORK_NOTE = {
       this.wrongStreak++;
       Sfx.bad();
       this.msg = this.wrongStreak >= 2 ? '반짝이는 낱말을 눌러 봐요' : '선생님 말씀 순서대로 눌러요';
-      if (this.wrongStreak >= 2) Voice.speak(this.msg);
     }
   },
 };
@@ -190,7 +190,6 @@ Scenes.GAME_OVER = {
     }
     this.praise = this.pickPraise();
     this.three = buildStage('sky', sv.avatar.look);
-    if (!this.already && !arg.seen) Voice.speak(`오늘도 수고했어요! ${this.praise}`);
   },
   pickPraise() {
     const log = G.dayLog || {};
@@ -247,7 +246,6 @@ Scenes.GAME_OVER = {
           if (this.sure) restartTerm();
           else {
             this.sure = true;
-            Voice.speak(LINES.restart);
           }
         },
       });
@@ -264,7 +262,7 @@ function restartTerm() {
 }
 /** 고른 날부터 다시: 날짜와 「그날 했음」 기록만 바꾼다. 나온 문제는 기억하므로 안 나온 것, 오래된 것부터 나온다 */
 function startFrom(day) {
-  Object.assign(G.save, { day: day - 1, arrivedDay: 0, doneDay: 0, todayDay: 0, todayPeriod: 0, bonusDay: 0, englishDay: 0, plantDay: 0, onTimeDay: 0, moodDay: 0, happyDay: 0, snackDay: 0, pianoDay: 0, artDay: 0, tkdDay: 0 });
+  Object.assign(G.save, { day: day - 1, arrivedDay: 0, doneDay: 0, todayDay: 0, todayPeriod: 0, bonusDay: 0, englishDay: 0, plantDay: 0, onTimeDay: 0, moodDay: 0, morningDay: 0, happyDay: 0, snackDay: 0, pianoDay: 0, artDay: 0, tkdDay: 0 });
   nextDay();
 }
 
@@ -275,5 +273,5 @@ function nextDay() {
   G.hits = 0;
   G.dayLog = { bonus: false, crossings: 0, route: null };
   Sfx.init();
-  goto('PREP');
+  Morning.go();
 }

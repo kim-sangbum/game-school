@@ -74,7 +74,6 @@ const LessonWrite = {
     if (left.some((c) => !c.strokes.some((s) => s.length > 1))) {
       Sfx.tap();
       this.msg = LINES.write.empty;
-      this.sayOnce(this.msg);
       return;
     }
     const got = left.map((c) => [c, Ink.judge(c.strokes, c, { trace: this.faintOf(c) === 'all' })]);
@@ -100,7 +99,6 @@ const LessonWrite = {
     // 알아볼 수 없거나 뒤집힌 글씨: 틀린 것으로 치지 않는다
     Sfx.tap();
     this.msg = miss.some(([, r]) => r.mirror) ? LINES.write.mirror : pad.tries >= 2 ? LINES.write.follow : LINES.write.again;
-    this.sayOnce(this.msg);
   },
   /** 쓴 답을 부모님 화면에 남길 글로 */
   wroteText(texts) {

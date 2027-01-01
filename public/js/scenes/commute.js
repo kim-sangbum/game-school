@@ -146,10 +146,9 @@ Scenes.COMMUTE = {
     this.tipT = 4;
     this.followCamera(1);
     if (this.mode === 'walk') Voice.stop(); // 가게·학원에서 나와 이어 걷는다
-    else if (this.home) Guide.first('commute', () => Voice.speak(LINES.home.gate));
+    else if (this.home) Guide.first('commute', () => {});
     else {
       this.leaveCamera();
-      Voice.speakAll([LINES.leave.parent, LINES.leave.child]);
     }
   },
 
@@ -175,7 +174,7 @@ Scenes.COMMUTE = {
     this.tipT = 4;
     this.followCamera(1);
     Voice.stop();
-    Guide.first('commute', () => this.speakBuddy(`${U.callName(G.save.avatar.name)}, 학교까지 가 보자!`, true));
+    Guide.first('commute', () => this.speakBuddy(`${U.callName(G.save.avatar.name)}, 학교까지 가 보자!`));
   },
   /** 문 앞을 옆에서 보다가, 끝날 때쯤 아이 뒤로 돌아간다 */
   leaveCamera() {
@@ -220,7 +219,7 @@ Scenes.COMMUTE = {
     this.mode = 'walk';
     this.tipT = 4;
     this.dragTipT = 6;
-    this.speakBuddy(LINES.home.start, true);
+    this.speakBuddy(LINES.home.start);
   },
   guideId: () => 'commute',
 
@@ -559,6 +558,7 @@ Scenes.COMMUTE = {
     return this.phase(cw) >= SIGNAL_RED;
   },
 
+  /** speak: 꼭 들어야 하는 말(차 조심)만 소리 내어 읽는다. 나머지는 말풍선을 누르면 읽어 준다 */
   speakBuddy(text, speak) {
     this.buddySay = { text, t: 3 };
     if (speak) Voice.speak(text);
@@ -642,7 +642,7 @@ Scenes.COMMUTE = {
     const left = SCHOOL_TIME - this.clock;
     if (!this.hurried && left <= HURRY_TIME) {
       this.hurried = true;
-      this.speakBuddy(LINES.clock.hurry, true);
+      this.speakBuddy(LINES.clock.hurry);
     }
     if (left > 0) return;
     if (this.ride) this.endRide(true);
@@ -656,7 +656,7 @@ Scenes.COMMUTE = {
     const p = this.player;
     if (this.home && !this.storeSaid && Math.hypot(p.x - STORE_DOOR.x, p.y - STORE_DOOR.y) < 170) {
       this.storeSaid = true;
-      this.speakBuddy(LINES.store.invite, true);
+      this.speakBuddy(LINES.store.invite);
     }
     if (!U.overlap(footBox(p.x, p.y), STORE_ZONE)) return false;
     if (this.home) {
@@ -666,7 +666,7 @@ Scenes.COMMUTE = {
     }
     if (!this.storeCd) {
       this.storeCd = 6;
-      this.speakBuddy(LINES.store.later, true);
+      this.speakBuddy(LINES.store.later);
     }
     return false;
   },
@@ -735,11 +735,8 @@ Scenes.COMMUTE = {
       G.save.onTimeDay = G.save.day;
       addPoints(POINTS.onTime, 640, 300);
     }
-    this.speakBuddy(text, !reply);
-    if (reply) {
-      this.buddySay.t = 2.2;
-      Voice.speakAll([text, reply]);
-    }
+    this.speakBuddy(text);
+    if (reply) this.buddySay.t = 2.2;
     Sfx.good();
   },
 
@@ -898,8 +895,7 @@ Scenes.COMMUTE = {
       this.helloT = 2;
       this.helloText = f.kid ? LINES.hi : LINES.hello;
       this.buddySay = null; // 인사 말풍선과 겹치지 않게
-      Voice.speakAll([this.helloText, f.text]);
-    } else Voice.speak(f.text);
+    }
   },
 
 
@@ -914,7 +910,7 @@ Scenes.COMMUTE = {
     for (const f of this.friends) {
       if (f.sayT <= 0 || (f.hello && this.helloT > 0)) continue; // 이웃은 아이가 인사한 다음 대답한다
       const sp = this.hudOf(f.x, f.y, f.kid ? 3.1 + f.h : 3.8);
-      if (sp) D.bubble(sp.x, sp.y, f.text, { size: 28, minX: 10, maxX: 1270 });
+      if (sp) D.bubble(sp.x, sp.y, f.text, { speak: true, size: 28, minX: 10, maxX: 1270 });
     }
     const me = this.hudOf(this.player.x, this.player.y, 0);
     if (me) D.text(G.save.avatar.name, me.x, me.y + 22, { size: 24, color: '#ffffff', outline: '#2b2d42' });
@@ -926,7 +922,7 @@ Scenes.COMMUTE = {
       const sp = this.hudOf(this.buddy.x, this.buddy.y, this.ride && this.ride.puppyOn ? 4 : 2);
       // 아이 머리를 가리지 않게 짝꿍이 있는 쪽으로 비켜 그린다
       const left = sp && me && sp.x <= me.x;
-      if (sp && me) D.bubble(left ? Math.min(sp.x, me.x - 90) : Math.max(sp.x, me.x + 90), sp.y, this.buddySay.text, { size: 30, minX: left ? 10 : me.x + 60, maxX: left ? me.x - 60 : 1270 });
+      if (sp && me) D.bubble(left ? Math.min(sp.x, me.x - 90) : Math.max(sp.x, me.x + 90), sp.y, this.buddySay.text, { speak: true, size: 30, minX: left ? 10 : me.x + 60, maxX: left ? me.x - 60 : 1270 });
     }
     this.drawHomeTalk();
     this.drawSignalPanel();

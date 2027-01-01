@@ -46,6 +46,14 @@ Scenes.TITLE = {
       },
       onTap: () => ParentPage.open(),
     });
+    D.button({
+      id: 'title-music', x: 16, y: 16, w: 144, h: 96, fill: 'rgba(255,255,255,0.85)',
+      draw: (x, y) => {
+        D.emoji(SoundSet.music ? '🎵' : '🔇', x + 72, y + 34, 34);
+        D.text(SoundSet.music ? '음악 켜짐' : '음악 꺼짐', x + 72, y + 72, { size: 25, color: '#1d3557' });
+      },
+      onTap: () => SoundSet.toggle('music'),
+    });
     const sp = Day.special(sv.day);
     if (sp) {
       D.rr(120, 640, 420, 66, 33, '#fff3bf', '#f59f00', 4);
@@ -62,7 +70,7 @@ function startDay() {
   if (sv.doneDay === sv.day) goto('GAME_OVER', { already: true });
   else if (School.period() >= Day.schedule(sv.day).length) goto('HOMEWORK_NOTE', { done: true }); // 종례까지 마침 → 영어 / 집에 가기
   else if (sv.arrivedDay === sv.day) goto('SCHOOL', { resume: true });
-  else goto('PREP');
+  else Morning.go();
 }
 
 // ───────── 이름 입력창 (HTML) ─────────

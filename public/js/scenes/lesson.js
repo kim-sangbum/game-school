@@ -186,7 +186,6 @@ Scenes.LESSON = {
       this.solved = false;
       this.filled = 0;
     }
-    Voice.speak(this.msg);
   },
 
   update(dt) {
@@ -251,7 +250,7 @@ Scenes.LESSON = {
     this.solved = true;
     this.wrongStreak = 0;
     this.msg = U.shuffle(['딩동댕! 맞았어요', '정답이에요!', '잘했어요!'])[0];
-    this.sayOnce(...(q.tipVoice || [LINES.correct(q)]));
+    if (q.tipVoice) this.sayOnce(...q.tipVoice); // 국어·영어 정답 읽기
   },
   wrong(i, hintMsg = LINES.hint, wrongMsg = LINES.wrong, wrote) {
     this.shake = 0.35;
@@ -266,7 +265,6 @@ Scenes.LESSON = {
     this.missed = true;
     Sfx.bad();
     this.msg = this.wrongStreak >= 2 ? hintMsg : wrongMsg;
-    if (this.wrongStreak >= 2) this.sayOnce(this.msg);
   },
   /** 선택형: 보기 고르기 */
   pick(i, x, y) {
@@ -306,7 +304,6 @@ Scenes.LESSON = {
       Fresh.commit();
       Store.persist();
       this.msg = LINES.calendar.done;
-      Voice.speak(this.msg);
       return;
     }
     this.sticker = School.giveSticker(this.slot.special && this.slot.icon);
@@ -320,7 +317,6 @@ Scenes.LESSON = {
     }
     addPoints(POINTS.lesson, 845, 400);
     this.msg = msg || LINES.done(this.slot);
-    Voice.speak(this.msg);
   },
   /** 다음 칸이 같은 장소면 쉬는 시간 카드, 아니면 학교로 나간다 */
   leave() {
@@ -335,8 +331,7 @@ Scenes.LESSON = {
     const next = School.slot(this.index + 1);
     if (next && next.place === this.slot.place && next.game !== 'homework') {
       this.phase = 'break';
-      this.msg = '쉬는 시간! 물 마시고 와요';
-      Voice.speak(LINES.breakNext(next));
+      this.msg = LINES.breakNext(next);
     } else {
       goto('SCHOOL', { from: this.slot.place });
     }
@@ -470,7 +465,7 @@ Scenes.LESSON = {
       D.button({ id: 'quiz-next', x: 1000, y: 610, w: 260, h: 96, label: '다음 ▶', fill: '#06d6a0', color: '#ffffff', size: 38, onTap: () => this.nextQuestion() });
     }
     if (Voice.ok || Speech.has(q.ask)) {
-      D.button({ id: 'lesson-speak', x: 1110, y: 110, w: 150, h: 96, label: '🔊', size: 44, onTap: () => (q.type === 'dictation' ? this.dictate() : Voice.speakAll(q.replay || [q.read || q.ask])) });
+      D.button({ id: 'lesson-speak', x: 1110, y: 110, w: 150, h: 96, label: '🔊', size: 44, onTap: () => (q.type === 'dictation' ? this.dictate() : Voice.ask(q.replay || [q.read || q.ask])) });
     }
   },
 
@@ -557,7 +552,7 @@ Scenes.LESSON = {
           D.emoji('🔊', x + 130, y + 90, 100);
           D.text('다시 듣기', x + 130, y + 180, { size: 34 });
         },
-        onTap: () => Voice.speakAll(q.replay),
+        onTap: () => Voice.ask(q.replay),
       });
     } else if (q.mode === 'lower') {
       D.text(q.letter, 640, 225, { size: 200, ...white });

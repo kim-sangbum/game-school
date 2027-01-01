@@ -1,6 +1,7 @@
 // 특별한 날 10개와 학기 끝: 활동을 실제 입력으로 끝까지 하고, 기념 스티커·음성·하교 화면의 학기 고르기를 확인한다.
 // 나눠서 동시에 돌릴 수 있다: ONLY=1,20,30 처럼 날짜를 고르고(없으면 전부), ONLY=end는 학기 끝, PHONE=1이면 휴대폰 터치
 // 실행: ONLY=1,20,30 node ~/.claude/skills/dev-webgame-browser-test/scripts/tool.mjs run tests/special.mjs --url http://localhost:3100 --out test-results/special-a
+import { skipMorning } from './morning-helper.mjs';
 import { doGroup } from './group-play.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -101,7 +102,7 @@ export default async (t) => {
       await sleep(400);
       await t.shot('over-100', '학기 끝');
       await tapButton(t, 'next-day');
-      await t.waitFor("G.state === 'PREP'");
+      await skipMorning(t);
       await t.check('101일째로 이어짐 (5단계, 자유 등교)', "G.save.day === 101 && Day.level(101) === 5 && Day.weekLabel(101) === '자유 등교' && !Day.special(101)");
     });
     await t.step('1일째부터 다시', async () => {
@@ -111,7 +112,7 @@ export default async (t) => {
       await t.check('한 번 누르면 아직 그대로', "G.state === 'GAME_OVER' && G.save.day === 101 && G.scene.sure && Speech.has(LINES.restart)");
       await t.shot('over-confirm', '한 번 더 누르면 시작');
       await tapButton(t, 'restart-term');
-      await t.waitFor("G.state === 'PREP'");
+      await skipMorning(t);
       await t.reload();
       await t.waitFor("G.state === 'TITLE'");
       await t.check('1일째, 나온 문제·화분은 처음으로, 포인트·스티커·옷은 그대로', "G.save.day === 1 && Object.keys(G.save.used).length === 0 && G.save.plantStage === 0 && G.save.arrivedDay === 0 && G.save.doneDay === 0 && G.save.points === 321 && G.save.stickers.length === 1 && G.save.owned.includes('headwear:crown')");

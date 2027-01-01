@@ -1,5 +1,6 @@
 // 달력: 지나간 날 활동만 다시 하기, 그날부터 다시 하기. 날짜·진행·나온 문제 기록이 지켜지는지 확인한다. PHONE=1이면 휴대폰 터치
 // 실행: node ~/.claude/skills/dev-webgame-browser-test/scripts/tool.mjs run tests/calendar.mjs --url http://localhost:3100 --out test-results/calendar
+import { skipMorning } from './morning-helper.mjs';
 import { doGroup } from './group-play.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -167,7 +168,7 @@ export default async (t) => {
     await t.check('닫았다 열면 처음부터 다시 눌러야 함', '!G.scene.sure');
     await tapButton(t, 'from-here');
     await tapButton(t, 'from-here');
-    await t.waitFor("G.state === 'PREP'");
+    await skipMorning(t);
     await t.check('30일째 등교준비, 별·스티커·나온 문제 그대로', `G.save.day === 30 && G.save.maxDay === 47 && G.save.arrivedDay === 0 && G.save.todayPeriod === 0 && G.save.points === ${before.total} && G.save.stickers.length === ${before.n} && JSON.stringify(G.save.used) === ${JSON.stringify(before.used)}`);
     await t.js("(goto('CALENDAR'), true)");
     await tapButton(t, 'month-2');
@@ -178,7 +179,7 @@ export default async (t) => {
     await t.check('안 가 본 날은 잠김', '!G.scene.picked');
     await t.js("(goto('GAME_OVER'), true)");
     await tapButton(t, 'next-day');
-    await t.waitFor("G.state === 'PREP'");
+    await skipMorning(t);
     await t.check('다음 날은 31일째', 'G.save.day === 31 && G.save.maxDay === 47');
   });
 };

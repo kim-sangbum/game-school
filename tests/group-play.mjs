@@ -268,7 +268,8 @@ export async function doGroup(t, io, { checks = true, tag = null } = {}) {
   const stickers0 = await t.js('G.save.stickers.length');
   await io.tapButton(t, 'lesson-start');
   await t.waitFor("G.scene.phase === 'play'");
-  await t.check(`${name}: 안내 말이 미리 만든 음성`, "Speech.last && Speech.last.src.startsWith('audio/lines/') && Speech.last.text === G.scene.msg");
+  if (await t.js("G.scene.slot.id === 'recess'")) await t.check(`${name}: 안내는 글자로만`, '!!G.scene.msg');
+  else await t.check(`${name}: 안내 말이 미리 만든 음성`, "Speech.last && Speech.last.src.startsWith('audio/lines/') && Speech.last.text === G.scene.msg");
   const gained = await PLAY[game](t, io, { checks, tag: name });
   await t.waitFor("G.scene.phase === 'result'", { timeout: 8000 });
   await t.check(`${name}: 끝 → 점수 +${gained}, 스티커 1장, 진행 기록`, `G.hits === ${stars0} + ${gained} && G.save.stickers.length === ${stickers0} + 1 && G.save.todayPeriod === G.scene.index + 1`);

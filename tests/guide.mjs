@@ -1,6 +1,7 @@
 // 짝꿍 안내 시험: 처음 한 번만 나오는지, 안내 중 멈추는지, 다시 보기, 저장, 19가지 화면. PHONE=1이면 휴대폰 터치.
 // 실행: node ~/.claude/skills/dev-webgame-browser-test/scripts/tool.mjs run tests/guide.mjs --url http://localhost:3100 --out test-results/guide
 // 장면 이동은 t.js로 하고, 안내 넘기기·일시정지·다시 보기는 실제 입력으로 한다.
+import { skipMorning } from './morning-helper.mjs';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const { PHONE } = process.env;
 async function press(t, x, y) {
@@ -35,7 +36,7 @@ export default async (t) => {
   await t.waitFor(ready, { timeout: 15000 });
 
   await t.step('문장·음성·연결', async () => {
-    await t.check('수업마다 안내가 있음', 'Object.keys(LESSON_GAMES).every(id => GUIDES[id] || LESSON_GAMES[id].kind === "ceremony") && Object.keys(GUIDES).length === 41');
+    await t.check('수업마다 안내가 있음', 'Object.keys(LESSON_GAMES).every(id => GUIDES[id] || LESSON_GAMES[id].kind === "ceremony") && Object.keys(GUIDES).length === 42');
     await t.check('1~2장, 빈칸 빼고 15자 이내, 그림 있음', "Object.values(GUIDES).every(ps => ps.length >= 1 && ps.length <= 2 && ps.every(p => p.text.replace(/ /g, '').length <= 15 && GUIDE_DEMOS[p.demo]))");
     await t.check('문장이 말풍선 안에 들어감', 'Object.values(GUIDES).flat().every(p => { ctx.font = D.font(48); return ctx.measureText(p.text).width < 810; })');
     const ok = await t.js("Promise.all(Object.values(GUIDES).flat().map(p => Speech.has(p.text) ? fetch(Speech.items[p.text].normal).then(r => r.blob()).then(b => b.size > 3000) : false)).then(a => a.every(Boolean))");
@@ -47,6 +48,8 @@ export default async (t) => {
     await t.reload();
     await t.waitFor(ready, { timeout: 15000 });
     await tap(t, 'go');
+    await t.check('아침 첫 안내', "G.state === 'MORNING' && G.guide.id === 'morning'");
+    await skipMorning(t);
     await t.check('등교준비 첫 안내', "G.state === 'PREP' && G.guide.id === 'note' && G.guide.i === 0");
     await t.check('미리 만든 음성으로 읽음', "Speech.last.text === GUIDES.note[0].text && Speech.last.src.startsWith('audio/lines/')");
     const b = await t.js("(() => { const b = G.buttons.find(b => b.key === 'note-open'); return { x: b.x + b.w / 2, y: b.y + b.h / 2 }; })()");

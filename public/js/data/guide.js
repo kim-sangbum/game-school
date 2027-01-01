@@ -6,6 +6,10 @@
  */
 const GUIDES = {
   // 등교준비·이동
+  morning: [
+    { text: '아침에 할 일을 하나씩 해요', demo: 'order', icons: ['⏰', '🛏️', '🚽'] },
+    { text: '넘기기를 누르면 건너뛰어요', demo: 'tap', icons: ['⏭️'] },
+  ],
   note: [
     { text: '알림장을 눌러 펼쳐요', demo: 'tap', icons: ['📒'] },
     { text: '오늘 준비물을 잘 봐요', demo: 'look', icons: ['📒', '✏️'] },

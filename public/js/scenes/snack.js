@@ -22,7 +22,7 @@ Scenes.SNACK = {
     Object.assign(this, { chew: 0, spicy: 0, drink: 0, puff: 0, bite: null, react: null });
     Mood.startSnack();
     this.msg = this.snack.drink ? LINES.snack.sip : LINES.snack.eat;
-    Guide.first('snack', () => Voice.speak(this.msg));
+    Guide.first('snack', () => {});
   },
   guideId: () => 'snack',
   update(dt) {
@@ -83,9 +83,8 @@ Scenes.SNACK = {
     if (!this.left) {
       this.hold = null;
       this.msg = LINES.snack.done;
-      Voice.speakAll([word, this.msg]);
       Sfx.good();
-    } else if (this.left === SNACK_BITES - 1) Voice.speak(word);
+    }
   },
   leave() {
     goto('STORE', { dept: STORE_DEPTS.findIndex((d) => d.id === 'snack'), seen: true });

@@ -19,7 +19,6 @@ Scenes.PREP = {
     this.t = 0;
     this.step = 'note'; // note → dress → bag
     this.noteOpen = false;
-    this.noteSpoken = false;
     this.openTab('top');
     this.dressDone = 0; // 다음 단계로 넘어가기까지 남은 시간
     this.offer = false; // 추천과 달라 「이대로 갈래요」를 보여 주는 중
@@ -35,10 +34,7 @@ Scenes.PREP = {
     this.say(`${U.callName(G.save.avatar.name)}, 알림장을 눌러 봐!`);
     Guide.first('note', () => {
       if (!Guide.seen('mood')) Guide.first('mood', () => {});
-      else {
-        showToast(`${Mood.face()} ${Mood.reason(this.day)}`);
-        Voice.speakAll([Mood.reason(this.day), this.msg]);
-      }
+      else if (!Morning.begun()) showToast(`${Mood.face()} ${Mood.reason(this.day)}`); // 기분 이야기는 일어날 때 봤다
     });
   },
   guideId() {
@@ -91,7 +87,14 @@ Scenes.PREP = {
     // 침대
     add(new THREE.BoxGeometry(3, 0.7, 5), '#b197fc', -5.3, 0.35, -2.3);
     add(new THREE.BoxGeometry(2.8, 0.3, 4.8), '#ffffff', -5.3, 0.85, -2.3);
-    add(new THREE.BoxGeometry(1.6, 0.35, 0.9), '#fff3bf', -5.3, 1.15, -4.1);
+    this.pillow = add(new THREE.BoxGeometry(1.6, 0.35, 0.9), '#fff3bf', -5.3, 1.15, -4.1);
+    // 이불: 이불 정리를 안 했으면 구겨져 있다
+    this.blanket = new THREE.Group();
+    this.blanket.add(World3D.mesh(new THREE.BoxGeometry(2.96, 0.24, 3.4), M('#74c0fc')), World3D.mesh(new THREE.BoxGeometry(2.98, 0.26, 0.5), M('#ffffff'), { z: -1.5 }));
+    this.lumps = [[-0.8, 0.3, 0.5], [0.5, 0.45, 0.1], [0.1, 0.3, 0.9]].map(([x, y, z]) => World3D.mesh(new THREE.SphereGeometry(0.62, 14, 10), M('#74c0fc'), { x, y, z }));
+    this.blanket.add(...this.lumps);
+    scene.add(this.blanket);
+    this.poseBlanket(Morning.has(2) ? 1 : 0);
     add(new THREE.BoxGeometry(3, 1.6, 0.3), '#9775fa', -5.3, 0.8, -4.85);
     // 책상과 의자
     add(new THREE.BoxGeometry(3.6, 0.2, 1.8), '#b08968', 2.6, 1.5, -3.9);
@@ -128,6 +131,18 @@ Scenes.PREP = {
     camera.position.copy(this.cam.pos);
     camera.lookAt(this.cam.look);
     this.three = { scene, camera };
+  },
+
+  /** 이불 모양: k 0 구겨짐 → 1 반듯함, cover 1이면 아이를 덮고 있다 */
+  poseBlanket(k, cover = 0) {
+    const b = this.blanket;
+    b.position.set(-5.3, 1.08 + cover * 0.4, U.lerp(-0.75, -1.5, k));
+    b.rotation.y = (1 - k) * 0.3;
+    b.scale.set(U.lerp(0.85, 1, k), 1 + cover * 3.2, U.lerp(0.45, 1, k));
+    for (const l of this.lumps) {
+      l.visible = k < 0.98;
+      l.scale.set(1, Math.max(0.01, 1 - k), 1 / b.scale.z * 0.8);
+    }
   },
 
   /** 전시실에서 고른 내 그림 한 점을 책상 위 벽에 건다 */
@@ -178,9 +193,8 @@ Scenes.PREP = {
     this.needTotal = need.length;
   },
 
-  say(text, speak) {
+  say(text) {
     this.msg = text;
-    if (speak) Voice.speak(text);
   },
 
   // ───────── 카메라 ─────────
@@ -304,10 +318,6 @@ Scenes.PREP = {
   openNote() {
     this.noteOpen = true;
     Sfx.tap();
-    if (!this.noteSpoken) {
-      this.noteSpoken = true;
-      Voice.speak(Day.noteSpeech(this.day));
-    }
   },
 
   closeNote() {
@@ -315,8 +325,9 @@ Scenes.PREP = {
     Voice.stop();
     if (this.step === 'note') {
       this.step = 'dress';
+      Morning.reward(MORNING_BIT.note, 640, 250);
       this.say('마음에 드는 옷을 골라 입어요');
-      Guide.first('dress', () => Voice.speak(this.msg));
+      Guide.first('dress', () => {});
     }
   },
 
@@ -353,7 +364,7 @@ Scenes.PREP = {
     }
     D.rr(230, 516, 820, 50, 25, '#fff3bf');
     D.text(`오늘의 추천 코디: ${Wardrobe.recommend(day).text}`, 640, 542, { size: 28, color: '#7f5539' });
-    if (Voice.ok) D.button({ id: 'note-speak', x: 250, y: 578, w: 240, h: 96, label: '🔊 읽어 줘', size: 34, onTap: () => Voice.speak(Day.noteSpeech(day)) });
+    if (Voice.ok) D.button({ id: 'note-speak', x: 250, y: 578, w: 240, h: 96, label: '🔊 읽어 줘', size: 34, onTap: () => Voice.ask(Day.noteSpeech(day)) });
     D.button({ id: 'note-close', x: 700, y: 578, w: 340, h: 96, label: '다 읽었어요 ✔', fill: '#06d6a0', color: '#ffffff', size: 36, onTap: () => this.closeNote() });
   },
 
@@ -462,16 +473,16 @@ Scenes.PREP = {
         G.save.bonusDay = this.day;
         G.dayLog.bonus = true;
         addPoint(270, 300);
-        this.say(LINES.dress.bonus, true);
+        this.say(LINES.dress.bonus);
       } else {
-        this.say(LINES.dress.fine, true);
+        this.say(LINES.dress.fine);
         Sfx.good();
       }
       this.offer = false;
       this.dressDone = 1.4;
     } else {
       this.offer = true;
-      this.say(LINES.dress.more, true);
+      this.say(LINES.dress.more);
     }
   },
 
@@ -479,8 +490,9 @@ Scenes.PREP = {
     this.dressDone = 0;
     this.offer = false;
     this.step = 'bag';
+    Morning.reward(MORNING_BIT.dress, 270, 300);
     this.say('알림장 준비물을 가방에 넣어요');
-    Guide.first('bag', () => Voice.speak(this.msg));
+    Guide.first('bag', () => {});
   },
 
   // ③ 가방 챙기기
@@ -567,7 +579,10 @@ Scenes.PREP = {
       this.packed++;
       this.bagPop = 0.4;
       addPoint(center.x, center.y);
-      if (this.packed >= this.needTotal) this.say('준비 끝! 학교 가자!', true);
+      if (this.packed >= this.needTotal) {
+        Morning.reward(MORNING_BIT.bag, 640, 300);
+        this.say('준비 끝! 학교 가자!');
+      }
       else this.say(it.noted ? `어제 적어 온 ${it.name}, 챙겼어요!` : `${it.name} 챙겼어요!`);
     } else {
       it.wrong++;
@@ -575,9 +590,9 @@ Scenes.PREP = {
       Sfx.bad();
       if (it.wrong >= 2) {
         this.hintT = 3;
-        this.say('반짝이는 준비물만 넣어요', true);
+        this.say('반짝이는 준비물만 넣어요');
       } else {
-        this.say('그건 학교에 안 가져가요!', true);
+        this.say('그건 학교에 안 가져가요!');
       }
     }
   },

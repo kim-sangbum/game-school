@@ -1,5 +1,6 @@
 // 준비물: 종례 알림장에 쓴 것 → 다음 날 아침 알림장 → 가방. 비 오는 전날의 우산 안내. PHONE=1이면 휴대폰
 // 실행: node ~/.claude/skills/dev-webgame-browser-test/scripts/tool.mjs run tests/items.mjs --url http://localhost:3100 --out test-results/items
+import { skipMorning } from './morning-helper.mjs';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const { PHONE } = process.env;
 const scr = (t, x, y) => t.js(`({ x: view.ox + ${x} * view.scale, y: view.oy + ${y} * view.scale })`);
@@ -64,10 +65,12 @@ export default async (t) => {
       const item = await t.js('G.scene.hw.item');
       await tap(t, 'go-home');
       await tap(t, 'next-day');
+      await skipMorning(t);
       await t.check('다음 날 아침', `G.state === 'PREP' && G.save.day === ${day + 1}`);
       await tap(t, 'note-open');
       await sleep(250);
       await t.shot(`${tag}note-${day + 1}`, '아침 알림장');
+      await tap(t, 'note-speak');
       await t.check('읽어 주는 말에 어제 준비물', `Speech.last.text.includes('어제 적어 온 ${item.name}')`);
       await tap(t, 'note-close');
       await t.js('(G.scene.toBag(), true)');

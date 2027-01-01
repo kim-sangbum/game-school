@@ -51,7 +51,6 @@ const LessonLunch = {
     this.drag = null;
     this.bite = this.tray = null;
     this.msg = LINES.ask.lunch;
-    this.sayOnce(this.msg);
   },
   updateLunch(dt) {
     for (const f of this.foods) f.shake = Math.max(0, f.shake - dt);
@@ -115,12 +114,9 @@ const LessonLunch = {
       f.ey = EAT_TRAY.y + ((f.y + LUNCH_SIZE / 2 - LUNCH_TRAY.y) * EAT_TRAY.h) / LUNCH_TRAY.h;
     }
     this.msg = LINES.meal.thanksBefore;
-    const begin = () => {
+    Guide.first('lunch-eat', () => {
       this.msg = LINES.meal.eat;
-      this.sayOnce(LINES.meal.eat);
-    };
-    if (Guide.seen('lunch-eat')) this.sayOnce(LINES.meal.thanksBefore, LINES.meal.eat);
-    else Guide.first('lunch-eat', begin);
+    });
     this.kidPic = null;
   },
   /** 내 캐릭터 얼굴을 한 번 찍어 둔다. 입은 그 위에 그리므로 빼고 찍는다 */
@@ -218,7 +214,6 @@ const LessonLunch = {
     // 첫 국은 뜨겁다: 입 앞에 들고 후~ 분다
     this.bite = { f, blow: BLOW_TIMES, x: this.mouth.x, y: this.mouth.y + 48 };
     this.msg = LINES.meal.hot;
-    this.sayOnce(this.msg);
   },
   blow() {
     const b = this.bite;
@@ -239,24 +234,19 @@ const LessonLunch = {
     for (let i = 0; i < 3; i++) Sfx.tone(300 + (i % 2) * 70, 0.07, 'triangle', 0.07, i * 0.2);
     const word = LINES.meal.re[f.re];
     this.react = { word, t: 0 };
-    const say = [word];
     this.msg = `${f.name}, ${word}`;
     if (f.re === 'spicy') {
       this.spicy = 7;
       this.msg = LINES.meal.water;
-      say.push(this.msg);
     }
     if (!this.yum && this.foods.every((x) => x.tasted)) {
       this.yum = true;
       addPoint(this.mouth.x, this.mouth.y);
       Mood.add(MOOD.yum);
       this.msg = LINES.meal.all;
-      say.push(this.msg);
     } else if (this.foods.every((x) => !x.left)) {
       this.msg = LINES.meal.empty;
-      say.push(this.msg);
     }
-    this.sayOnce(...say);
   },
   drinkWater() {
     if (this.drink || this.chew > 0.6) return;
@@ -264,7 +254,6 @@ const LessonLunch = {
     this.react = { word: LINES.meal.re.fresh, t: 0 };
     for (let i = 0; i < 3; i++) Sfx.tone(420 - i * 50, 0.1, 'sine', 0.07, i * 0.28);
     this.msg = LINES.meal.re.fresh;
-    this.sayOnce(this.msg);
   },
 
   // ───────── 식판 돌려주기 ─────────
@@ -273,7 +262,6 @@ const LessonLunch = {
     this.bite = null;
     this.tray = { x: 340, y: 370, dx: 0, dy: 0, id: null, gone: 0, miss: 0 };
     this.msg = LINES.meal.tray;
-    this.sayOnce(this.msg);
   },
   trayDown(p) {
     const t = this.tray;

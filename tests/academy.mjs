@@ -66,7 +66,7 @@ export default async (t) => {
         await t.shot(`${tag}guide-${id}`, id);
         await tap(t, 'guide-next');
         await tap(t, 'guide-next');
-        await t.check(id + ' 안내 뒤 인사 음성', '!G.guide && Speech.last.text === G.scene.msg');
+        await t.check(id + ' 안내 뒤 인사말', '!G.guide && !!G.scene.msg');
       }
       await t.js(SEEN);
       await t.js("(goto('HOMEWORK_NOTE', { done: true }), true)");
@@ -97,7 +97,7 @@ export default async (t) => {
       await t.js("(goto('COMMUTE'), G.scene.endLeave(), Object.assign(G.scene.player, { x: 2150, y: 1185 }), G.scene.yaw = -Math.PI / 2, G.scene.followCamera(1), true)");
       await sleep(400);
       await t.shot(tag + 'plaza-morning', '아침 상가');
-      await walk(t, 'up', 'Speech.last && Speech.last.text === LINES.academy.later', 6000);
+      await walk(t, 'up', '(G.scene.buddySay || {}).text === LINES.academy.later', 6000);
       await t.check('아침에는 안 들어감', "G.state === 'COMMUTE' && G.scene.mode === 'walk'");
       await t.js("(goto('COMMUTE', { home: true }), true)");
       await sleep(300);
@@ -191,7 +191,7 @@ export default async (t) => {
       await t.check('포인트는 하루 한 번', 'G.save.points === 10');
       await t.js("(G.scene.start(SONGS.find(s => s.id === 'plane'), 4), G.scene.clock = 60, true)");
       await t.waitFor("G.scene.mode === 'result'", { timeout: 5000 });
-      await t.check('안 누르면 다시 해 보기', 'G.scene.result.half && Speech.last.text === LINES.academy.pianoAgain');
+      await t.check('안 누르면 다시 해 보기', 'G.scene.result.half && G.scene.msg === LINES.academy.pianoAgain');
     });
     await t.step('왼손 반주 (두 손가락) · 마음대로', async () => {
       await t.js("(G.scene.start(SONGS.find(s => s.id === 'birthday'), 5), true)");
@@ -249,7 +249,7 @@ export default async (t) => {
       await t.check('칠해짐', 'Paint.touched >= 1');
       await t.shot(tag + 'paint', '밑그림 색칠');
       await tap(t, 'art-quit');
-      await t.check('그만하기 전에 물음', "G.scene.mode === 'paint' && G.scene.sure && Speech.last.text === LINES.academy.artQuit");
+      await t.check('그만하기 전에 물음', "G.scene.mode === 'paint' && G.scene.sure && G.scene.msg === LINES.academy.artQuit");
       await tap(t, 'paint-done');
       await sleep(400);
       await t.check('전시실에 걸림, 포인트 10, 학교 작품과 따로', "Gallery.all('academy').length === 1 && Gallery.all().length === 0 && G.save.points === 10 && G.save.artDay === G.save.day");
@@ -344,7 +344,7 @@ export default async (t) => {
       await form();
       await t.waitFor("G.scene.mode === 'result'", { timeout: 4000 });
       await sleep(600);
-      await t.check('노란띠', `G.save.tkdBelt === 1 && ${SAVED}.tkdBelt === 1 && Speech.last.text === LINES.academy.belt.yellow`);
+      await t.check('노란띠', `G.save.tkdBelt === 1 && ${SAVED}.tkdBelt === 1 && G.scene.msg === LINES.academy.belt.yellow`);
       await t.shot(tag + 'belt', '노란띠가 됨');
     });
     if (want('tkd')) await t.step('띠마다 · 동작마다', async () => {

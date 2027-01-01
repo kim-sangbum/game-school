@@ -81,14 +81,13 @@ const SnackWalk = {
   munchStart(i) {
     if (this.munch) return;
     if (Mood.full()) {
-      this.speakBuddy(LINES.snack.full, true);
+      this.speakBuddy(LINES.snack.full);
       return;
     }
     const [id] = G.save.snacks.splice(i, 1);
     Mood.startSnack();
     this.munch = { s: snackOf(id), t: 0, n: 0 };
     Sfx.tap();
-    Voice.speak(LINES.meal.re[this.munch.s.re]);
   },
   munchUpdate(dt) {
     const m = this.munch;
@@ -107,7 +106,7 @@ const SnackWalk = {
     if (this.cheerCd || this.buddySay || this.munch || this.tipT > 0 || this.hurried || Mood.gait() >= 0) return;
     this.cheerCd = 50;
     const snack = G.save.snacks.length && !Mood.full();
-    this.speakBuddy(LINES.mood[snack ? 'bag' : this.home && !Mood.full() ? 'shop' : 'play'], true);
+    this.speakBuddy(LINES.mood[snack ? 'bag' : this.home && !Mood.full() ? 'shop' : 'play']);
   },
   munchDraw() {
     const m = this.munch;

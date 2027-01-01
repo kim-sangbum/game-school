@@ -22,7 +22,6 @@ const LessonPlay = {
     this.recessStars = 0;
     this.pops = [];
     this.msg = this.game.ask;
-    this.sayOnce(this.msg);
   },
   updateRecess(dt) {
     this.timeLeft -= dt;
@@ -152,7 +151,6 @@ const LessonPlay = {
       else {
         this.lunchReady = true;
         this.msg = LINES.lunchReady;
-        this.sayOnce(this.msg);
       }
       return;
     }
@@ -162,7 +160,6 @@ const LessonPlay = {
     this.mistakes++;
     Sfx.bad();
     this.msg = f.wrong >= 2 ? LINES.hintDrop : LINES.wrongDrop;
-    this.sayOnce(this.msg);
     f.x = f.hx;
     f.y = f.hy;
   },

@@ -94,7 +94,6 @@ Scenes.GALLERY = {
     this.page = 0;
     this.big = null;
     this.msg = this.room === 'academy' ? (this.items.length ? LINES.academy.show : LINES.academy.showNone) : this.items.length ? LINES.art.gallery : LINES.art.none;
-    Voice.speak(this.msg);
   },
   update(dt) {
     this.t += dt;

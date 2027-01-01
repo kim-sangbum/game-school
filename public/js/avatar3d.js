@@ -12,6 +12,7 @@ function shade3(color, k) {
 
 /** opts.dobok: 도복을 입힌다. 띠 색 [색] 또는 품띠처럼 [위, 아래] */
 function buildAvatar(look, opts = {}) {
+  if (opts.pajama) look = { ...look, top: 'stripe', topColor: '#a5d8ff', bottom: 'track', bottomColor: '#a5d8ff', headwear: 'none', face: look.face === 'blush' ? 'blush' : 'none' };
   if (opts.dobok) look = { ...look, top: 'sport', topColor: '#f8f9fa', bottom: 'track', bottomColor: '#f8f9fa', headwear: 'none' };
   const M = (c, o) => World3D.mat(c, o);
   const DS = { side: THREE.DoubleSide };
@@ -45,7 +46,7 @@ function buildAvatar(look, opts = {}) {
     hip.add(mesh(new THREE.CylinderGeometry(r, r - 0.01, 0.8, 10), legColor, [0, -0.4, 0]));
     if (!dress && bottom.id === 'track' && !opts.dobok) hip.add(mesh(new THREE.BoxGeometry(0.03, 0.78, 0.07), botColor === '#f8f9fa' ? '#4dabf7' : '#ffffff', [0.125 * s, -0.4, 0]));
     if (!dress && bottom.id === 'shorts') hip.add(mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.32, 10), botColor, [0, -0.12, 0]));
-    if (opts.dobok) hip.add(mesh(new THREE.BoxGeometry(0.2, 0.12, 0.34), SKIN3, [0, -0.83, 0.07])); // 맨발
+    if (opts.dobok || opts.pajama) hip.add(mesh(new THREE.BoxGeometry(0.2, 0.12, 0.34), SKIN3, [0, -0.83, 0.07])); // 맨발
     else hip.add(buildShoe(look, mesh));
     body.add(hip);
     return hip;
@@ -188,8 +189,11 @@ function buildAvatar(look, opts = {}) {
   for (const s of [-1, 1]) {
     const eye = mesh(new THREE.SphereGeometry(0.075, 12, 10), '#2b2d42', [0.18 * s, 0.02, 0.47]);
     eye.scale.z = 0.6;
+    eye.name = 'eye'; // 아침에 졸린 눈 (scenes/morning.js)
     head.add(eye);
-    head.add(mesh(new THREE.SphereGeometry(0.025, 6, 6), '#ffffff', [0.18 * s + 0.03, 0.06, 0.52], { }));
+    const shine = mesh(new THREE.SphereGeometry(0.025, 6, 6), '#ffffff', [0.18 * s + 0.03, 0.06, 0.52], { });
+    shine.name = 'shine';
+    head.add(shine);
     const cheek = mesh(new THREE.SphereGeometry(look.face === 'blush' ? 0.11 : 0.075, 10, 8), look.face === 'blush' ? '#ff8fab' : '#ffb3c6', [0.3 * s, -0.13, 0.4]);
     cheek.scale.z = 0.4;
     head.add(cheek);

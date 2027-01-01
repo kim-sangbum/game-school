@@ -145,13 +145,12 @@ Scenes.SCHOOL = {
     this.marker.position.set(c.x, 0, c.z);
     const first = this.index === 0 && this.t === 0 && this.slot.place === 'class'; // 첫 교시가 시청각실인 날도 있다
     const text = first ? `${U.callName(G.save.avatar.name)}, 우리 교실로 가 보자!` : LINES.next(this.slot);
-    Guide.first('school', () => this.say(text, true));
+    Guide.first('school', () => this.say(text));
   },
   guideId: () => 'school',
 
-  say(text, speak) {
+  say(text) {
     this.buddySay = { text, t: 3 };
-    if (speak) Voice.speak(text);
   },
 
   // ───────── 3D ─────────
@@ -338,7 +337,7 @@ Scenes.SCHOOL = {
       if (!U.overlap(box, r.door)) continue;
       this.msgCd = 2.5;
       const text = r.say || LINES.notNow(this.slot);
-      this.say(text, true);
+      this.say(text);
       return;
     }
   },
@@ -373,7 +372,7 @@ Scenes.SCHOOL = {
     if (me) D.text(G.save.avatar.name, me.x, me.y + 22, { size: 24, color: '#ffffff', outline: '#2b2d42' });
     if (this.buddySay) {
       const b = this.hudOf(this.buddy.x, this.buddy.y, 2);
-      if (b) D.bubble(b.x, b.y, this.buddySay.text, { size: 28, minX: 10, maxX: 1270 });
+      if (b) D.bubble(b.x, b.y, this.buddySay.text, { speak: true, size: 28, minX: 10, maxX: 1270 });
     }
     if (sp && this.mode === 'walk') D.text('여기!', sp.x, sp.y - 40, { size: 28, color: '#e8590c', outline: '#ffffff' });
     if (this.mode === 'walk') {

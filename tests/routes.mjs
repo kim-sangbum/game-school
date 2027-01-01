@@ -40,10 +40,10 @@ export default async (t) => {
   if (want('leave')) {
     await t.step('출발 장면', async () => {
       await t.js("(goto('COMMUTE'), true)");
-      await t.check('집 문 앞에서 시작, 인사 음성', "G.scene.mode === 'leave' && G.scene.player.x < 320 && Speech.last.text === LINES.leave.parent");
+      await t.check('집 문 앞에서 시작, 말은 글자로만', "G.scene.mode === 'leave' && G.scene.player.x < 320 && !(Speech.audio && !Speech.audio.paused && !Speech.audio.ended)");
       await t.waitFor('G.scene.leaveT > 1');
       await t.shot(tag + 'leave', '배웅');
-      await t.waitFor('Speech.last.text === LINES.leave.child', { timeout: 4000, interval: 20 });
+      await sleep(300);
       await t.waitFor("G.scene.mode === 'walk'", { timeout: 15000 });
       await t.check('끝나면 걷기 시작 자리와 시점', 'G.scene.player.x === START.x && G.scene.player.y === START.y && G.scene.yaw === 0 && !!G.scene.buddySay');
       await t.check('짝꿍 말풍선·아이·표지판이 화면 안', "[G.scene.player, G.scene.buddy, { x: 486, y: 1240 }].every(p => { const s = G.scene.hudOf(p.x, p.y, 2); return s && s.x > 0 && s.x < 1280 && s.y > 0 && s.y < 720; })");
@@ -72,7 +72,7 @@ export default async (t) => {
       await t.js("(goto('COMMUTE'), true)");
       await at(400, 1600);
       await walk(t, 'left', `${P}.x < 345`, 4000);
-      await t.check('놀이터 안내', 'G.scene.invited.home && Speech.last.text === LINES.ride.invite');
+      await t.check('놀이터 안내', 'G.scene.invited.home && (G.scene.buddySay || {}).text === LINES.ride.invite');
       await walk(t, 'left', "G.scene.mode === 'ride'", 5000);
       await t.check('계단 앞에 가면 저절로 탐', "G.scene.ride.id === 'slide'");
       await t.waitFor('G.scene.ride.t > 1.2', { interval: 10 });
@@ -134,9 +134,8 @@ export default async (t) => {
     if (PHONE) await t.tapAt(p.x, p.y);
     else await t.clickAt(p.x, p.y);
     await sleep(200);
-    await t.check('이웃에게 인사', 'G.scene.helloT > 0 && Speech.last.text === LINES.hello');
+    await t.check('이웃에게 인사', 'G.scene.helloT > 0 && G.scene.helloText === LINES.hello');
     await t.shot(tag + 'hello', '이웃에게 인사');
-    await t.waitFor('Speech.last.text === LINES.walk.neighbor', { timeout: 25000 });
     await walk(t, 'right', `${P}.x >= 960`);
     await t.shot(tag + 'trail', '산책길');
     await walk(t, 'up', `${P}.y <= 1062`);
@@ -173,7 +172,7 @@ export default async (t) => {
   const arrived = async () => {
     await t.check('집에 도착', "G.scene.mode === 'done' && G.scene.buddySay.text === LINES.home.done");
     await t.shot(tag + 'home', '집 도착');
-    await t.waitFor('Speech.last.text === LINES.home.parent', { timeout: 8000, interval: 20 });
+    await sleep(2300);
     await t.check('부모님이 맞아 줌', 'G.scene.doneT > 0');
     await t.waitFor("G.state === 'GAME_OVER'", { timeout: 20000 });
     await t.check('하교 기록, 건넌 만큼 별 1', 'G.save.doneDay === G.save.day && G.hits === 1');

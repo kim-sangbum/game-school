@@ -20,7 +20,6 @@ const LessonGroup = {
     PaintDesk.open(mode === 'free' ? null : page, mode === 'mirror', mode === 'free' ? 'crayon' : 'fill');
     PaintDesk.onBlocked = () => {
       this.msg = LINES.art.left;
-      this.sayOnce(this.msg);
     };
     this.msg = page.ask || LINES.art[mode];
     this.sayOnce(this.msg);
@@ -44,7 +43,6 @@ const LessonGroup = {
   donePaint() {
     if (!Paint.touched) {
       this.msg = LINES.art.empty;
-      Voice.speak(this.msg);
       return;
     }
     PaintDesk.stop();
@@ -97,7 +95,6 @@ const LessonGroup = {
       if (i >= seq.length) {
         this.seqMode = 'input';
         this.msg = this.wrongStreak >= 2 ? LINES.hintSeq : LINES.yourTurn;
-        this.sayOnce(this.msg);
       } else if (i > this.demoI) {
         this.demoI = i;
         this.cue(seq[i], step * 0.75);
@@ -264,7 +261,6 @@ const LessonGroup = {
     Sfx.tone(key === 'pot' ? 740 : 780, 0.14, 'sine', 0.08, 0.12);
     if (c.n === CARE_NEED) {
       this.msg = key === 'pot' ? LINES.potFull : LINES.hamFull;
-      this.sayOnce(this.msg);
     }
   },
   updateCare(dt) {
@@ -284,7 +280,6 @@ const LessonGroup = {
     this.stage = G.save.plantStage;
     this.growT = 3.4;
     this.msg = before === 4 ? LINES.bloomed : LINES.grow[this.stage - 1];
-    this.sayOnce(this.msg);
     for (const x of [430, 640, 850]) addPoint(x, 330); // addStar가 저장도 한다
   },
   renderCare() {

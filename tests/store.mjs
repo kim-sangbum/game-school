@@ -73,7 +73,7 @@ export default async (t) => {
       }
       await t.check('모든 단추가 서로 겹치지 않고 화면 안', "G.buttons.every((a, i) => a.x >= 0 && a.y >= 0 && a.x + a.w <= 1280 && a.y + a.h <= 720 && G.buttons.every((b, j) => i === j || !U.overlap(a, b)))");
       await tap(t, 'shop-#m-pinwheel');
-      await t.check('모자라면 못 삼', "G.buttons.find(b => b.key === 'shop-buy').disabled && Speech.last.text === LINES.store.short");
+      await t.check('모자라면 못 삼', "G.buttons.find(b => b.key === 'shop-buy').disabled && G.scene.msg === LINES.store.short");
       await t.shot(tag + 'short', '포인트 모자람');
       await tap(t, 'shop-no');
       await tap(t, 'shop-tab-word');
@@ -99,7 +99,7 @@ export default async (t) => {
       await t.check('편의점에서 스티커북 열림, 모은 수에는 안 셈', "G.state === 'STICKER_BOOK' && G.scene.trayGroups().length === 4");
       const slot = (i) => [1041 + (i % 3) * 90, 166 + Math.floor(i / 3) * 88];
       await drag(t, ...slot(0), ...at(250, 300)); // 불꽃놀이
-      await t.check('붙으면 상자에서 사라짐', "G.save.stickers.filter(s => s.id === '#m-firework' && s.x === 250).length === 1 && G.scene.trayGroups().length === 3 && Speech.last.text === LINES.book.shop");
+      await t.check('붙으면 상자에서 사라짐', "G.save.stickers.filter(s => s.id === '#m-firework' && s.x === 250).length === 1 && G.scene.trayGroups().length === 3 && G.scene.msg === LINES.book.shop");
       await drag(t, ...slot(0), ...at(620, 300)); // 큰 그림
       await t.check('큰 그림은 1.8배', "G.scene.sizeOf(G.scene.selected) === 96 * 1.8 && G.scene.selected.id === '#b-sea'");
       await tap(t, 'book-bigger');
@@ -108,7 +108,7 @@ export default async (t) => {
       await t.shot(tag + 'book', '산 스티커를 붙인 스티커북');
       const n = await t.js('G.save.stickers.length');
       await drag(t, ...at(250, 300), 1130, 400);
-      await t.check('떼기 전에 묻고, 아직 그대로', `G.scene.peel && G.save.stickers.length === ${n} && G.scene.peel.x === 250 && Speech.last.text === LINES.book.peel`);
+      await t.check('떼기 전에 묻고, 아직 그대로', `G.scene.peel && G.save.stickers.length === ${n} && G.scene.peel.x === 250 && G.scene.msg === LINES.book.peel`);
       await t.shot(tag + 'peel', '뗄까요');
       await tap(t, 'peel-no');
       await t.check('그대로 둘래요', `!G.scene.peel && G.save.stickers.length === ${n}`);
@@ -150,7 +150,7 @@ export default async (t) => {
       }
       await tap(t, 'shop-tab-pins');
       await tap(t, 'shop-headwear-berrypin');
-      await t.check('사기 전에 입은 모습', 'G.scene.look && Speech.last.text === LINES.store.askDeco');
+      await t.check('사기 전에 입은 모습', 'G.scene.look && G.scene.msg === LINES.store.askDeco');
       await t.shot(tag + 'deco-pick', '입어 본 모습');
       await tap(t, 'shop-buy');
       await t.check('150점, 내 것, 저장됨, 아직 안 입음', `G.save.points === 850 && ${SAVED}.owned.join() === 'headwear:berrypin' && G.save.avatar.look.headwear === 'ribbon'`);
@@ -160,7 +160,7 @@ export default async (t) => {
       await sleep(200);
       await t.shot(tag + 'deco-mine', '있어요 표시');
       await tap(t, 'shop-headwear-berrypin');
-      await t.check('또 사지 않음', "!G.buttons.some(b => b.key === 'shop-buy') && Speech.last.text === LINES.store.have");
+      await t.check('또 사지 않음', "!G.buttons.some(b => b.key === 'shop-buy') && G.scene.msg === LINES.store.have");
       await tap(t, 'deco-later');
       await tap(t, 'shop-tab-clothes');
       await tap(t, 'shop-top-princess');
@@ -168,7 +168,7 @@ export default async (t) => {
       await tap(t, 'deco-later');
       await t.check('나중에: 샀지만 안 입음', "G.save.points === 250 && G.save.owned.includes('top:princess') && G.save.avatar.look.top === 'hoodie'");
       await tap(t, 'shop-top-hanbok');
-      await t.check('모자라면 못 삼', "G.buttons.find(b => b.key === 'shop-buy').disabled && Speech.last.text === LINES.store.short");
+      await t.check('모자라면 못 삼', "G.buttons.find(b => b.key === 'shop-buy').disabled && G.scene.msg === LINES.store.short");
       await tap(t, 'shop-no');
       await tap(t, 'sticker-book');
       await tap(t, 'book-close');
@@ -184,7 +184,7 @@ export default async (t) => {
       await t.js("(G.save.guides.store = true, goto('COMMUTE'), G.scene.endLeave(), Object.assign(G.scene.player, { x: 1840, y: 1050 }), G.scene.buddy = { x: 1800, y: 1050 }, G.scene.yaw = Math.PI, G.scene.followCamera(1), true)");
       await sleep(300);
       await t.shot(tag + 'store-morning', '아침 편의점 문');
-      await walk(t, 'up', 'Speech.last && Speech.last.text === LINES.store.later', 5000);
+      await walk(t, 'up', '(G.scene.buddySay || {}).text === LINES.store.later', 5000);
       await t.check('아침에는 안 들어감', "G.state === 'COMMUTE' && G.scene.mode === 'walk'");
       await t.js("(goto('COMMUTE', { home: true }), true)");
       await tap(t, 'gate-main');
@@ -193,7 +193,7 @@ export default async (t) => {
       await t.shot(tag + 'store-front', '길을 건너면 보이는 편의점');
       await t.check('지나가기만 하면 안 들어감', "G.state === 'COMMUTE'");
       await walk(t, 'right', `${P}.x <= 1850`);
-      await t.check('짝꿍이 구경하자고 함', 'Speech.last.text === LINES.store.invite');
+      await t.check('짝꿍이 구경하자고 함', '(G.scene.buddySay || {}).text === LINES.store.invite');
       await walk(t, 'up', "G.state === 'STORE'", 8000);
       await tap(t, 'store-leave');
       await t.check('나오면 문 앞, 집 쪽을 봄', `G.state === 'COMMUTE' && G.scene.home && G.scene.mode === 'walk' && ${P}.x === STORE_DOOR.x && !G.scene.isBlocked(footBox(${P}.x, ${P}.y))`);

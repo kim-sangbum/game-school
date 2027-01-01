@@ -209,7 +209,7 @@ const Playground = {
     for (const P of PLAYGROUNDS) {
       if (this.invited[P.id] || !U.overlap(box, P)) continue;
       this.invited[P.id] = true;
-      this.speakBuddy(LINES.ride[P.invite], true);
+      this.speakBuddy(LINES.ride[P.invite]);
     }
     if (this.rideLock) {
       const z = RIDES[this.rideLock].zone;
@@ -235,7 +235,7 @@ const Playground = {
     }
     if (!r.said && r.t > (r.kind === 'slide' ? 1.1 + R.climb : r.kind === 'gym' ? 2.4 : 0.5)) {
       r.said = true;
-      this.speakBuddy(LINES.ride[R.say || r.kind], true);
+      this.speakBuddy(LINES.ride[R.say || r.kind]);
       Sfx.good();
       Mood.add(this.ridden.has(r.id) ? MOOD.again : MOOD.ride);
       this.ridden.add(r.id);

@@ -24,7 +24,7 @@ Scenes.STORE = {
     this.look = null; // 고른 꾸미기를 내 캐릭터가 입은 그림
     this.sold = null; // 방금 산 스티커 { id, t }
     this.msg = LINES.store.hello;
-    if (!arg.seen) Guide.first('store', () => Voice.speak(this.msg));
+    if (!arg.seen) Guide.first('store', () => {});
   },
   guideId: () => 'store',
   update(dt) {
@@ -34,7 +34,6 @@ Scenes.STORE = {
   },
   say(text) {
     this.msg = text;
-    Voice.speak(text);
   },
   deco() {
     return STORE_DEPTS[this.dept].id === 'deco';
@@ -216,7 +215,7 @@ Scenes.STORE = {
     ctx.font = D.font(size);
     while (size > 22 && ctx.measureText(this.msg).width > 556) ctx.font = D.font(--size);
     D.text(this.msg, 551, 660, { size });
-    if (Voice.ok) D.button({ id: 'speak-msg', x: 860, y: 612, w: 96, h: 96, label: '🔊', size: 44, onTap: () => Voice.speak(this.msg) });
+    if (Voice.ok) D.button({ id: 'speak-msg', x: 860, y: 612, w: 96, h: 96, label: '🔊', size: 44, onTap: () => Voice.ask(this.msg) });
     if (STORE_DEPTS[this.dept].id === 'snack') {
       // 가방에 담은 간식
       D.rr(1000, 614, 264, 90, 26, 'rgba(255,255,255,0.97)', '#2b2d42', 3);

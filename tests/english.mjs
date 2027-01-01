@@ -1,6 +1,7 @@
 // 방과후 영어 시험. 난이도별로 나눠 동시에 돌릴 수 있다: DIFF=1|2|3|4|5 (없으면 전부), PHONE=1이면 휴대폰 터치
 // 날짜와 종례 완료 상태만 t.js로 넣고, 그다음은 「학교 가기」부터 실제 입력으로 하교까지 간다.
 // 실행: DIFF=1 node ~/.claude/skills/dev-webgame-browser-test/scripts/tool.mjs run tests/english.mjs --url http://localhost:3100 --out test-results/english-1
+import { skipMorning } from './morning-helper.mjs';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function tap(t, key) {
   await t.waitFor(`G.buttons.some(b => b.key === '${key}' && !b.disabled)`, { timeout: 5000 });
@@ -111,6 +112,7 @@ export default async (t) => {
       await t.waitFor("G.state === 'GAME_OVER'");
       await t.check('하교 기록', `G.save.doneDay === ${day} && G.save.todayPeriod === 6`);
       await tap(t, 'next-day');
+      await skipMorning(t);
       await t.check('다음 날 등교준비', `G.state === 'PREP' && G.save.day === ${day} + 1`);
     });
   }

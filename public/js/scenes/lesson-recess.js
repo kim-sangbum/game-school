@@ -52,9 +52,7 @@ const LessonRecess = {
     this.recessStars = 0;
     this.pops = [];
     this.hold = null;
-    this.toldMiss = false; // 놓쳤을 때 위로하는 말은 한 번만 소리 내어 읽는다
     this.msg = LINES.ask[this.slot.game];
-    Voice.speak(this.msg);
   },
   /** 시간이 다 되면 결과로 넘어가고 true */
   tickRecess(dt) {
@@ -78,8 +76,6 @@ const LessonRecess = {
   },
   recessMiss(line) {
     this.msg = line;
-    if (!this.toldMiss) Voice.speak(line);
-    this.toldMiss = true;
   },
   renderRecessHud() {
     for (const p of this.pops) D.text(p.text, p.x, p.y - 40 - p.t * 60, { size: 38, color: p.color, outline: '#ffffff' });
@@ -300,7 +296,6 @@ const LessonRecess = {
         // 술래까지 왔다
         Object.assign(s, { mode: 'tag', t: 0 });
         this.msg = LINES.recess.tag;
-        Voice.speak(this.msg);
         this.recessScore(s.x, 380, '톡!');
       } else if (s.t >= s.dur) Object.assign(s, { mode: 'look', t: 0 });
     } else if (s.mode === 'look') {
@@ -392,7 +387,6 @@ const LessonRecess = {
       Sfx.bad();
       if (this.wrongStreak >= 2) this.msg = LINES.recess.hint;
       else this.msg = c.n === h.stone ? LINES.recess.stone : LINES.ask['rc-hop'];
-      if (this.wrongStreak === 2) this.sayOnce(this.msg);
       return;
     }
     h.at = c.n;

@@ -38,7 +38,6 @@ Scenes.CALENDAR = {
   },
   say(text) {
     this.msg = text;
-    Voice.speak(text);
   },
   pick(day) {
     if (day === G.save.day) this.say(LINES.calendar.today);
