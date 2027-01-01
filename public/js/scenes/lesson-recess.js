@@ -645,8 +645,8 @@ function drawPlayBall(b, r) {
 
 /** 중간놀이 속 아이: 내가 고른 머리·옷 색으로 그린 2D 그림. 기준은 발바닥 가운데, s=1이면 키 약 170 */
 function drawPlayKid(x, fy, s, { t = 0, walk = false, arms = 0.5, sad = false, shadowY = 0, look = G.save.avatar.look } = {}) {
-  const top = TOP_COLORS[look.top] || '#ffadc6';
-  const bottom = look.top === 'dress' ? top : Wardrobe.item('bottom', look.bottom).color;
+  const top = Wardrobe.colorOf(look, 'top');
+  const bottom = Wardrobe.item('top', look.top).long ? top : Wardrobe.colorOf(look, 'bottom');
   const hair = look.hairColor;
   const step = walk ? Math.sin(t * 11) * 9 : 0;
   ctx.save();
@@ -656,14 +656,17 @@ function drawPlayKid(x, fy, s, { t = 0, walk = false, arms = 0.5, sad = false, s
   ctx.beginPath();
   ctx.ellipse(0, 2 + shadowY / s, 34, 8, 0, 0, Math.PI * 2);
   ctx.fill();
-  if (look.hair === 'long') D.rr(-34, -146, 68, 74, 22, hair);
+  if (look.hair === 'long' || look.hair === 'half') D.rr(-34, -146, 68, 74, 22, hair);
+  if (look.hair === 'braids') for (const k of [-1, 1]) D.rr(k * 32 - 8, -130, 16, 58, 8, hair);
+  if (look.hair === 'ponytail') D.rr(18, -150, 24, 62, 12, hair);
+  if (look.hair === 'curly') for (const k of [-1, 1]) for (let i = 0; i < 3; i++) D.circle(k * 30, -152 + i * 17, 13, hair);
   // 다리·신발
   for (const k of [-1, 1]) {
     const lift = Math.max(0, k * step);
     D.rr(k * 11 - 7, -52 - lift, 14, 46, 6, SKIN);
     D.rr(k * 11 - 10, -10 - lift, 20, 12, 6, '#ffffff', '#4361ee', 2);
   }
-  if (look.top === 'dress' || look.bottom === 'skirt') poly([[-26, -78], [26, -78], [38, -40], [-38, -40]], bottom, null);
+  if (Wardrobe.item('top', look.top).long || ['skirt', 'check', 'tutu'].includes(look.bottom)) poly([[-26, -78], [26, -78], [38, -40], [-38, -40]], bottom, null);
   else D.rr(-24, -70, 48, 28, 8, bottom);
   // 팔: 0 = 아래, π = 위
   ctx.lineCap = 'round';
@@ -682,6 +685,7 @@ function drawPlayKid(x, fy, s, { t = 0, walk = false, arms = 0.5, sad = false, s
   // 머리
   if (look.hair === 'pigtails') for (const k of [-1, 1]) D.circle(k * 38, -132, 13, hair);
   if (look.hair === 'bun') D.circle(0, -182, 15, hair);
+  if (look.hair === 'buns') for (const k of [-1, 1]) D.circle(k * 26, -174, 13, hair);
   D.circle(0, -140, 36, hair);
   D.circle(0, -134, 31, SKIN);
   ctx.fillStyle = hair;

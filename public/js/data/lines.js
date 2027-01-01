@@ -35,6 +35,7 @@ const LINES = {
   hello: '안녕하세요!',
   walk: { neighbor: '그래, 안녕! 잘 다녀와', neighborHome: '어서 와! 잘 다녀왔니?', cat: '야옹! 반가워', flower: '꽃이 활짝 피었어요' },
   leave: { parent: '잘 다녀와!', child: '다녀오겠습니다!' },
+  ride: { invite: '놀이터다! 타 보고 싶은 데로 가요', slide: '슝! 신난다!', swing: '높이 높이!', seesaw: '쿵덕쿵덕! 재미있다!' },
   home: { gate: '어느 문으로 나갈까요?', start: '집까지 걸어가 보자!', done: '집에 도착! 다녀왔습니다', parent: '잘 다녀왔니?' },
   recess: {
     end: '중간놀이 끝! 신나게 놀았어요',
@@ -92,6 +93,7 @@ const LINES = {
   notNow: (slot) => `지금은 ${slot.name} 시간이에요`,
   hwStart: '알림장에 쓰세요.',
   hwGood: '잘 썼어요!',
+  hwRain: '내일은 비! 우산도 챙겨요',
   // 국어 정답 설명: 정답을 읽은 뒤 이어서 읽는다. ㅊ 같은 글자는 음성이 틀리게 읽을 수 있어 이름으로 쓴다
   tip: {
     batchim: Object.fromEntries(

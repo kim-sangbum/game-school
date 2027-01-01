@@ -217,10 +217,21 @@ function drawPedIcon(x, y, s, green) {
   ctx.restore();
 }
 
-/** 준비물 아이콘 (이모지가 없는 베개는 직접 그림) */
+/** 준비물 아이콘 (이모지가 없는 베개·색종이·풀은 직접 그림) */
 function drawItemIcon(item, cx, cy, size) {
   if (item.icon) {
     D.emoji(item.icon, cx, cy, size);
+    return;
+  }
+  const u = size / 50;
+  if (item.id === 'paper') {
+    ['#ff6b6b', '#ffd43b', '#4dabf7'].forEach((c, i) => D.rr(cx - 23 * u + i * 9 * u, cy - 21 * u + i * 8 * u, 28 * u, 28 * u, 3 * u, c, '#2b2d42', 2));
+    return;
+  }
+  if (item.id === 'glue') {
+    D.rr(cx - 8 * u, cy - 25 * u, 16 * u, 14 * u, 4 * u, '#ffffff', '#2b2d42', 2);
+    D.rr(cx - 12 * u, cy - 13 * u, 24 * u, 38 * u, 5 * u, '#51cf66', '#2b2d42', 2);
+    D.rr(cx - 12 * u, cy - 2 * u, 24 * u, 13 * u, 0, '#ffec99');
     return;
   }
   if (item.id === 'pillow') {

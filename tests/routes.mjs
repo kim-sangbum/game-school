@@ -1,6 +1,6 @@
 // 산책길 등교, 걸어서 하교(쪽문·정문)를 처음부터 끝까지 실제 방향키로 걷는다. 걷기 시험이라 단독으로 돌린다.
 // 실행: node ~/.claude/skills/dev-webgame-browser-test/scripts/tool.mjs run tests/routes.mjs --url http://localhost:3100 --out test-results/routes
-// ONLY=leave|trail|trail-main|home-side|home-main 하나만, PHONE=1이면 휴대폰(조이스틱을 터치로 민다).
+// ONLY=leave|ride|trail|trail-main|home-side|home-main 하나만, PHONE=1이면 휴대폰(조이스틱을 터치로 민다).
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const { ONLY, PHONE } = process.env;
 const P = 'G.scene.player';
@@ -61,6 +61,62 @@ export default async (t) => {
       await sleep(500);
       const calls = await t.js('World3D.renderer.info.render.calls');
       await t.check(`집 앞 그리기 횟수 ${calls}`, String(calls > 100 && calls < 600));
+    });
+  }
+  if (want('ride')) {
+    await t.step('놀이터: 미끄럼틀·그네·시소', async () => {
+      const at = async (x, y) => { // 놀이터 안 시작 자리로 옮긴 뒤 실제로 걸어간다
+        await t.js(`(G.scene.mode === 'leave' && G.scene.endLeave(), Object.assign(${P}, { x: ${x}, y: ${y} }), G.scene.buddy = { x: ${x + 40}, y: ${y} }, G.scene.followCamera(1), true)`);
+        await sleep(150);
+      };
+      await t.js("(goto('COMMUTE'), true)");
+      await at(400, 1600);
+      await walk(t, 'left', `${P}.x < 345`, 4000);
+      await t.check('놀이터 안내', 'G.scene.rideHi && Speech.last.text === LINES.ride.invite');
+      await walk(t, 'left', "G.scene.mode === 'ride'", 5000);
+      await t.check('계단 앞에 가면 저절로 탐', "G.scene.ride.id === 'slide'");
+      await t.waitFor('G.scene.ride.t > 1.2', { interval: 10 });
+      await t.shot(tag + 'slide-climb', '올라가기');
+      await t.waitFor('G.scene.ride.t > 2.4', { interval: 10 });
+      await t.shot(tag + 'slide-top', '꼭대기');
+      await t.waitFor('G.scene.ride.t > 3', { interval: 10 });
+      await t.shot(tag + 'slide-down', '내려오기');
+      await t.waitFor("G.scene.mode === 'walk'", { timeout: 15000 });
+      await t.check('서쪽 끝에 내려 걸을 수 있음', `${P}.x === 66 && !G.scene.isBlocked(footBox(${P}.x, ${P}.y)) && G.scene.avatar.root.rotation.x === 0`);
+      await walk(t, 'up', `${P}.y < 1575`, 4000);
+      await at(275, 1590);
+      await walk(t, 'up', "G.scene.mode === 'ride'", 4000);
+      await t.check('그네', "G.scene.ride.id === 'swing'");
+      await t.waitFor('G.scene.ride.t > 3.2', { interval: 10 });
+      await t.shot(tag + 'swing', '그네');
+      const hi = await t.js("new Promise(r => { let m = 0; const n = setInterval(() => { if (!G.scene.ride || G.scene.ride.t > 4.6) { clearInterval(n); r(m); } else m = Math.max(m, Math.abs(G.scene.swing.seats[1].rotation.x)); }, 15); })");
+      await t.check(`높이 흔들림 ${hi.toFixed(2)}`, String(hi > 0.5));
+      await t.waitFor("G.scene.mode === 'walk'", { timeout: 15000 });
+      await sleep(400);
+      await t.check('내린 자리에서 바로 다시 타지 않음', "G.scene.mode === 'walk' && G.scene.rideLock === 'swing'");
+      await walk(t, 'down', `!G.scene.rideLock`, 4000);
+      await walk(t, 'up', "G.scene.mode === 'ride'", 4000);
+      await t.waitFor('G.scene.ride.t > 0.7', { interval: 20 });
+      const p = await scr(t, 900, 300);
+      if (PHONE) await t.tapAt(p.x, p.y);
+      else await t.clickAt(p.x, p.y);
+      await t.check('떨어졌다 가면 또 타고, 누르면 내림', "G.scene.mode === 'walk' && !G.scene.ride");
+      await at(275, 1625);
+      await walk(t, 'down', "G.scene.mode === 'ride'", 4000);
+      await t.check('시소', "G.scene.ride.id === 'seesaw'");
+      await t.waitFor('G.scene.ride.t > 1.5', { interval: 20 });
+      await t.shot(tag + 'seesaw', '시소');
+      await walk(t, 'right', "G.scene.mode === 'walk'", 3000);
+      await t.check('조이스틱·방향키를 새로 밀면 내려서 걸음', `!G.scene.ride && G.stars === 0`);
+      await sleep(600);
+      await t.js("(goto('COMMUTE', { home: true }), G.scene.leaveGate('side'), true)");
+      await at(300, 1590);
+      await walk(t, 'up', 'true', 1000); // 하교는 남쪽을 봄
+      await at(300, 1625);
+      await walk(t, 'up', "G.scene.mode === 'ride'", 4000);
+      await t.check('하교 때도 탐', "G.scene.home && G.scene.ride.id === 'seesaw'");
+      await sleep(900);
+      await t.shot(tag + 'seesaw-home', '하교 시소');
     });
   }
   const trail = async () => {

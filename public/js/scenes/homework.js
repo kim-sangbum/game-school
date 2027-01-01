@@ -16,6 +16,7 @@ Scenes.HOMEWORK_NOTE = {
     this.t = 0;
     this.index = arg.index;
     this.hw = Day.homework(G.save.day);
+    this.rain = Day.rainTomorrow(G.save.day);
     this.filled = 0;
     this.wrongStreak = 0;
     this.doneT = 0;
@@ -93,7 +94,11 @@ Scenes.HOMEWORK_NOTE = {
       if (done) D.text(w, x + slotW / 2, 297, { size: slotW > 220 ? 38 : 32, color: '#2b2d42' });
       else D.text(i === this.filled ? '?' : '', x + slotW / 2, 297, { size: 36, color: '#adb5bd' });
     });
-    drawItemIcon(this.hw.item, 640, 400, 44);
+    drawItemIcon(this.hw.item, this.rain ? 330 : 640, 400, 44);
+    if (this.rain) {
+      D.rr(390, 374, 640, 52, 26, '#d0ebff');
+      D.text('내일은 비! ☂️ 우산도 챙겨요', 710, 401, { size: 32, color: '#1864ab' });
+    }
     // 낱말 카드
     const nextIdx = this.filled;
     for (const c of this.cards) {
@@ -146,8 +151,8 @@ Scenes.HOMEWORK_NOTE = {
       if (this.filled >= this.hw.words.length) {
         addStar(640, 300);
         this.msg = '알림장을 다 썼어요! 최고!';
-        Voice.speakAll([this.hw.sentence, LINES.hwGood]);
-        this.doneT = 2.2;
+        Voice.speakAll(this.rain ? [LINES.hwGood, LINES.hwRain] : [this.hw.sentence, LINES.hwGood]);
+        this.doneT = this.rain ? 4.4 : 2.2; // 우산 안내를 끝까지 듣게
       }
     } else {
       c.shake = 0.35;

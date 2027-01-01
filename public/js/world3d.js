@@ -186,6 +186,29 @@ const World3D = {
     this.renderer.render(three.scene, three.camera);
   },
 
+  /**
+   * 작은 그림 한 장 찍기 (코디 카드). 본 화면을 그리기 직전에 부른다: 같은 캔버스 구석에 그려 복사하고, 곧 본 화면이 덮는다.
+   * w·h는 결과 그림의 px
+   */
+  snapshot(scene, camera, w, h) {
+    const out = document.createElement('canvas');
+    out.width = w;
+    out.height = h;
+    if (!this.ok) return out;
+    const R = this.renderer;
+    const pr = R.getPixelRatio();
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    R.setViewport(0, 0, w / pr, h / pr);
+    R.setScissor(0, 0, w / pr, h / pr);
+    R.setScissorTest(true);
+    R.render(scene, camera);
+    out.getContext('2d').drawImage(R.domElement, 0, R.domElement.height - h, w, h, 0, 0, w, h);
+    R.setScissorTest(false);
+    R.setViewport(0, 0, window.innerWidth, window.innerHeight);
+    return out;
+  },
+
   /** 장면을 떠날 때 GPU 자원 정리 (캐시 재질은 남김) */
   dispose(three) {
     if (!three) return;

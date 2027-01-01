@@ -5,10 +5,10 @@
  * look = { hair, hairColor, headwear, face, top, bottom, shoes, bag } (Wardrobe 아이디)
  */
 const SKIN3 = '#ffd9b8';
-const TOP_COLORS = {
-  vest: '#ffffff', hoodie: '#ffadc6', cardigan: '#fff3bf', sport: '#2a9d8f',
-  raincoat: '#ffd43b', dress: '#c77dff', safety: '#3b5bdb',
-};
+/** 색을 조금 밝게(+)·어둡게(-) */
+function shade3(color, k) {
+  return '#' + new THREE.Color(color).offsetHSL(0, 0, k).getHexString();
+}
 
 function buildAvatar(look, opts = {}) {
   const M = (c, o) => World3D.mat(c, o);
@@ -22,61 +22,131 @@ function buildAvatar(look, opts = {}) {
   const body = new THREE.Group();
   root.add(body);
   const top = look.top;
-  const dress = top === 'dress';
+  const item = Wardrobe.item('top', top);
+  const dress = !!item.long;
   const coat = top === 'raincoat';
   const bottom = Wardrobe.item('bottom', look.bottom);
-  const topColor = TOP_COLORS[top] || '#ffadc6';
+  const mainColor = top === 'safety' ? '#3b5bdb' : Wardrobe.colorOf(look, 'top');
+  const botColor = Wardrobe.colorOf(look, 'bottom');
+  const whiteBody = top === 'vest' || top === 'sailor' || top === 'stripe'; // 흰 바탕에 색이 들어가는 옷
+  const topColor = whiteBody ? '#ffffff' : top === 'hanbok' ? '#fff3bf' : mainColor;
+  const accent = mainColor === '#f8f9fa' ? '#adb5bd' : mainColor; // 흰 바탕에서도 보이게
+  const cyl = (r1, r2, h, y, color, seg = 18) => body.add(mesh(new THREE.CylinderGeometry(r1, r2, h, seg), color, [0, y, 0]));
 
   // ── 다리와 신발 ──
-  const legColor = !dress && (look.bottom === 'jeans' || look.bottom === 'overalls') ? bottom.color : opts.legColor || SKIN3;
+  const longLegs = !dress && bottom.legs;
+  const legColor = longLegs ? botColor : opts.legColor || SKIN3;
   const legs = [-1, 1].map((s) => {
     const hip = new THREE.Group();
     hip.position.set(0.16 * s, 0.95, 0);
-    hip.add(mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.8, 10), legColor, [0, -0.4, 0]));
-    if (!dress && look.bottom === 'shorts') hip.add(mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.32, 10), bottom.color, [0, -0.12, 0]));
-    hip.add(buildShoe(look.shoes, mesh));
+    const r = longLegs && bottom.id !== 'leggings' ? 0.13 : 0.12;
+    hip.add(mesh(new THREE.CylinderGeometry(r, r - 0.01, 0.8, 10), legColor, [0, -0.4, 0]));
+    if (!dress && bottom.id === 'track') hip.add(mesh(new THREE.BoxGeometry(0.03, 0.78, 0.07), botColor === '#f8f9fa' ? '#4dabf7' : '#ffffff', [0.125 * s, -0.4, 0]));
+    if (!dress && bottom.id === 'shorts') hip.add(mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.32, 10), botColor, [0, -0.12, 0]));
+    hip.add(buildShoe(look, mesh));
     body.add(hip);
     return hip;
   });
 
   // ── 몸통 ──
-  body.add(mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.64, 16), top === 'vest' ? '#ffffff' : topColor, [0, 1.27, 0]));
-  if (dress) body.add(mesh(new THREE.CylinderGeometry(0.34, 0.6, 0.62, 18), topColor, [0, 0.9, 0]));
-  else if (coat) body.add(mesh(new THREE.CylinderGeometry(0.36, 0.5, 0.5, 18), topColor, [0, 0.86, 0]));
-  else if (look.bottom === 'skirt') body.add(mesh(new THREE.CylinderGeometry(0.33, 0.52, 0.42, 18), bottom.color, [0, 0.9, 0]));
-  else body.add(mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.22, 16), look.bottom === 'shorts' ? bottom.color : legColor, [0, 1.0, 0]));
+  cyl(0.32, 0.36, 0.64, 1.27, topColor, 16);
+  if (top === 'dress') cyl(0.34, 0.6, 0.62, 0.9, mainColor);
+  else if (top === 'princess') {
+    cyl(0.33, 0.7, 0.5, 0.98, mainColor);
+    cyl(0.6, 0.84, 0.3, 0.66, shade3(mainColor, 0.06));
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      body.add(mesh(new THREE.SphereGeometry(0.06, 8, 6), '#ffffff', [Math.sin(a) * 0.68, 0.82, Math.cos(a) * 0.68]));
+    }
+    body.add(mesh(new THREE.OctahedronGeometry(0.08), '#fcc419', [0, 1.38, 0.35]));
+  } else if (top === 'hanbok') {
+    cyl(0.37, 0.74, 0.95, 0.85, mainColor, 20);
+    cyl(0.375, 0.385, 0.07, 1.32, '#ffffff', 16);
+    const tie = mesh(new THREE.BoxGeometry(0.07, 0.5, 0.03), accent, [0.08, 1.2, 0.47]);
+    tie.rotation.x = -0.3;
+    body.add(tie);
+    const bow = mesh(new THREE.BoxGeometry(0.22, 0.08, 0.04), accent, [0.02, 1.46, 0.35]);
+    bow.rotation.z = 0.4;
+    body.add(bow);
+  } else if (coat) cyl(0.36, 0.5, 0.5, 0.86, topColor);
+  else if (bottom.id === 'skirt') cyl(0.33, 0.52, 0.42, 0.9, botColor);
+  else if (bottom.id === 'check') {
+    cyl(0.33, 0.52, 0.42, 0.9, botColor);
+    const line = botColor === '#f8f9fa' ? '#ff8787' : '#ffffff';
+    for (const y of [0.98, 0.83]) cyl(0.34 + (1.11 - y) * 0.46, 0.35 + (1.11 - y) * 0.46, 0.025, y, line);
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const v = mesh(new THREE.BoxGeometry(0.03, 0.44, 0.02), line, [Math.sin(a) * 0.435, 0.9, Math.cos(a) * 0.435]);
+      v.rotation.set(-0.42, a, 0, 'YXZ');
+      body.add(v);
+    }
+  } else if (bottom.id === 'tutu') {
+    cyl(0.34, 0.36, 0.14, 1.02, shade3(botColor, -0.08));
+    [0.52, 0.62, 0.56].forEach((r2, i) => cyl(0.34, r2, 0.12, 0.98 - i * 0.07, i % 2 ? shade3(botColor, 0.05) : botColor));
+  } else cyl(0.34, 0.34, 0.22, 1.0, bottom.id === 'shorts' ? botColor : legColor, 16);
 
   if (top === 'vest') {
-    for (const s of [-1, 1]) body.add(mesh(new THREE.BoxGeometry(0.2, 0.5, 0.06), '#364fc7', [0.13 * s, 1.24, 0.31]));
+    for (const s of [-1, 1]) body.add(mesh(new THREE.BoxGeometry(0.2, 0.5, 0.06), mainColor, [0.13 * s, 1.24, 0.31]));
     body.add(mesh(new THREE.BoxGeometry(0.08, 0.3, 0.05), '#e03131', [0, 1.34, 0.35]));
   } else if (top === 'hoodie') {
     const hood = mesh(new THREE.TorusGeometry(0.28, 0.1, 8, 18), topColor, [0, 1.6, -0.12]);
     hood.rotation.x = Math.PI / 2.4;
     body.add(hood);
-    body.add(mesh(new THREE.BoxGeometry(0.36, 0.16, 0.06), '#f783ac', [0, 1.1, 0.33]));
+    body.add(mesh(new THREE.BoxGeometry(0.36, 0.16, 0.06), shade3(topColor, -0.1), [0, 1.1, 0.33]));
   } else if (top === 'cardigan') {
     body.add(mesh(new THREE.BoxGeometry(0.04, 0.6, 0.04), '#e8590c', [0, 1.27, 0.355]));
     for (let i = 0; i < 3; i++) body.add(mesh(new THREE.SphereGeometry(0.035, 8, 6), '#e8590c', [0.06, 1.12 + i * 0.15, 0.36]));
   } else if (top === 'sport') {
-    body.add(mesh(new THREE.CylinderGeometry(0.345, 0.35, 0.07, 16), '#ffffff', [0, 1.3, 0]));
+    cyl(0.345, 0.35, 0.07, 1.3, mainColor === '#f8f9fa' ? '#ff6b6b' : '#ffffff', 16);
   } else if (coat) {
     for (let i = 0; i < 3; i++) body.add(mesh(new THREE.SphereGeometry(0.04, 8, 6), '#e67700', [0, 0.85 + i * 0.22, 0.4 - i * 0.03]));
+  } else if (top === 'stripe') {
+    for (let i = 0; i < 3; i++) cyl(0.335 + i * 0.011, 0.34 + i * 0.011, 0.085, 1.47 - i * 0.18, accent, 16);
+  } else if (top === 'heart') {
+    const c = mainColor === '#ff6b6b' || mainColor === '#ff8fab' ? '#ffffff' : '#ff6b6b';
+    for (const s of [-1, 1]) {
+      const part = mesh(new THREE.CapsuleGeometry(0.062, 0.1, 4, 10), c, [0.045 * s, 1.31, 0.33]);
+      part.scale.z = 0.5;
+      part.rotation.z = -0.75 * s;
+      body.add(part);
+    }
+  } else if (top === 'sailor') {
+    body.add(mesh(new THREE.BoxGeometry(0.52, 0.34, 0.05), accent, [0, 1.42, -0.32]));
+    const collar = mesh(new THREE.TorusGeometry(0.29, 0.06, 8, 18), accent, [0, 1.57, 0.02]);
+    collar.rotation.x = Math.PI / 2;
+    body.add(collar);
+    for (const s of [-1, 1]) {
+      const bow = mesh(new THREE.ConeGeometry(0.08, 0.17, 8), '#e03131', [0.09 * s, 1.44, 0.36]);
+      bow.rotation.z = (Math.PI / 2) * s;
+      body.add(bow);
+    }
+    body.add(mesh(new THREE.SphereGeometry(0.045, 8, 6), '#c92a2a', [0, 1.44, 0.39]));
+    cyl(0.362, 0.367, 0.04, 1.02, accent, 16);
+  } else if (top === 'padding') {
+    for (let i = 0; i < 4; i++) {
+      const puff = mesh(new THREE.TorusGeometry(0.3, 0.115, 8, 20), i % 2 ? shade3(topColor, 0.05) : topColor, [0, 1.52 - i * 0.16, 0]);
+      puff.rotation.x = Math.PI / 2;
+      body.add(puff);
+    }
+    body.add(mesh(new THREE.BoxGeometry(0.04, 0.6, 0.03), '#ffffff', [0, 1.28, 0.415]));
   } else if (top === 'safety') {
-    body.add(mesh(new THREE.CylinderGeometry(0.34, 0.375, 0.48, 16), '#ffd60a', [0, 1.3, 0]));
-    body.add(mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.06, 16), '#ffffff', [0, 1.24, 0]));
+    cyl(0.34, 0.375, 0.48, 1.3, '#ffd60a', 16);
+    cyl(0.38, 0.38, 0.06, 1.24, '#ffffff', 16);
   }
-  if (look.bottom === 'overalls' && !dress && !coat) {
-    body.add(mesh(new THREE.BoxGeometry(0.42, 0.32, 0.06), bottom.color, [0, 1.2, 0.34]));
-    for (const s of [-1, 1]) body.add(mesh(new THREE.BoxGeometry(0.07, 0.34, 0.05), bottom.color, [0.15 * s, 1.45, 0.33]));
+  if (bottom.id === 'overalls' && !dress && !coat) {
+    const z = top === 'padding' ? 0.43 : 0.34;
+    body.add(mesh(new THREE.BoxGeometry(0.42, 0.32, 0.06), botColor, [0, 1.2, z]));
+    for (const s of [-1, 1]) body.add(mesh(new THREE.BoxGeometry(0.07, 0.34, 0.05), botColor, [0.15 * s, 1.45, z - 0.01]));
   }
 
   // ── 팔 ──
-  const sleeve = top === 'vest' ? '#ffffff' : top === 'safety' ? '#3b5bdb' : topColor;
+  const armR = top === 'padding' ? 0.13 : 0.095;
   const arms = [-1, 1].map((s) => {
     const sh = new THREE.Group();
     sh.position.set(0.42 * s, 1.52, 0);
     sh.rotation.z = 0.14 * s;
-    sh.add(mesh(new THREE.CylinderGeometry(0.095, 0.085, 0.55, 10), sleeve, [0, -0.27, 0]));
+    sh.add(mesh(new THREE.CylinderGeometry(armR, armR - 0.01, 0.55, 10), topColor, [0, -0.27, 0]));
+    if (top === 'stripe' || top === 'sailor' || top === 'hanbok') sh.add(mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.08, 10), accent, [0, -0.44, 0]));
     sh.add(mesh(new THREE.SphereGeometry(0.1, 10, 8), SKIN3, [0, -0.58, 0]));
     body.add(sh);
     return sh;
@@ -109,13 +179,20 @@ function buildAvatar(look, opts = {}) {
   mouth.rotation.z = Math.PI;
   head.add(mouth);
 
-  buildHair(head, look, mesh, DS, opts);
-  if (coat) {
-    const hood = mesh(new THREE.SphereGeometry(0.6, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), topColor, [0, 0.02, -0.04], DS);
+  // 우비 모자는 머리 장식이 없을 때만 쓰고, 있으면 등 뒤로 젖힌다
+  const wear = look.headwear || 'none';
+  const hoodUp = coat && wear === 'none';
+  buildHair(head, look, mesh, DS, hoodUp);
+  if (hoodUp) {
+    const hood = mesh(new THREE.SphereGeometry(0.67, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.62), topColor, [0, 0.02, -0.04], DS);
     hood.rotation.x = -0.55;
     head.add(hood);
+  } else if (coat) {
+    const hood = mesh(new THREE.TorusGeometry(0.28, 0.1, 8, 18), topColor, [0, 1.6, -0.12]);
+    hood.rotation.x = Math.PI / 2.4;
+    body.add(hood);
   }
-  buildHeadwear(head, look.headwear, mesh, opts);
+  buildHeadwear(head, look.headwear, mesh, ['long', 'bob', 'braids', 'curly', 'short', 'half'].includes(look.hair) ? 0.61 : 0.575);
   buildFace(head, look.face, mesh);
 
   // ── 책가방 ──
@@ -128,6 +205,7 @@ function buildAvatar(look, opts = {}) {
     root,
     head,
     arms, // [오른팔, 왼팔] (rotation.z를 키우면 손을 든다)
+    legs, // (rotation.x를 -1.4로 하면 앞으로 뻗어 앉는다)
     update(dt, moving) {
       if (moving) walkT += dt * 9;
       const k = moving ? Math.sin(walkT) : 0;
@@ -141,138 +219,299 @@ function buildAvatar(look, opts = {}) {
   };
 }
 
-function buildShoe(type, mesh) {
+function buildShoe(look, mesh) {
   const g = new THREE.Group();
+  const type = look.shoes;
+  const c = Wardrobe.colorOf(look, 'shoes');
   g.position.set(0, -0.88, 0.04);
+  const box = (w, h, d, color, y, z = 0.04) => g.add(mesh(new THREE.BoxGeometry(w, h, d), color, [0, y, z]));
+  const tube = (r, h, color, y, z = -0.02) => g.add(mesh(new THREE.CylinderGeometry(r, r, h, 12), color, [0, y, z]));
   if (type === 'boots') {
-    g.add(mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.42, 12), '#fab005', [0, 0.2, -0.02]));
-    g.add(mesh(new THREE.BoxGeometry(0.26, 0.12, 0.38), '#fab005', [0, 0.06, 0.04]));
-  } else if (type === 'maryjane') {
-    g.add(mesh(new THREE.BoxGeometry(0.22, 0.12, 0.34), '#d6336c', [0, 0.06, 0.03]));
-    g.add(mesh(new THREE.BoxGeometry(0.24, 0.03, 0.05), '#a61e4d', [0, 0.13, 0.05]));
+    tube(0.15, 0.42, c, 0.2);
+    box(0.26, 0.12, 0.38, c, 0.06);
+  } else if (type === 'fur') {
+    tube(0.15, 0.3, c, 0.16);
+    box(0.27, 0.13, 0.38, c, 0.065);
+    tube(0.18, 0.11, '#fff9db', 0.33);
+  } else if (type === 'maryjane' || type === 'glitter') {
+    box(0.22, 0.12, 0.34, c, 0.06, 0.03);
+    box(0.24, 0.03, 0.05, shade3(c, -0.15), 0.13, 0.05);
+    if (type === 'glitter') {
+      g.add(mesh(new THREE.OctahedronGeometry(0.07), '#fff3bf', [0, 0.16, 0.15]));
+      for (const s of [-1, 1]) g.add(mesh(new THREE.SphereGeometry(0.025, 6, 5), '#ffffff', [0.08 * s, 0.13, 0.12]));
+    }
   } else if (type === 'sandals') {
-    g.add(mesh(new THREE.BoxGeometry(0.24, 0.04, 0.38), '#a0522d', [0, 0.02, 0.04]));
-    g.add(mesh(new THREE.BoxGeometry(0.18, 0.09, 0.3), SKIN3, [0, 0.08, 0.04]));
-    g.add(mesh(new THREE.BoxGeometry(0.22, 0.04, 0.06), '#e8590c', [0, 0.12, 0.08]));
+    box(0.24, 0.04, 0.38, '#a0522d', 0.02);
+    box(0.18, 0.09, 0.3, SKIN3, 0.08);
+    box(0.22, 0.04, 0.06, c, 0.12, 0.08);
+  } else if (type === 'rainbowshoes') {
+    ['#4dabf7', '#51cf66', '#ffd43b', '#ff6b6b'].forEach((k, i) => box(0.26 - i * 0.01, 0.045, 0.4 - i * 0.03, k, 0.02 + i * 0.045));
+  } else if (type === 'high') {
+    tube(0.14, 0.26, c, 0.2);
+    box(0.25, 0.14, 0.38, c, 0.07);
+    box(0.26, 0.04, 0.4, '#ffffff', 0.02);
+    for (let i = 0; i < 2; i++) box(0.12, 0.025, 0.03, '#ffffff', 0.18 + i * 0.07, 0.125);
   } else {
-    g.add(mesh(new THREE.BoxGeometry(0.25, 0.14, 0.38), '#ffffff', [0, 0.07, 0.04]));
-    g.add(mesh(new THREE.BoxGeometry(0.26, 0.04, 0.4), '#4c6ef5', [0, 0.02, 0.04]));
+    box(0.25, 0.14, 0.38, c, 0.07);
+    box(0.26, 0.04, 0.4, c === '#4dabf7' ? '#ffffff' : '#4c6ef5', 0.02);
   }
   return g;
 }
 
-function buildHair(head, look, mesh, DS, opts) {
+/**
+ * 머리. hood = 우비 모자를 쓴 상태.
+ * 덮는 모자(cover)나 우비 모자를 쓰면 솟은 머리(똥머리·묶은 머리)를 모자 아래 뒤·옆으로 내린다.
+ * 머리 반지름은 0.6까지, 모자는 0.64부터라서 머리가 모자를 뚫지 않는다.
+ */
+function buildHair(head, look, mesh, DS, hood) {
   const c = look.hairColor || '#3b2416';
-  const cap = mesh(new THREE.SphereGeometry(0.56, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), c, [0, 0, 0], DS);
-  cap.rotation.x = -0.38;
-  head.add(cap);
-  // 앞머리
-  head.add(mesh(new THREE.SphereGeometry(0.565, 24, 6, Math.PI / 2 - 0.95, 1.9, Math.PI * 0.22, Math.PI * 0.17), c, [0, 0, 0], DS));
-  const sides = () => {
-    const sd = mesh(new THREE.SphereGeometry(0.6, 24, 16, Math.PI / 2 + 0.8, Math.PI * 2 - 1.6, 0, Math.PI * 0.64), c, [0, 0, 0], DS);
-    head.add(sd);
+  const wear = look.headwear || 'none';
+  const low = hood || wear === 'navycap' || !!Wardrobe.item('headwear', wear).cover;
+  const ears = wear === 'cat' || wear === 'bunny' || wear === 'phones'; // 옆·위쪽 자리를 쓰는 장식
+  const onTop = ears || wear === 'crown' || wear === 'tiara' || wear === 'unicorn' || wear === 'flower';
+  const add = (geo, pos, scale) => {
+    const m = mesh(geo, c, pos, DS);
+    if (scale) m.scale.set(...scale);
+    head.add(m);
+    return m;
   };
+  const ball = (r, x, y, z, scale) => add(new THREE.SphereGeometry(r, 14, 12), [x, y, z], scale);
+  const cap = add(new THREE.SphereGeometry(0.56, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), [0, 0, 0]);
+  cap.rotation.x = -0.38;
+  // 앞머리
+  add(new THREE.SphereGeometry(0.565, 24, 6, Math.PI / 2 - 0.95, 1.9, Math.PI * 0.22, Math.PI * 0.17), [0, 0, 0]);
+  const sides = (end = 0.64) => add(new THREE.SphereGeometry(0.6, 24, 16, Math.PI / 2 + 0.8, Math.PI * 2 - 1.6, 0, Math.PI * end), [0, 0, 0]);
+  const back = (len) => add(new THREE.CylinderGeometry(0.56, 0.6, len, 18, 1, true, Math.PI / 2, Math.PI), [0, 0.1 - len / 2, 0]);
+  const tie = (x, y, z) => head.add(mesh(new THREE.SphereGeometry(0.08, 10, 8), '#ff6b9e', [x, y, z]));
   switch (look.hair) {
-    case 'long': {
+    case 'long':
       sides();
-      const back = mesh(new THREE.CylinderGeometry(0.56, 0.6, 1.1, 18, 1, true, Math.PI / 2, Math.PI), c, [0, -0.45, 0], DS);
-      head.add(back);
+      back(1.1);
       break;
-    }
     case 'bob':
       sides();
       break;
     case 'bun':
-      head.add(mesh(new THREE.SphereGeometry(0.25, 14, 12), c, [0, 0.55, -0.12]));
+      if (hood) break; // 우비 모자 안에 넣는다
+      if (low) ball(0.2, 0, -0.3, -0.55);
+      else if (onTop) ball(0.25, 0, 0.34, -0.5);
+      else ball(0.25, 0, 0.55, -0.12);
       break;
-    default: // 양갈래
+    case 'ponytail': {
+      if (hood) break;
+      const y = low ? -0.22 : 0.26;
+      ball(0.15, 0, y, -0.58);
+      tie(0, y, -0.6);
+      const tail = ball(0.19, 0, y - 0.32, -0.72, [0.95, 2.1, 0.8]);
+      tail.rotation.x = 0.25;
+      break;
+    }
+    case 'braids':
+      sides(0.55);
       for (const s of [-1, 1]) {
-        head.add(mesh(new THREE.SphereGeometry(0.2, 12, 10), c, [0.56 * s, -0.02, -0.08]));
-        const tail = mesh(new THREE.ConeGeometry(0.16, 0.46, 10), c, [0.6 * s, -0.33, -0.1]);
-        tail.rotation.z = Math.PI + 0.15 * s;
-        head.add(tail);
+        for (let i = 0; i < 4; i++) ball(0.125 - i * 0.012, (0.5 + (i % 2) * 0.035) * s, -0.26 - i * 0.15, 0.06 + i * 0.03);
+        tie(0.5 * s, -0.84, 0.15);
       }
+      break;
+    case 'curly':
+      // 덮는 모자를 쓰면 모자 아래로 내려온 곱슬만 남긴다
+      for (const [n, y, ring, r] of [[5, 0.46, 0.3, 0.2], [9, 0.2, 0.5, 0.19], [9, -0.12, 0.53, 0.18], [7, -0.38, 0.42, 0.17]]) {
+        if (hood || ((low || wear !== 'none') && y > 0)) continue;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2 + (y > 0.4 ? 0.3 : 0);
+          if (y < 0.3 && Math.cos(a) > 0.45) continue; // 얼굴 앞은 비운다
+          if (wear === 'phones' && y > -0.3 && Math.abs(Math.sin(a)) > 0.8) continue;
+          ball(r, Math.sin(a) * ring, low ? y - 0.1 : y, Math.cos(a) * ring - 0.03);
+        }
+      }
+      sides(0.5);
+      break;
+    case 'short':
+      add(new THREE.SphereGeometry(0.585, 24, 14, Math.PI / 2 + 0.95, Math.PI * 2 - 1.9, 0, Math.PI * 0.54), [0, 0, 0]);
+      if (!low && wear === 'none') {
+        const tuft = add(new THREE.ConeGeometry(0.07, 0.2, 8), [0.06, 0.6, 0.02]);
+        tuft.rotation.z = -0.5;
+      }
+      break;
+    case 'half':
+      sides();
+      back(0.85);
+      if (!low) {
+        ball(0.15, 0, 0.3, -0.6);
+        for (const s of [-1, 1]) {
+          const bow = mesh(new THREE.ConeGeometry(0.1, 0.22, 8), '#ff6b9e', [0.13 * s, 0.3, -0.7]);
+          bow.rotation.z = (Math.PI / 2) * s;
+          head.add(bow);
+        }
+      }
+      break;
+    case 'buns':
+      for (const s of hood ? [] : [-1, 1]) {
+        if (low) ball(0.17, 0.46 * s, -0.3, -0.26);
+        else if (ears) ball(0.19, 0.42 * s, 0.22, -0.42);
+        else ball(0.21, 0.4 * s, 0.46, -0.1);
+      }
+      break;
+    default: {
+      // 양갈래: 모자·헤드폰이 있으면 묶는 자리를 내린다
+      const d = low || wear === 'phones' ? 0.27 : 0;
+      for (const s of [-1, 1]) {
+        ball(0.2 - d * 0.15, (0.56 - d * 0.2) * s, -0.02 - d, -0.08 - d * 0.4);
+        const tail = add(new THREE.ConeGeometry(0.16, 0.46, 10), [(0.6 - d * 0.2) * s, -0.33 - d, -0.1 - d * 0.4]);
+        tail.rotation.z = Math.PI + 0.15 * s;
+      }
+    }
   }
 }
 
-function buildHeadwear(head, type, mesh) {
+/** bandR: 머리띠 반지름 (옆머리가 있으면 조금 크다) */
+function buildHeadwear(head, type, mesh, bandR) {
   if (!type || type === 'none') return;
-  const band = (color) => {
-    const b = mesh(new THREE.TorusGeometry(0.565, 0.045, 8, 28, Math.PI), color);
-    b.rotation.x = -0.25;
-    head.add(b);
+  const DS = { side: THREE.DoubleSide };
+  const put = (geo, color, pos = [0, 0, 0], rot, o) => {
+    const m = mesh(geo, color, pos, o);
+    if (rot) m.rotation.set(...rot);
+    head.add(m);
+    return m;
   };
+  const band = (color, tube = 0.045) => put(new THREE.TorusGeometry(bandR, tube, 8, 28, Math.PI), color, [0, 0, 0], [-0.25, 0, 0]);
+  const dome = (color, r, y, tilt, end = 0.5) => put(new THREE.SphereGeometry(r, 24, 12, 0, Math.PI * 2, 0, Math.PI * end), color, [0, y, 0], [tilt, 0, 0], DS);
   switch (type) {
-    case 'ribbon': {
+    case 'ribbon':
       band('#ff6b9e');
-      for (const s of [-1, 1]) {
-        const bow = mesh(new THREE.ConeGeometry(0.13, 0.26, 10), '#ff6b9e', [0.3 + 0.14 * s, 0.47, 0.08]);
-        bow.rotation.z = (-Math.PI / 2) * s;
-        head.add(bow);
-      }
-      head.add(mesh(new THREE.SphereGeometry(0.07, 10, 8), '#e64980', [0.3, 0.47, 0.08]));
+      for (const s of [-1, 1]) put(new THREE.ConeGeometry(0.13, 0.26, 10), '#ff6b9e', [0.32 + 0.14 * s, 0.54, 0.1], [0, 0, (Math.PI / 2) * s]);
+      put(new THREE.SphereGeometry(0.07, 10, 8), '#e64980', [0.32, 0.54, 0.1]);
       break;
-    }
     case 'cat':
       band('#495057');
       for (const s of [-1, 1]) {
-        const ear = mesh(new THREE.ConeGeometry(0.16, 0.32, 4), '#495057', [0.3 * s, 0.5, -0.05]);
-        ear.rotation.z = -0.3 * s;
-        head.add(ear);
-        const inner = mesh(new THREE.ConeGeometry(0.08, 0.18, 4), '#ffadc6', [0.3 * s, 0.48, 0.03]);
-        inner.rotation.z = -0.3 * s;
-        head.add(inner);
+        put(new THREE.ConeGeometry(0.16, 0.32, 4), '#495057', [0.32 * s, 0.62, -0.06], [0, 0, -0.3 * s]);
+        put(new THREE.ConeGeometry(0.08, 0.18, 4), '#ffadc6', [0.32 * s, 0.6, 0.03], [0, 0, -0.3 * s]);
       }
+      break;
+    case 'bunny':
+      band('#ffffff');
+      for (const s of [-1, 1]) {
+        const ear = put(new THREE.CapsuleGeometry(0.1, 0.42, 4, 10), '#ffffff', [0.22 * s, 0.9, -0.1], [0, 0, -0.16 * s]);
+        ear.scale.z = 0.6;
+        const inner = put(new THREE.CapsuleGeometry(0.05, 0.3, 4, 8), '#ffadc6', [0.22 * s, 0.9, -0.05], [0, 0, -0.16 * s]);
+        inner.scale.z = 0.6;
+      }
+      break;
+    case 'flower':
+      band('#51cf66', 0.04);
+      [-0.95, -0.48, 0, 0.48, 0.95].forEach((a, i) => {
+        const g = new THREE.Group();
+        g.position.set(Math.sin(a) * 0.63, Math.cos(a) * 0.61, Math.cos(a) * 0.16);
+        g.rotation.set(-0.5, 0, -a);
+        for (let k = 0; k < 5; k++) {
+          const t = (k / 5) * Math.PI * 2;
+          g.add(mesh(new THREE.SphereGeometry(0.055, 8, 6), ['#ff8fab', '#ffffff', '#ffd43b', '#ffffff', '#b197fc'][i], [Math.sin(t) * 0.07, Math.cos(t) * 0.07, 0.03]));
+        }
+        g.add(mesh(new THREE.SphereGeometry(0.045, 8, 6), i === 2 ? '#e8590c' : '#fab005', [0, 0, 0.06]));
+        head.add(g);
+      });
       break;
     case 'starpin':
-      for (const [x, y, r] of [[0.36, 0.3, 0.13], [0.22, 0.43, 0.08]]) {
-        const st = mesh(new THREE.CylinderGeometry(r, r, 0.05, 5), '#fcc419', [x, y, 0.32]);
-        st.rotation.x = Math.PI / 2;
-        head.add(st);
-      }
+      for (const [x, y, r] of [[0.39, 0.33, 0.13], [0.25, 0.48, 0.08]]) put(new THREE.CylinderGeometry(r, r, 0.05, 5), '#fcc419', [x, y, 0.35], [Math.PI / 2, 0, 0]);
       break;
     case 'beret': {
-      const b = mesh(new THREE.SphereGeometry(0.46, 20, 12), '#e03131', [0.08, 0.42, -0.04]);
-      b.scale.y = 0.35;
-      b.rotation.z = -0.25;
-      head.add(b);
-      head.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.1, 6), '#c92a2a', [0.12, 0.58, -0.04]));
+      const b = put(new THREE.SphereGeometry(0.68, 24, 14), '#e03131', [0.05, 0.37, -0.05], [-0.1, 0, -0.16]);
+      b.scale.y = 0.46;
+      put(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 6), '#c92a2a', [0.1, 0.7, -0.07]);
       break;
     }
-    case 'cap': {
-      const cp = mesh(new THREE.SphereGeometry(0.575, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), '#4dabf7', [0, 0.06, 0]);
-      cp.rotation.x = -0.15;
-      head.add(cp);
-      head.add(mesh(new THREE.BoxGeometry(0.5, 0.04, 0.36), '#1c7ed6', [0, 0.18, 0.56]));
+    case 'cap':
+      dome('#4dabf7', 0.65, 0.05, -0.15);
+      put(new THREE.SphereGeometry(0.05, 8, 6), '#1c7ed6', [0, 0.7, -0.1]);
+      put(new THREE.BoxGeometry(0.56, 0.04, 0.36), '#1c7ed6', [0, 0.18, 0.72]);
       break;
-    }
-    case 'crown':
-      head.add(mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.22, 8, 1, true), '#fcc419', [0, 0.6, 0], { side: THREE.DoubleSide }));
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        head.add(mesh(new THREE.SphereGeometry(0.05, 8, 6), i % 2 ? '#ff6b6b' : '#fcc419', [Math.sin(a) * 0.3, 0.74, Math.cos(a) * 0.3]));
+    case 'straw':
+      dome('#f1c56d', 0.64, 0.08, -0.12);
+      put(new THREE.CylinderGeometry(1, 1.02, 0.05, 28), '#f5d48a', [0, 0.16, 0], [-0.12, 0, 0]);
+      put(new THREE.CylinderGeometry(0.645, 0.65, 0.11, 24, 1, true), '#e64980', [0, 0.25, -0.01], [-0.12, 0, 0], DS);
+      break;
+    case 'beanie':
+      dome('#ff8787', 0.65, 0.05, -0.2);
+      put(new THREE.TorusGeometry(0.62, 0.085, 10, 28), '#ffffff', [0, 0.1, 0], [Math.PI / 2 - 0.2, 0, 0]);
+      put(new THREE.SphereGeometry(0.16, 12, 10), '#ffffff', [0, 0.78, -0.14]);
+      break;
+    case 'phones':
+      put(new THREE.TorusGeometry(0.67, 0.05, 8, 28, Math.PI), '#343a40', [0, 0, -0.02]);
+      for (const s of [-1, 1]) {
+        put(new THREE.CylinderGeometry(0.19, 0.19, 0.14, 18), '#9775fa', [0.64 * s, -0.02, -0.02], [0, 0, Math.PI / 2]);
+        put(new THREE.CylinderGeometry(0.11, 0.11, 0.16, 14), '#ffffff', [0.65 * s, -0.02, -0.02], [0, 0, Math.PI / 2]);
       }
       break;
-    case 'navycap': {
-      const cp = mesh(new THREE.SphereGeometry(0.575, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), '#1d3557', [0, 0.06, 0]);
-      head.add(cp);
-      head.add(mesh(new THREE.BoxGeometry(0.5, 0.04, 0.34), '#1d3557', [0, 0.16, 0.55]));
+    case 'crown':
+      put(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 8, 1, true), '#fcc419', [0, 0.63, 0], null, DS);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        put(new THREE.SphereGeometry(0.055, 8, 6), i % 2 ? '#ff6b6b' : '#fcc419', [Math.sin(a) * 0.34, 0.78, Math.cos(a) * 0.34]);
+      }
       break;
-    }
+    case 'tiara':
+      put(new THREE.TorusGeometry(0.6, 0.03, 8, 28, Math.PI), '#dee2e6', [0, 0.06, 0.08], [0.35, 0, 0]);
+      [-0.5, -0.25, 0, 0.25, 0.5].forEach((a, i) => {
+        const h = [0.1, 0.15, 0.22, 0.15, 0.1][i];
+        put(new THREE.ConeGeometry(0.05, h * 1.6, 6), '#e9ecef', [Math.sin(a) * 0.6, Math.cos(a) * 0.56 + 0.06 + h * 0.6, 0.29]);
+        put(new THREE.OctahedronGeometry(i === 2 ? 0.085 : 0.05), i === 2 ? '#f06595' : '#74c0fc', [Math.sin(a) * 0.6, Math.cos(a) * 0.56 + 0.1, 0.35]);
+      });
+      break;
+    case 'unicorn':
+      band('#ffffff');
+      put(new THREE.ConeGeometry(0.11, 0.55, 12), '#fff3bf', [0, 0.8, 0.24], [0.3, 0, 0]);
+      for (let i = 0; i < 3; i++) put(new THREE.TorusGeometry(0.095 - i * 0.027, 0.014, 6, 14), '#fab005', [0, 0.66 + i * 0.13, 0.2 + i * 0.04], [Math.PI / 2 + 0.3, 0, 0]);
+      for (const s of [-1, 1]) put(new THREE.ConeGeometry(0.09, 0.2, 8), '#fcc2d7', [0.34 * s, 0.6, 0], [0, 0, -0.35 * s]);
+      break;
+    case 'navycap':
+      dome('#1d3557', 0.65, 0.06, 0);
+      put(new THREE.BoxGeometry(0.56, 0.04, 0.34), '#1d3557', [0, 0.16, 0.72]);
+      break;
     default:
   }
 }
 
 function buildFace(head, type, mesh) {
   if (!type || type === 'none' || type === 'blush') return;
-  const frame = type === 'heart' ? '#e64980' : '#343a40';
+  if (type === 'freckles') {
+    for (const s of [-1, 1]) for (const [x, y] of [[0.2, -0.1], [0.27, -0.06], [0.28, -0.13]]) {
+      head.add(mesh(new THREE.SphereGeometry(0.018, 6, 5), '#b5651d', [x * s, y, Math.sqrt(0.276 - x * x - y * y)]));
+    }
+    return;
+  }
+  if (type === 'bandage') {
+    const b = new THREE.Group();
+    b.position.set(-0.27, -0.12, 0.445);
+    b.rotation.set(0.2, -0.55, 0.5);
+    b.add(mesh(new THREE.BoxGeometry(0.22, 0.08, 0.03), '#f4a261', [0, 0, 0]));
+    b.add(mesh(new THREE.BoxGeometry(0.08, 0.075, 0.035), '#ffe8cc', [0, 0, 0.003]));
+    head.add(b);
+    return;
+  }
+  const frame = type === 'heart' ? '#e64980' : type === 'star' ? '#f59f00' : '#343a40';
   for (const s of [-1, 1]) {
     if (type === 'round') {
       head.add(mesh(new THREE.TorusGeometry(0.13, 0.022, 6, 18), frame, [0.18 * s, 0.02, 0.5]));
+    } else if (type === 'star') {
+      const sh = new THREE.Shape();
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        const q = i % 2 ? 0.09 : 0.18;
+        sh[i ? 'lineTo' : 'moveTo'](Math.sin(a) * q, Math.cos(a) * q);
+      }
+      head.add(mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: false }), '#ffd43b', [0.19 * s, 0.02, 0.52]));
+    } else if (type === 'heart') {
+      const sh = new THREE.Shape();
+      sh.moveTo(0, -0.15);
+      sh.bezierCurveTo(-0.2, -0.02, -0.17, 0.15, -0.07, 0.14);
+      sh.bezierCurveTo(-0.03, 0.14, 0, 0.11, 0, 0.07);
+      sh.bezierCurveTo(0, 0.11, 0.03, 0.14, 0.07, 0.14);
+      sh.bezierCurveTo(0.17, 0.15, 0.2, -0.02, 0, -0.15);
+      head.add(mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: false }), '#ff6b9e', [0.18 * s, 0.02, 0.52]));
     } else {
-      const lens = mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.03, type === 'heart' ? 3 : 16), type === 'heart' ? '#ff8fab' : '#212529', [0.18 * s, 0.02, 0.51]);
+      const lens = mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.03, 16), '#212529', [0.18 * s, 0.02, 0.51]);
       lens.rotation.x = Math.PI / 2;
-      if (type === 'heart') lens.rotation.y = Math.PI;
       head.add(lens);
     }
   }
@@ -287,7 +526,27 @@ function buildBackpack(body, item, mesh) {
   } else {
     g.add(mesh(new THREE.BoxGeometry(0.64, 0.68, 0.3), item.color));
   }
-  g.add(mesh(new THREE.BoxGeometry(0.44, 0.24, 0.08), '#ffffff', [0, -0.16, -0.17]));
+  if (item.id === 'dino') {
+    for (let i = 0; i < 4; i++) {
+      const sp = mesh(new THREE.ConeGeometry(0.09, 0.2, 4), '#ffa94d', [0, 0.3 - i * 0.18, -0.22]);
+      sp.rotation.x = -Math.PI / 2;
+      g.add(sp);
+    }
+  } else if (item.id === 'kitty') {
+    for (const s of [-1, 1]) {
+      g.add(mesh(new THREE.ConeGeometry(0.11, 0.2, 4), item.color, [0.2 * s, 0.42, 0]));
+      g.add(mesh(new THREE.SphereGeometry(0.045, 8, 6), '#2b2d42', [0.14 * s, 0.14, -0.15]));
+    }
+    g.add(mesh(new THREE.SphereGeometry(0.035, 8, 6), '#ff6b9e', [0, 0.05, -0.16]));
+  } else if (item.id === 'berry') {
+    for (const [x, y] of [[-0.2, 0.15], [0, 0.06], [0.2, 0.15], [-0.2, -0.22], [0.2, -0.22], [0, -0.2]]) g.add(mesh(new THREE.SphereGeometry(0.03, 6, 5), '#ffec99', [x, y, -0.16]));
+    for (let i = -1; i <= 1; i++) {
+      const leaf = mesh(new THREE.ConeGeometry(0.1, 0.26, 4), '#40c057', [0.16 * i, 0.36, -0.1]);
+      leaf.rotation.z = Math.PI + 0.4 * i;
+      g.add(leaf);
+    }
+  }
+  if (item.id !== 'dino' && item.id !== 'berry') g.add(mesh(new THREE.BoxGeometry(0.44, 0.24, 0.08), '#ffffff', [0, -0.16, -0.17]));
   if (item.keyring === 'bunny') {
     g.add(mesh(new THREE.SphereGeometry(0.09, 10, 8), '#ffffff', [0.36, -0.22, -0.06]));
     for (const s of [-1, 1]) g.add(mesh(new THREE.CapsuleGeometry(0.025, 0.1, 4, 6), '#ffffff', [0.36 + 0.04 * s, -0.08, -0.06]));

@@ -7,6 +7,8 @@ const PREP_ITEM = 120; // 준비물 카드 크기
 const DRESS_X = 540; // 코디 HUD 시작 x
 const AVATAR_POS = [-1.6, 0, 0.6];
 const BAG_POS = [3.4, 0, -0.6];
+// 코디 카드 그림: 어디를(y, 높이) 어느 방향에서 찍는지
+const THUMB = { w: 260, h: 128, views: { hair: [2.02, 1.8, -1.15], headwear: [2.35, 1.75, -0.35], face: [2.04, 1.15, 0], top: [1.15, 1.7, -0.3], bottom: [0.72, 1.3, -0.3], shoes: [0.2, 0.62, -0.7], bag: [1.32, 1.15, Math.PI - 0.5] } };
 
 Scenes.PREP = {
   pausable: true,
@@ -27,6 +29,7 @@ Scenes.PREP = {
     this.hintT = 0;
     this.packed = 0;
     this.bagPop = 0;
+    this.thumbs = {}; // 코디 카드 그림 (한 프레임에 하나씩 찍는다)
     this.buildItems();
     this.buildRoom();
     this.say(`${U.callName(G.save.avatar.name)}, 알림장을 눌러 봐!`);
@@ -140,7 +143,8 @@ Scenes.PREP = {
   },
 
   buildItems() {
-    const need = Day.neededItems(this.day).map((i) => ({ ...i, need: true }));
+    const noted = Day.notedItem(this.day);
+    const need = Day.neededItems(this.day).map((i) => ({ ...i, need: true, noted: i === noted }));
     const extra = U.shuffle(Day.DISTRACTORS).slice(0, Day.distractorCount(this.day)).map((i) => ({ ...i, need: false }));
     this.items = U.shuffle([...need, ...extra]).map((it, i) => {
       const hx = 150 + (i % 3) * 145;
@@ -201,6 +205,7 @@ Scenes.PREP = {
     }
     this.avatar.update(dt, false);
     this.puppy.update(dt, false);
+    if (this.step === 'dress' && !this.noteOpen) this.nextThumb();
     // 알림장 반짝임, 비, 가방 통통
     this.noteGlow.visible = this.step === 'note';
     this.noteGlow.scale.setScalar(1 + Math.sin(this.t * 5) * 0.12);
@@ -309,10 +314,19 @@ Scenes.PREP = {
     D.text('오늘 시간표', 410, 210, { size: 30, color: '#e76f51' });
     Day.periods(day).forEach((p, i) => D.text(`${p.label}  ${p.name}`, 240, 262 + i * 52, { size: 28, align: 'left' }));
     D.text('준비물', 860, 210, { size: 30, color: '#e76f51' });
-    Day.neededItems(day).forEach((it, i) => {
-      drawItemIcon(it, 760, 262 + i * 52, 40);
-      D.text(it.name, 795, 264 + i * 52, { size: 30, align: 'left' });
+    const noted = Day.notedItem(day);
+    const basics = Day.neededItems(day).filter((it) => it !== noted);
+    const gap = basics.length > 3 ? 39 : 48;
+    basics.forEach((it, i) => {
+      drawItemIcon(it, 760, 254 + i * gap, 36);
+      D.text(it.name, 795, 256 + i * gap, { size: 28, align: 'left' });
     });
+    if (noted) {
+      D.rr(716, 398, 344, 108, 20, '#fff3bf', '#f59f00', 3);
+      D.text('⭐ 어제 적어 온 준비물', 888, 424, { size: 24, color: '#e8590c' });
+      drawItemIcon(noted, 760, 470, 46);
+      D.text(noted.name, 800, 472, { size: 34, align: 'left' });
+    }
     D.rr(230, 516, 820, 50, 25, '#fff3bf');
     D.text(`오늘의 추천 코디: ${Wardrobe.recommend(day).text}`, 640, 542, { size: 28, color: '#7f5539' });
     if (Voice.ok) D.button({ id: 'note-speak', x: 250, y: 578, w: 240, h: 96, label: '🔊 읽어 줘', size: 34, onTap: () => Voice.speak(Day.noteSpeech(day)) });
@@ -322,6 +336,8 @@ Scenes.PREP = {
   // ② 자유 코디
   setLook(cat, value) {
     const look = G.save.avatar.look;
+    const colorKey = Wardrobe.COLOR_KEY[cat];
+    if (colorKey && look[cat] !== value) look[colorKey] = 'auto'; // 새 옷은 원래 색부터
     look[cat] = value;
     Store.persist();
     this.avatar = replaceAvatar(this.three.scene, this.avatar, look);
@@ -329,6 +345,30 @@ Scenes.PREP = {
     if (cat === 'bag') this.buildBag();
     this.offer = false;
     Sfx.tap();
+  },
+
+  thumbKey(cat, id) {
+    return `${cat}-${id}${cat === 'hair' ? G.save.avatar.look.hairColor : ''}`;
+  },
+  /** 지금 탭에서 아직 없는 카드 그림을 하나 찍는다 */
+  nextThumb() {
+    const cat = this.tab;
+    const it = Wardrobe.ITEMS[cat].find((x) => x.id !== 'none' && !this.thumbs[this.thumbKey(cat, x.id)]);
+    if (!it) return;
+    const look = { ...Wardrobe.DEFAULT_LOOK, hair: 'bob', hairColor: cat === 'hair' ? G.save.avatar.look.hairColor : '#7a4a2a', headwear: 'none', top: 'heart', bottom: 'jeans', bag: null, [cat]: it.id };
+    const [y, tall, rot] = THUMB.views[cat];
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#ffffff');
+    World3D.addLights(scene, { sun: [3, 6, 8], intensity: 1.3 }).castShadow = false;
+    const av = buildAvatar(look);
+    av.root.rotation.y = rot;
+    scene.add(av.root);
+    const cam = new THREE.PerspectiveCamera(24, 1, 0.1, 50);
+    const dist = tall / 2 / Math.tan((12 * Math.PI) / 180);
+    cam.position.set(0, y + dist * 0.12, dist);
+    cam.lookAt(0, y, 0);
+    this.thumbs[this.thumbKey(cat, it.id)] = World3D.snapshot(scene, cam, THUMB.w, THUMB.h);
+    World3D.dispose({ scene });
   },
 
   renderDress() {
@@ -353,20 +393,23 @@ Scenes.PREP = {
         },
       });
     });
-    // 아이템 카드 (4열)
+    // 아이템 카드 (5열, 한 화면에 모두)
     const list = Wardrobe.ITEMS[this.tab];
     list.forEach((it, i) => {
-      const x = DRESS_X + (i % 4) * 182;
-      const y = 214 + Math.floor(i / 4) * 132;
+      const x = DRESS_X + (i % 5) * 147;
+      const y = 208 + Math.floor(i / 5) * 100;
       const on = look[this.tab] === it.id;
       const locked = !Wardrobe.isUnlocked(it);
+      const thumb = this.thumbs[this.thumbKey(this.tab, it.id)];
       D.button({
-        id: `item-${this.tab}-${it.id}`, x, y, w: 172, h: 120, fill: locked ? '#e9ecef' : on ? '#fff3bf' : '#ffffff', stroke: on ? '#ff9f1c' : null,
+        id: `item-${this.tab}-${it.id}`, x, y, w: 142, h: 96, fill: locked ? '#e9ecef' : '#ffffff', r: 18,
         draw: (bx, by) => {
-          if (on) D.rr(bx, by, 172, 120, 22, null, '#ff9f1c', 7);
-          if (it.icon) D.emoji(it.icon, bx + 86, by + 46, 50);
-          else D.rr(bx + 56, by + 18, 60, 56, 14, it.color, '#2b2d42', 2);
-          D.text(locked ? `🔒 ⭐${it.stars}` : it.name, bx + 86, by + 98, { size: 21, color: locked ? '#868e96' : '#2b2d42' });
+          if (locked) ctx.globalAlpha = 0.45;
+          if (thumb) ctx.drawImage(thumb, bx + 6, by + 5, 130, 64);
+          else if (it.icon) D.emoji(it.icon, bx + 71, by + 36, 40);
+          ctx.globalAlpha = 1;
+          if (on) D.rr(bx, by, 142, 96, 18, null, '#ff9f1c', 7);
+          D.text(locked ? `🔒 ⭐${it.stars}` : it.name, bx + 71, by + 80, { size: 19, color: locked ? '#495057' : '#2b2d42' });
         },
         onTap: () => {
           if (locked) {
@@ -379,17 +422,21 @@ Scenes.PREP = {
         },
       });
     });
-    if (this.tab === 'hair') {
-      D.text('머리색', DRESS_X + 50, 524, { size: 26 });
-      Wardrobe.HAIR_COLORS.forEach((c, i) => {
-        const on = look.hairColor === c;
+    // 색 고르기: 머리색, 또는 상의·하의·신발 색 (첫 칸은 원래 색)
+    const colorKey = this.tab === 'hair' ? 'hairColor' : Wardrobe.COLOR_KEY[this.tab];
+    if (colorKey) {
+      (this.tab === 'hair' ? Wardrobe.HAIR_COLORS : Wardrobe.COLORS).forEach((c, i) => {
+        const on = (look[colorKey] || 'auto') === c;
         D.button({
-          id: 'haircolor-' + i, x: DRESS_X + 110 + i * 110, y: 476, w: 96, h: 96, fill: '#ffffff',
+          id: (this.tab === 'hair' ? 'haircolor-' : 'color-') + i, x: DRESS_X + i * 92, y: 510, w: 90, h: 96, fill: '#ffffff', r: 18,
           draw: (bx, by) => {
-            D.circle(bx + 48, by + 48, 30, c);
-            if (on) D.rr(bx + 2, by + 2, 92, 92, 20, null, '#ff9f1c', 6);
+            D.circle(bx + 45, by + (c === 'auto' ? 36 : 48), c === 'auto' ? 24 : 30, c === 'auto' ? Wardrobe.item(this.tab, look[this.tab]).color : c, '#adb5bd', 2);
+            if (c === 'auto') D.text('원래 색', bx + 45, by + 78, { size: 19 });
+            if (on) D.rr(bx, by, 90, 96, 18, null, '#ff9f1c', 7);
           },
-          onTap: () => this.setLook('hairColor', c),
+          onTap: () => {
+            if (this.dressDone <= 0) this.setLook(colorKey, c);
+          },
         });
       });
     }
@@ -460,7 +507,7 @@ Scenes.PREP = {
     D.rr(x, y + (lifted ? 8 : 4), PREP_ITEM, PREP_ITEM, 20, 'rgba(0,0,0,0.15)');
     D.rr(x, y, PREP_ITEM, PREP_ITEM, 20, '#ffffff', it.shake > 0 ? '#e63946' : '#2b2d42', 3);
     drawItemIcon(it, x + 60, y + 48, 52);
-    D.text(it.name, x + 60, y + 100, { size: 22 });
+    D.text(it.name, x + 60, y + 100, { size: it.name.length > 5 ? 17 : 22 });
   },
 
   // ───────── 입력 ─────────
@@ -512,7 +559,7 @@ Scenes.PREP = {
       this.bagPop = 0.4;
       addStar(center.x, center.y);
       if (this.packed >= this.needTotal) this.say('준비 끝! 학교 가자!', true);
-      else this.say(`${it.name} 챙겼어요!`);
+      else this.say(it.noted ? `어제 적어 온 ${it.name}, 챙겼어요!` : `${it.name} 챙겼어요!`);
     } else {
       it.wrong++;
       it.shake = 0.3;

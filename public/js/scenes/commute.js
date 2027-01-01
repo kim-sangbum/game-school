@@ -24,6 +24,15 @@ const LEAVE_TIME = 3.8; // 출발 장면: 문에서 나와 걷는 시점이 되�
 const PARENT_AT = { x: 336, y: 1338 }; // 집 앞에서 배웅·마중하는 부모님
 const START = { x: 400, y: 1300 }; // 101동 동쪽 현관 앞 마당 (카메라와 아이 사이에 건물이 없도록)
 
+// 놀이기구: 자리(가운데), 앞에 닿으면 타는 범위, 내리는 곳, 타는 시간(초)
+const RIDES = {
+  slide: { x: 150, y: 1612, zone: { x: 206, y: 1594, w: 30, h: 36 }, exit: { x: 66, y: 1612 }, off: { x: 262, y: 1612 }, time: 3.9 },
+  swing: { x: 275, y: 1505, zone: { x: 225, y: 1522, w: 100, h: 26 }, exit: { x: 275, y: 1566 }, time: 6 },
+  seesaw: { x: 280, y: 1694, zone: { x: 226, y: 1666, w: 108, h: 54 }, exit: { x: 280, y: 1648 }, time: 6 },
+};
+const PLAYGROUND = { x: 30, y: 1470, w: 320, h: 255 };
+const SIT_H = 0.83; // 앉은 아이의 발바닥 기준점에서 엉덩이 아래까지 (단위)
+
 Scenes.COMMUTE = {
   ...Walk3D,
   pausable: true,
@@ -45,6 +54,10 @@ Scenes.COMMUTE = {
     this.roadCd = 0;
     this.joy = null; // { id, dx, dy }
     this.camDrag = null; // { id, x, sx, sy, moved }
+    this.ride = null; // 타는 중인 놀이기구 { id, t, free }
+    this.rideLock = null; // 방금 내린 놀이기구 (조금 떨어지면 다시 탈 수 있다)
+    this.rideK = 0; // 타는 동안 카메라를 가까이 (0~1)
+    this.rideHi = false; // 놀이터에 들어왔다고 말했는지
     this.yaw = 0; // 0 = 북쪽을 바라봄
     if (this.home) this.placeAtGate('side');
     else {
@@ -79,7 +92,7 @@ Scenes.COMMUTE = {
       [620, 1320], [850, 1260], [1070, 1420], [1560, 1420], [1650, 1330], [2300, 1350], [2240, 1470],
       [40, 1750], [1480, 1200], [2320, 1150],
       // 산책길 가로수
-      [330, 1760], [480, 1740], [620, 1730], [770, 1740], [860, 1500], [860, 1380], [1070, 1560], [1060, 1700], [1070, 1290],
+      [480, 1740], [620, 1730], [770, 1740], [860, 1500], [860, 1380], [1070, 1560], [1060, 1700], [1070, 1290],
     ];
     this.walls = [
       ...this.buildings.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h })),
@@ -89,9 +102,9 @@ Scenes.COMMUTE = {
       // 집 앞 화단·자전거, 놀이터 기구
       { x: 302, y: 1356, w: 26, h: 84 },
       { x: 506, y: 1286, w: 28, h: 96 },
-      { x: 78, y: 1500, w: 124, h: 34 },
-      { x: 222, y: 1500, w: 100, h: 34 },
-      { x: 86, y: 1632, w: 96, h: 16 },
+      { x: 102, y: 1597, w: 104, h: 30 },
+      { x: 225, y: 1490, w: 100, h: 30 },
+      { x: 230, y: 1686, w: 100, h: 16 },
     ];
     this.crosswalks = [
       { id: 'A', x: 900, y: 860, w: 160, h: 140, offset: 0, wait: 'hold', violations: 0, cd: 0, hintT: 0, sayT: 0, say: '', whistleT: 0 },
@@ -168,12 +181,141 @@ Scenes.COMMUTE = {
   camShape() {
     let k = U.clamp((Math.hypot(this.player.x - START.x, this.player.y - START.y) - 130) / 260, 0, 1);
     k = k * k * (3 - 2 * k);
-    return { dist: U.lerp(9, CAM_DIST, k), height: U.lerp(4.4, CAM_HEIGHT, k), look: U.lerp(2.9, 2.2, k) };
+    const r = this.rideK;
+    return { dist: U.lerp(U.lerp(9, CAM_DIST, k), 11, r), height: U.lerp(U.lerp(4.4, CAM_HEIGHT, k), 6, r), look: U.lerp(U.lerp(2.9, 2.2, k), 2.5, r) };
   },
   /** 누르면 출발 장면을 건너뛴다. 조이스틱을 민 손가락은 그대로 이어져 바로 걷는다 */
   onDown(p) {
     if (this.mode === 'leave') this.endLeave();
+    if (this.ride) {
+      if (this.ride.t < 0.5) return;
+      this.endRide(true);
+    }
     if (!G.guide) Walk3D.onDown.call(this, p);
+  },
+
+  // ───────── 놀이터 ─────────
+  /** 놀이기구 앞에 닿으면 저절로 탄다 */
+  checkRides() {
+    const box = footBox(this.player.x, this.player.y);
+    if (!this.rideHi && U.overlap(box, PLAYGROUND)) {
+      this.rideHi = true;
+      this.speakBuddy(LINES.ride.invite, true);
+    }
+    if (this.rideLock) {
+      const z = RIDES[this.rideLock].zone;
+      if (!U.overlap(box, { x: z.x - 14, y: z.y - 14, w: z.w + 28, h: z.h + 28 })) this.rideLock = null;
+    }
+    for (const id in RIDES) {
+      if (id === this.rideLock || !U.overlap(box, RIDES[id].zone)) continue;
+      this.mode = 'ride';
+      this.ride = { id, t: 0, free: false, said: false, from: { x: this.player.x, y: this.player.y } };
+      this.camDrag = null;
+      return;
+    }
+  },
+  updateRide(dt) {
+    const r = this.ride;
+    r.t += dt;
+    // 타러 올 때 밀던 조이스틱은 그대로 둬도 된다. 한 번 놓은 뒤 다시 밀면 내린다
+    if (!this.stick()) r.free = true;
+    else if (r.free && r.t > 0.5) {
+      this.endRide(true);
+      return;
+    }
+    if (!r.said && r.t > (r.id === 'slide' ? 2.6 : 0.5)) {
+      r.said = true;
+      this.speakBuddy(LINES.ride[r.id], true);
+      Sfx.good();
+    }
+    if (r.t >= RIDES[r.id].time) this.endRide(false);
+  },
+  /** early: 타다가 내림 (미끄럼틀은 아직 올라가는 중이면 계단 앞으로) */
+  endRide(early) {
+    const { id, t } = this.ride;
+    const R = RIDES[id];
+    const to = early && id === 'slide' && t < 2.5 ? R.off : R.exit;
+    Object.assign(this.player, { x: to.x, y: to.y, moving: false });
+    this.ride = null;
+    this.rideLock = id;
+    this.mode = 'walk';
+    this.avatar.root.rotation.x = 0;
+    this.player.face = this.avatar.root.rotation.y;
+    this.buddy = { x: to.x + 46, y: to.y + 20 };
+  },
+  /** 타는 모습: 아이(와 짝꿍)의 자리·자세를 놀이기구에 맞춘다. 평면 위치도 함께 옮겨 카메라가 따라간다 */
+  poseRide(dt) {
+    const r = this.ride;
+    const R = RIDES[r.id];
+    const av = this.avatar.root;
+    const pu = this.puppy.root;
+    const cx = R.x / U3;
+    const cz = R.y / U3;
+    const ease = (a, b) => {
+      const k = U.clamp((r.t - a) / (b - a), 0, 1);
+      return k * k * (3 - 2 * k);
+    };
+    const sit = (legs, arms) => {
+      for (const l of this.avatar.legs) l.rotation.x = legs;
+      for (const a of this.avatar.arms) a.rotation.x = arms;
+    };
+    if (r.id === 'slide') {
+      // 계단은 동쪽(길 쪽), 내려오는 곳은 서쪽. u: 미끄럼틀 기준 앞(-X) 방향 거리
+      let u;
+      let h = 0;
+      const climb = U.clamp((r.t - 0.3) / 1.5, 0, 1);
+      const slideK = U.clamp((r.t - 2.5) / 0.9, 0, 1);
+      if (r.t < 1.8) {
+        const k0 = ease(0, 0.3);
+        u = U.lerp(cx - r.from.x / U3, -3.3, k0) + climb * 1.25;
+        h = climb * 2.08;
+        av.position.z = U.lerp(r.from.y / U3, cz, k0);
+        this.avatar.update(dt, true);
+      } else if (r.t < 2.5) {
+        u = U.lerp(-2.05, -0.75, ease(1.8, 2.3));
+        const down = ease(2.1, 2.45);
+        h = 2.08 - SIT_H * down;
+        this.avatar.update(dt, r.t < 2.1);
+        if (down > 0) sit(-1.45 * down, -0.6 * down);
+      } else {
+        const k = slideK * slideK;
+        u = -0.75 + k * 3.25;
+        h = U.lerp(2.15, 0.27, U.clamp((u + 0.6) / 3, 0, 1)) - SIT_H;
+        const up = ease(3.45, 3.8); // 다 내려와 일어선다
+        h = U.lerp(h, 0, up);
+        u += up * 1.7;
+        sit(-1.05 * (1 - up), -2.6 * (1 - up)); // 두 팔 번쩍
+      }
+      av.position.x = cx - u;
+      av.position.y = h;
+      av.rotation.set(0, -Math.PI / 2, 0);
+    } else if (r.id === 'swing') {
+      const amp = 0.72 * ease(0.2, 2.6) * (1 - ease(R.time - 1.3, R.time - 0.1));
+      const swing = (i, seat, len, phase) => {
+        const a = Math.sin(r.t * 2.9 + phase) * amp;
+        this.swing.seats[i].rotation.x = a;
+        const [sx, sy] = [this.swing.seats[i].position.x, this.swing.seats[i].position.y];
+        seat.position.set(cx + sx, sy - Math.cos(a) * len, cz - Math.sin(a) * len);
+        seat.rotation.set(a, 0, 0);
+        return a;
+      };
+      const a = swing(1, av, 3.14 + SIT_H, 0);
+      sit(-1.35 - a * 0.5, -2.75);
+      swing(0, pu, 3.14, 0.5);
+    } else {
+      const a = Math.sin(r.t * 3.1 + Math.PI / 2) * 0.24;
+      this.seesaw.plank.rotation.z = a;
+      const at = (obj, x, drop, rot) => {
+        obj.position.set(cx + Math.cos(a) * x, 1.05 + Math.sin(a) * x + 0.07 - drop, cz);
+        obj.rotation.set(0, rot, 0);
+      };
+      at(av, 2, SIT_H, -Math.PI / 2);
+      at(pu, -2, 0, Math.PI / 2);
+      sit(-1.3, -1.15);
+    }
+    this.player.x = av.position.x * U3;
+    this.player.y = av.position.z * U3;
+    if (r.id !== 'slide') this.buddy = { x: pu.position.x * U3, y: pu.position.z * U3 };
   },
 
   /** 하교: 고른 문 앞에 남쪽(집 쪽)을 보고 선다 */
@@ -252,12 +394,20 @@ Scenes.COMMUTE = {
       return obj;
     };
     // 놀이터 (산책길로 내려가면 오른쪽)
-    flat(50, 1470, 300, 215, '#ffd6a5', 0.034);
-    put(buildSlide(), 145, 1517);
+    flat(PLAYGROUND.x, PLAYGROUND.y, PLAYGROUND.w, PLAYGROUND.h, '#ffd6a5', 0.034);
+    put(buildSlide(), RIDES.slide.x, RIDES.slide.y, Math.PI);
     this.swing = buildSwing();
-    put(this.swing.root, 272, 1517);
-    put(buildSeesaw(), 134, 1640);
-    label('놀이터', 272, 1590, 4.8, 7, { size: 64, color: '#7f5539' });
+    put(this.swing.root, RIDES.swing.x, RIDES.swing.y);
+    this.seesaw = buildSeesaw();
+    put(this.seesaw.root, RIDES.seesaw.x, RIDES.seesaw.y);
+    // 타는 곳 표시: 놀이기구 앞 바닥의 노란 동그라미
+    for (const [x, y] of [[226, 1612], [275, 1540], [345, 1694]]) {
+      const dot = World3D.mesh(new THREE.CircleGeometry(0.75, 20), World3D.basic('#ffd43b'), { cast: false });
+      dot.rotation.x = -Math.PI / 2;
+      dot.position.copy(w3(x, y, 0.05));
+      scene.add(dot);
+    }
+    label('놀이터', 120, 1500, 4.8, 7, { size: 64, color: '#7f5539' });
     // 집 앞: 화단·우편함·자전거
     put(buildFlowerBed(1.1, 2), 316, 1377);
     put(buildFlowerBed(1.3, 4.6), 520, 1334);
@@ -512,7 +662,12 @@ Scenes.COMMUTE = {
 
     this.player.moving = false;
     if (this.mode === 'leave') this.updateLeave(dt);
-    if (this.mode === 'walk') this.walkStep(dt);
+    if (this.mode === 'ride') this.updateRide(dt);
+    else if (this.mode === 'walk') {
+      this.walkStep(dt);
+      if (this.mode === 'walk') this.checkRides();
+    }
+    this.rideK = U.lerp(this.rideK, this.ride ? 1 : 0, Math.min(1, dt * 3));
     if (this.mode === 'done') {
       this.doneT -= dt;
       if (this.doneT <= 0) {
@@ -527,12 +682,12 @@ Scenes.COMMUTE = {
     const bx = this.buddy.x;
     const by = this.buddy.y;
     const dist = Math.hypot(p.x - bx, p.y - by);
-    if (dist > 60) {
+    if (dist > 60 && !this.ride) {
       const k = Math.min(1, dt * 3);
       this.buddy.x = U.lerp(bx, p.x, k);
       this.buddy.y = U.lerp(by, p.y, k);
     }
-    this.buddyMoving = dist > 62;
+    this.buddyMoving = dist > 62 && !this.ride;
     if (this.buddyMoving) this.buddyFace = Math.atan2(p.x - bx, p.y - by);
     this.sync3D(dt);
     if (this.mode === 'leave') this.leaveCamera();
@@ -695,13 +850,14 @@ Scenes.COMMUTE = {
 
   // ───────── 3D 맞추기 ─────────
   sync3D(dt) {
-    this.syncAvatar(this.avatar, dt);
+    if (!this.ride) this.syncAvatar(this.avatar, dt);
     const av = this.avatar.root;
     const pu = this.puppy.root;
     pu.position.x = this.buddy.x / U3;
     pu.position.z = this.buddy.y / U3;
     if (this.buddyFace !== undefined) pu.rotation.y = this.buddyFace;
     this.puppy.update(dt, this.buddyMoving);
+    pu.rotation.x = 0;
     // 부모님: 가까이 있으면 아이를 보며 손을 흔든다
     const pr = this.parent;
     const near = Math.hypot(this.player.x - PARENT_AT.x, this.player.y - PARENT_AT.y) < 260;
@@ -715,7 +871,9 @@ Scenes.COMMUTE = {
       const d = Math.hypot(cam.x - s.obj.position.x, cam.z - s.obj.position.z);
       s.obj.scale.setScalar(s.scale * U.clamp((d - 5) / 2.5, 0.001, 1));
     }
-    this.swing.seats.forEach((s, i) => { s.rotation.x = Math.sin(this.t * 1.6 + i * 1.3) * 0.22; });
+    this.swing.seats.forEach((s, i) => { s.rotation.x = Math.sin(this.t * 1.6 + i * 1.3) * 0.12; });
+    this.seesaw.plank.rotation.z = 0.2;
+    if (this.ride) this.poseRide(dt);
     for (const cw of this.crosswalks) {
       const green = this.isGreen(cw);
       const blinkOff = green && this.phase(cw) > SIGNAL_CYCLE - 1.5 && Math.sin(this.t * 18) < 0;
@@ -776,7 +934,7 @@ Scenes.COMMUTE = {
       if (sp) D.bubble(sp.x, sp.y, LINES.hello, { size: 30, minX: 10, maxX: 1270 });
     }
     if (this.buddySay) {
-      const sp = this.hudOf(this.buddy.x, this.buddy.y, 2);
+      const sp = this.hudOf(this.buddy.x, this.buddy.y, this.ride && this.ride.id !== 'slide' ? 4 : 2);
       // 아이 머리를 가리지 않게 짝꿍이 있는 쪽으로 비켜 그린다
       const left = sp && me && sp.x <= me.x;
       if (sp && me) D.bubble(left ? Math.min(sp.x, me.x - 90) : Math.max(sp.x, me.x + 90), sp.y, this.buddySay.text, { size: 30, minX: left ? 10 : me.x + 60, maxX: left ? me.x - 60 : 1270 });
@@ -787,6 +945,7 @@ Scenes.COMMUTE = {
       this.drawJoystick();
       if (this.dragTipT > 0) D.text('화면을 끌면 둘러봐요 ↔', 1000, 680, { size: 26, color: '#ffffff', outline: '#2b2d42' });
     }
+    if (this.ride) D.text('누르면 내려요', 640, 682, { size: 30, color: '#ffffff', outline: '#2b2d42' });
     if (this.mode === 'check') this.drawGateCheck();
     if (this.mode === 'gate') this.drawGatePick();
   },

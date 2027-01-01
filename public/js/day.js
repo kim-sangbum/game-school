@@ -41,12 +41,22 @@ const Day = {
     { id: 'pencil', icon: '✏️', name: '필통' },
     { id: 'water', icon: '🥤', name: '물통' },
   ],
-  SPECIAL_ITEMS: {
-    1: { id: 'mallet', icon: '🥢', name: '실로폰 채' },
-    2: { id: 'wipes', icon: '🧻', name: '물티슈' },
-    3: { id: 'journal', icon: '📗', name: '관찰 공책' },
-    4: { id: 'crayon', icon: '🖍️', name: '크레파스' },
-    0: { id: 'shoes', icon: '🥿', name: '실내화' },
+  // 전날 종례에서 불러 주는 준비물: 그 요일 3·4교시 과목에 맞춘 4가지를 주마다 돌려 쓴다
+  CLASS_ITEMS: {
+    1: [{ id: 'mallet', icon: '🥢', name: '실로폰 채' }, { id: 'bell', icon: '🔔', name: '작은 종' }, { id: 'songbook', icon: '🎼', name: '노래책' }, { id: 'drum', icon: '🥁', name: '작은북' }],
+    2: [{ id: 'wipes', icon: '🧻', name: '물티슈' }, { id: 'gloves', icon: '🧤', name: '장갑' }, { id: 'broom', icon: '🧹', name: '작은 빗자루' }, { id: 'box', icon: '📦', name: '정리 상자' }],
+    3: [{ id: 'journal', icon: '📗', name: '관찰 공책' }, { id: 'lens', icon: '🔍', name: '돋보기' }, { id: 'seed', icon: '🌱', name: '꽃씨' }, { id: 'carrot', icon: '🥕', name: '당근 간식' }],
+    4: [{ id: 'crayon', icon: '🖍️', name: '크레파스' }, { id: 'paper', icon: null, name: '색종이' }, { id: 'scissors', icon: '✂️', name: '가위' }, { id: 'glue', icon: null, name: '풀' }],
+    0: [{ id: 'shoes', icon: '🥿', name: '실내화' }, { id: 'mask', icon: '🎭', name: '종이 가면' }, { id: 'hat', icon: '🎩', name: '연극 모자' }, { id: 'scarf', icon: '🧣', name: '목도리' }],
+  },
+  // 3·4교시가 특별 수업인 날
+  SPECIAL_DAY_ITEMS: {
+    20: { id: 'card', icon: '💌', name: '생일 카드' },
+    30: { id: 'lunchbox', icon: '🍱', name: '도시락' },
+    35: { id: 'lens', icon: '🔍', name: '돋보기' },
+    65: { id: 'helmet', icon: '⛑️', name: '안전모' },
+    75: { id: 'book', icon: '📖', name: '읽을 책' },
+    100: { id: 'shoebag', icon: '👝', name: '실내화 주머니' },
   },
   UMBRELLA: { id: 'umbrella', icon: '☂️', name: '우산' },
   DISTRACTORS: [
@@ -131,10 +141,25 @@ const Day = {
   isActiveDay(day) {
     return this.timetable(day).group === '즐거운 생활';
   },
+  /** 그날 수업에 쓰는 준비물 (전날 종례에서 불러 준다) */
+  classItem(day) {
+    const list = this.CLASS_ITEMS[day % 5];
+    return this.SPECIAL_DAY_ITEMS[day] || list[Math.floor((day - 1) / 5) % list.length];
+  },
+  /** 전날 종례 알림장에 적어 온 준비물. 1일째와 방학식 다음 날은 없다 */
+  notedItem(day) {
+    return day <= 1 || day - 1 === this.TERM ? null : this.homework(day - 1).item;
+  },
+  /** 종례에서 우산도 챙기라고 알려 주는 날 */
+  rainTomorrow(day) {
+    return day !== this.TERM && this.weather(day + 1) === 'rain';
+  },
+  /** 아침에 챙길 것: 기본 3개 + 비 오는 날 우산 + 어제 적어 온 준비물 */
   neededItems(day) {
     const items = this.BASE_ITEMS.slice();
-    if (this.difficulty(day) >= 2) items.push(this.SPECIAL_ITEMS[day % 5]);
     if (this.weather(day) === 'rain') items.push(this.UMBRELLA);
+    const noted = this.notedItem(day);
+    if (noted) items.push(noted);
     return items;
   },
   distractorCount(day) {
@@ -160,7 +185,7 @@ const Day = {
       const sentence = '방학 동안 건강하게 지내세요';
       return { title: '여름방학', item: { id: 'vacation', icon: '🏖️', name: '방학' }, words: sentence.split(' '), sentence };
     }
-    const item = this.SPECIAL_ITEMS[(day + 1) % 5];
+    const item = this.classItem(day + 1);
     const form = this.HOMEWORK[Math.floor((day - 1) / 5) % this.HOMEWORK.length];
     const words = form.split(' ').map((w) => (w === '*' ? this.objParticle(item.name) : w));
     return { title: '내일 준비물', item, words, sentence: words.join(' ') };
@@ -170,7 +195,8 @@ const Day = {
     const w = this.weatherInfo(day).name;
     const sp = this.special(day);
     const names = this.schedule(day).slice(0, 5).map((s) => s.name).join(', ');
-    const items = this.neededItems(day).map((i) => i.name).join(', ');
-    return `${this.weekdayName(day)}, 날씨는 ${w}. ${sp ? `오늘은 특별한 날! ` : ''}오늘은 ${names}이 있어요. 준비물은 ${items}.`;
+    const noted = this.notedItem(day);
+    const items = this.neededItems(day).filter((i) => i !== noted).map((i) => i.name).join(', ');
+    return `${this.weekdayName(day)}, 날씨는 ${w}. ${sp ? `오늘은 특별한 날! ` : ''}오늘은 ${names}이 있어요. 준비물은 ${items}.${noted ? ` 어제 적어 온 ${noted.name}도 챙겨요.` : ''}`;
   },
 };
