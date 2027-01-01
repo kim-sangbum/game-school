@@ -75,7 +75,7 @@ function expr(nums, ops, { hole = false, tip } = {}) {
   return {
     key: text, text, a: nums[0], b: nums[1], op: ops[0], c: hole ? nums[1] : total,
     read: hole ? `${nums[0]} 더하기 몇은 ${total}일까요?` : `${words.join(' ')}${numJosa(last, '은', '는')}?`,
-    tip: tip || sumTip(words, total),
+    tip: tip || sumTip(words, total), nums, ops, hole,
   };
 }
 const add2 = (as, bs, ok) => as.flatMap((a) => bs.filter((b) => ok(a, b)).map((b) => expr([a, b], ['+'])));
@@ -117,12 +117,13 @@ function makeCalc(level) {
   return CALC_PLAN[level].map((name) => {
     const story = name.endsWith('*');
     const [e] = Fresh.pick('calc', CALC[name.replace('*', '')](), 1, (x) => x.key);
+    const calc = { nums: e.nums, ops: e.ops, hole: e.hole, tip: e.tip }; // 선생님 힌트용
     const near = e.c >= 10 ? [e.c - 1, e.c + 1, e.c - 10, e.c + 10] : [e.c - 1, e.c + 1, e.c - 2, e.c + 2];
     const choice = numberChoice(e.c, near);
-    if (!story) return { type: 'choice', board: { kind: 'expr', text: e.text }, ask: MATH_ASK.calc, read: e.read, ...choice, tip: e.tip };
+    if (!story) return { type: 'choice', board: { kind: 'expr', text: e.text }, ask: MATH_ASK.calc, read: e.read, ...choice, tip: e.tip, calc };
     const [pic, text] = pickOne(STORY[e.op === '+' ? 'add' : 'sub']);
     const sentence = text.replace('{a}', e.a).replace('{b}', e.b);
-    return { type: 'choice', board: { kind: 'story', pic, text: sentence }, ask: MATH_ASK.story, read: sentence, ...choice, tip: e.tip };
+    return { type: 'choice', board: { kind: 'story', pic, text: sentence }, ask: MATH_ASK.story, read: sentence, ...choice, tip: e.tip, calc };
   });
 }
 
@@ -165,7 +166,7 @@ function makeClock(level) {
       : m === 0
         ? `긴 바늘이 12, 짧은 바늘이 ${h}${numJosa(h, '이면', '면')} ${label}`
         : `짧은 바늘은 ${h}${numJosa(h, '과', '와')} ${wrapH(h + 1)} 사이, 긴 바늘이 ${n}${numJosa(n, '이면', '면')} ${label}`;
-    return { type: 'choice', board: { kind: 'clock', h, m, shift: CLOCK_SHIFT[shift] }, ask, read: ask, options, answer: options.indexOf(label), tip };
+    return { type: 'choice', board: { kind: 'clock', h, m, shift: CLOCK_SHIFT[shift], by: shift }, ask, read: ask, options, answer: options.indexOf(label), tip };
   });
 }
 
@@ -201,7 +202,7 @@ const SHAPE_MAKE = {
       return { id, n, ask: id };
     }, countKey);
     const c = q.n[q.id];
-    return { type: 'choice', board: { kind: 'shapes', items: scatter(shapeItems(q.n)) }, ask: MATH_ASK.count(q.id), read: MATH_ASK.count(q.id), ...numberChoice(c, [c - 1, c + 1, c + 2, c - 2]), tip: `${SHAPES[q.id].name}는 모두 ${c}개예요` };
+    return { type: 'choice', board: { kind: 'shapes', items: scatter(shapeItems(q.n)) }, count: q.id, ask: MATH_ASK.count(q.id), read: MATH_ASK.count(q.id), ...numberChoice(c, [c - 1, c + 1, c + 2, c - 2]), tip: `${SHAPES[q.id].name}는 모두 ${c}개예요` };
   }),
   3: () => Fresh.pick('shape', shapeRules(['AB', 'AAB', 'ABB', 'ABC']).filter((u, i, all) => all.findIndex((v) => v.join() === u.join()) === i), 5, (u) => 'next:' + u.join('-')).map((unit) => {
     const seq = Array.from({ length: 6 }, (_, i) => (i < 5 ? unit[i % unit.length] : null));

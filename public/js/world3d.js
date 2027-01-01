@@ -68,6 +68,37 @@ const World3D = {
     return m;
   },
 
+  /**
+   * 움직이지 않는 물체 묶음을 물체 하나로 굽는다 (그리기 횟수를 줄인다). 색은 꼭짓점 색으로 옮긴다.
+   * 묶음은 아직 장면에 넣지 않은 것이어야 하고, 글자·그림 재질은 쓸 수 없다
+   */
+  bake(group) {
+    group.updateMatrixWorld(true);
+    const pos = [];
+    const nor = [];
+    const col = [];
+    group.traverse((o) => {
+      if (!o.isMesh) return;
+      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      g.applyMatrix4(o.matrixWorld);
+      const p = g.attributes.position.array;
+      const n = g.attributes.normal.array;
+      const c = o.material.color;
+      for (let i = 0; i < p.length; i += 3) {
+        pos.push(p[i], p[i + 1], p[i + 2]);
+        nor.push(n[i], n[i + 1], n[i + 2]);
+        col.push(c.r, c.g, c.b);
+      }
+      g.dispose();
+      o.geometry.dispose();
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    return this.mesh(geo, this.mat('#ffffff', { vertexColors: true, side: THREE.DoubleSide }), { receive: false });
+  },
+
   /** 기본 조명: 하늘빛 + 해 (그림자) */
   addLights(scene, { sun = [8, 14, 6], shadowSize = 14, intensity = 1.6 } = {}) {
     scene.add(new THREE.HemisphereLight(0xfff6e6, 0xb9a88f, 1.6));
@@ -129,6 +160,18 @@ const World3D = {
     return s;
   },
 
+  /** 가장자리가 부드러운 흰 점 (눈송이) */
+  dotTexture() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 32;
+    const x = c.getContext('2d');
+    const g = x.createRadialGradient(16, 16, 4, 16, 16, 15);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g;
+    x.fillRect(0, 0, 32, 32);
+    return new THREE.CanvasTexture(c);
+  },
   /** 이모지 그림 카드 (공원 친구 등) */
   emojiSprite(emoji, size) {
     const c = document.createElement('canvas');

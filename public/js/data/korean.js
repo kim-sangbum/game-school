@@ -568,7 +568,7 @@ function makeKoreanQuiz(level) {
   const batchim = (n) =>
     Fresh.pick('batchim', KOREAN.batchim[level], n, (x) => x[1] + x[2]).map(([pic, prompt, ans, w1, w2, jong]) => {
       const say = batchimSay(prompt, ans);
-      return { type: 'batchim', ask: LINES.ask.batchim, pic, prompt, ...choice(ans, [w1, w2]), say, tip: `${ans}: ${jong} 받침으로 써요`, tipVoice: [say, LINES.tip.batchim[jong]] };
+      return { type: 'batchim', jong, ask: LINES.ask.batchim, pic, prompt, ...choice(ans, [w1, w2]), say, tip: `${ans}: ${jong} 받침으로 써요`, tipVoice: [say, LINES.tip.batchim[jong]] };
     });
   const [src] = Fresh.pick('spacing', [...KOREAN.spacing[level], ...(level === 5 ? KOREAN.meaning : [])], 1, (x) => (Array.isArray(x) ? x[1] : spacingAnswer(x)));
   let sp;

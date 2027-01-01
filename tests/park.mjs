@@ -1,0 +1,146 @@
+// 편의점 뒤 큰 놀이터, 등교 시계, 우산, 눈 오는 날. 걷기 시험이라 단독으로 돌린다.
+// 실행: node ~/.claude/skills/dev-webgame-browser-test/scripts/tool.mjs run tests/park.mjs --url http://localhost:3100 --out test-results/park
+// ONLY=rides|friends|time|weather 하나만, PHONE=1이면 휴대폰(조이스틱을 터치로 민다).
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const { ONLY, PHONE, PART } = process.env; // PART=1|2: rides를 반씩
+const P = 'G.scene.player';
+const want = (n) => !ONLY || ONLY === n;
+const DIR = { up: ['ArrowUp', 0, -105], down: ['ArrowDown', 0, 105], left: ['ArrowLeft', -105, 0], right: ['ArrowRight', 105, 0] };
+export default async (t) => {
+  const tag = PHONE ? 'phone-' : '';
+  const scr = (x, y) => t.js(`({ x: view.ox + ${x} * view.scale, y: view.oy + ${y} * view.scale })`);
+  const press = async (x, y) => {
+    const p = await scr(x, y);
+    if (PHONE) await t.tapAt(p.x, p.y);
+    else await t.clickAt(p.x, p.y);
+  };
+  const walk = async (dir, cond, timeout = 5000) => {
+    const [code, dx, dy] = DIR[dir];
+    const touch = (type, p) => t.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p.x, y: p.y, id: 1 }] : [] });
+    if (PHONE) {
+      await touch('touchStart', await scr(175, 535));
+      await touch('touchMove', await scr(175 + dx, 535 + dy));
+    } else await t.cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', code, key: code });
+    try { await t.waitFor(cond, { timeout, interval: 20 }); } finally {
+      if (PHONE) await touch('touchEnd');
+      else await t.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', code, key: code });
+    }
+  };
+  const open = async (day, arg = '') => {
+    await t.js(`(G.save.day = ${day}, goto('COMMUTE'${arg}), G.scene.mode === 'leave' && G.scene.endLeave(), true)`);
+    await sleep(300);
+  };
+  const at = async (x, y) => {
+    await t.js(`(Object.assign(${P}, { x: ${x}, y: ${y} }), G.scene.buddy = { x: ${x + 40}, y: ${y} }, G.scene.followCamera(1), true)`);
+    await sleep(150);
+  };
+  await t.setDevice(PHONE ? { width: 844, height: 390, deviceScaleFactor: 2, mobile: true, touch: true } : '1280x720');
+  await t.goto();
+  await t.waitFor("G.state === 'TITLE' && World3D.ok && !!G.scene.three && Speech.has(LINES.clock.hurry)", { timeout: 15000 });
+  await t.js("(Object.keys(GUIDES).forEach(id => { G.save.guides[id] = true; }), Store.persist(), true)");
+
+  if (want('rides')) {
+    await t.step('큰 놀이터 들어가기', async () => {
+      await open(1);
+      const bad = await t.js(`(() => { const s = G.scene, bad = []; for (const [id, R] of Object.entries(RIDES)) for (const k of ['exit', 'off']) { const e = R[k]; if (!e) continue; const b = footBox(e.x, e.y); if (s.isBlocked(b)) bad.push(id + k + ' 막힘'); for (const [o, Q] of Object.entries(RIDES)) if (o !== id && U.overlap(b, Q.zone)) bad.push(id + k + '→' + o); } return bad; })()`);
+      await t.check('내리는 자리가 막히지 않고 다른 기구와 겹치지 않음 ' + bad.join(), String(!bad.length));
+      await at(1560, 1062);
+      await t.shot(tag + 'enter', '큰길에서 들어가는 길');
+      await walk('down', `${P}.y > 1345`, 8000);
+      await t.check('큰 놀이터 안내', 'G.scene.invited.big && Speech.last.text === LINES.ride.inviteBig');
+      await t.shot(tag + 'park', '큰 놀이터');
+    });
+    const from = { slideBig: [60, 0, 'left'], slideTall: [60, 0, 'left'], slideSpiral: [60, 0, 'left'], swingA: [0, 62, 'up'], swingB: [0, 62, 'up'], seesawA: [0, 62, 'up'], seesawB: [0, 62, 'up'], spin: [0, -72, 'down'], gym: [0, 82, 'up'], sand: [0, 58, 'up'] };
+    for (const [n, [id, [dx, dy, dir]]] of Object.entries(from).entries()) {
+      if (PART && (n < 4 ? '1' : '2') !== PART) continue;
+      await t.step(id, async () => {
+        const R = await t.js(`RIDES['${id}']`);
+        await at(R.kind === 'slide' ? R.zone.x + 30 + dx : R.x + dx, R.y + dy);
+        await walk(dir, "G.scene.mode === 'ride'");
+        await t.check(`${id}: 가까이 가면 탐`, `G.scene.ride.id === '${id}'`);
+        const marks = R.kind === 'slide' ? [1, 1 + R.climb + R.go * 0.35, 1 + R.climb + R.go * 0.8] : R.kind === 'gym' ? [1.2, 3.2] : [R.time * 0.55];
+        for (let i = 0; i < marks.length; i++) {
+          await t.waitFor(`!G.scene.ride || G.scene.ride.t > ${marks[i]}`, { timeout: 20000, interval: 10 });
+          await t.shot(`${tag}${id}-${i}`, id);
+        }
+        await t.waitFor("G.scene.mode === 'walk'", { timeout: 20000 });
+        await t.check(`${id}: 내려서 걸을 수 있음`, `!G.scene.ride && !G.scene.isBlocked(footBox(${P}.x, ${P}.y))`);
+      });
+    }
+  }
+  if (want('friends')) {
+    await t.step('친구 8명', async () => {
+      await open(1);
+      await at(1850, 1470);
+      await sleep(600);
+      await t.check('친구 8명', 'G.scene.kids.length === 8');
+      await t.shot(tag + 'friends', '친구들');
+      const calls = await t.js('World3D.renderer.info.render.calls');
+      await t.check(`그리기 횟수 ${calls}`, String(calls > 50 && calls < 600));
+      for (const i of [7, 0]) {
+        const k = await t.js(`(() => { const v = new THREE.Vector3(); new THREE.Box3().setFromObject(G.scene.kids[${i}].sprite).getCenter(v); return World3D.toHud(v, G.scene.three.camera); })()`);
+        await press(k.x, k.y);
+        await sleep(250);
+        await t.check(`친구 ${i}에게 인사`, `G.scene.helloT > 0 && G.scene.kids[${i}].sayT > 0 && Speech.last.text === LINES.hi`);
+        await t.waitFor(`Speech.last.text === LINES.kids[${i}]`, { timeout: 20000, interval: 20 });
+        await t.shot(tag + 'hi-' + i, '인사');
+        await sleep(1500);
+      }
+    });
+  }
+  if (want('time')) {
+    await t.step('등교 시계', async () => {
+      await open(1);
+      await t.check('8시 20분에서 시작', 'G.scene.clock < 2');
+      await t.js('(G.scene.clock = SCHOOL_TIME - HURRY_TIME - 0.3, true)');
+      await t.waitFor('G.scene.hurried && Speech.last.text === LINES.clock.hurry', { timeout: 4000 });
+      await t.shot(tag + 'hurry', '재촉');
+      await at(1890, 1452);
+      await walk('up', "G.scene.mode === 'ride'");
+      await t.js('(G.scene.clock = SCHOOL_TIME - 0.5, true)');
+      await t.waitFor("G.scene.mode === 'done'", { timeout: 4000 });
+      await t.check('시간이 다 되면 놀다가도 학교로, 별은 그대로', '!G.scene.ride && G.dayLog.onTime === false && Speech.last.text === LINES.clock.late && G.stars === 0');
+      await t.shot(tag + 'late', '조금 늦음');
+      await t.waitFor("G.state === 'SCHOOL'", { timeout: 30000 });
+      await open(2);
+      const z = await t.js('MAIN_GATE_ZONE');
+      await at(z.x + z.w / 2, z.y + z.h + 40);
+      await walk('up', "G.scene.mode !== 'walk'", 8000);
+      await t.check('제시간 도착', 'G.scene.mode === "done" && G.dayLog.onTime === true && Speech.last.text === LINES.clock.onTime');
+      await open(1, ', { home: true }');
+      await t.js("(G.scene.leaveGate('side'), true)");
+      await sleep(500);
+      await t.check('하교에는 시간제한 없음', 'G.scene.clock === 0');
+    });
+  }
+  if (want('weather')) {
+    await t.step('우산과 눈', async () => {
+      await open(3);
+      await sleep(400);
+      await t.check('비 오는 날 우산을 씀', "Day.weather(3) === 'rain' && G.scene.umbrella.visible");
+      await t.shot(tag + 'umbrella', '우산');
+      await walk('up', `${P}.y < 1150`);
+      await t.shot(tag + 'umbrella-walk', '우산 쓰고 걷기');
+      await at(1810, 1600);
+      await sleep(400);
+      await t.shot(tag + 'rain-park', '비 오는 놀이터');
+      await open(3, ', { home: true }');
+      await t.js("(G.scene.leaveGate('main'), true)");
+      await sleep(400);
+      await t.check('하교 때도 우산', 'G.scene.umbrella.visible');
+      await t.js("(G.save.day = 6, goto('PREP'), true)");
+      await sleep(700);
+      await t.shot(tag + 'snow-prep', '눈 오는 날 아침');
+      await open(6);
+      await sleep(700);
+      await t.check('눈 오는 날: 우산 없음, 중간놀이는 체육관, 패딩 추천', "!G.scene.umbrella && !!G.scene.rain && Day.schedule(6).find(s => s.id === 'recess').place === 'gym' && Wardrobe.recommend(6).top[0] === 'padding'");
+      await t.shot(tag + 'snow', '눈');
+      await at(1620, 1700);
+      await sleep(400);
+      await t.shot(tag + 'snow-park', '눈 온 놀이터');
+      await t.js("(G.save.day = 5, goto('HOMEWORK_NOTE'), true)");
+      await sleep(500);
+      await t.check('전날 종례에 눈 안내', 'G.scene.tip.say === LINES.hwSnow && Speech.has(LINES.hwSnow)');
+    });
+  }
+};

@@ -163,6 +163,7 @@ Scenes.LESSON = {
     this.sticker = null;
     this.mistakes = 0;
     this.wrongStreak = 0;
+    this.missN = 0; // 지금 문제를 틀린 횟수 (2번부터 선생님 힌트)
     this.shake = -1;
     this.phase = 'intro'; // intro → play → result → (break)
     this.msg = LINES.intro(this.slot);
@@ -205,6 +206,7 @@ Scenes.LESSON = {
     this.missed = false; // 이 문제를 한 번이라도 틀렸는지 (부모님 화면 기록)
     this.filled = 0;
     this.wrongStreak = 0;
+    this.missN = 0;
     this.msg = q.ask;
     if (q.type === 'dictation') this.dictate();
     else Voice.speakAll(q.voice || [q.ask]);
@@ -228,6 +230,7 @@ Scenes.LESSON = {
     this.shake = 0.35;
     this.shakeI = i;
     this.wrongStreak++;
+    this.missN++;
     this.mistakes++;
     if (!this.missed) {
       const q = this.quiz[this.qi];
@@ -338,10 +341,60 @@ Scenes.LESSON = {
     const head = this.slot.label === this.slot.name ? this.slot.name : `${this.slot.label} · ${this.slot.name}`;
     D.text(`${head}${this.slot.sub ? ' (' + this.slot.sub + ')' : ''}`, 860, 52, { size: this.slot.sub.length > 8 ? 26 : 30 });
     if (this.phase === 'intro') this.renderIntro();
-    else if (this.phase === 'play') this.act('render');
+    else if (this.phase === 'play') {
+      this.act('render');
+      this.drawHint();
+    }
     else if (this.phase === 'result') this.renderResult();
     else this.renderBreak();
     D.msgBar(this.msg, 20, 740);
+  },
+
+  /** 같은 문제를 두 번 이상 틀렸을 때 선생님이 해 줄 말 (없으면 null) */
+  hintText() {
+    const kind = this.game.kind;
+    if (kind === 'quiz') {
+      if (this.solved || this.missN < 2) return null;
+      return TeacherHint.quiz(this.quiz[this.qi], this.filled)[this.missN === 2 ? 0 : 1];
+    }
+    if (kind === 'tidy' || kind === 'lunch') {
+      const f = this.foods.find((x) => !x.placed && x.wrong >= 2);
+      return f ? TeacherHint.sort(f, this.cells.find((c) => c.cat === f.cat).label, this.game.unit || (kind === 'tidy' ? '바구니' : '칸')) : null;
+    }
+    if (kind === 'music' || kind === 'drama') {
+      if (this.missN < 2 || this.seqMode === 'clear') return null;
+      if (this.seqMode === 'demo') return '하나씩 천천히 보고, 순서를 말해 봐요';
+      return TeacherHint.seq((kind === 'music' ? BARS : MOVES)[this.rounds[this.ri][this.filled]].name, this.filled + 1);
+    }
+    return null;
+  },
+  /** 선생님 말풍선: 문제는 칠판과 보기 사이, 끌어 놓기·따라 하기는 오른쪽 아래 */
+  drawHint() {
+    const text = this.hintText();
+    if (!text) return;
+    const quiz = this.game.kind === 'quiz';
+    const type = quiz && this.quiz[this.qi].type;
+    const maxW = quiz ? 760 : 268;
+    let size = quiz ? 28 : 24;
+    ctx.font = D.font(size);
+    while (quiz && size > 22 && ctx.measureText(text).width > maxW) ctx.font = D.font(--size);
+    const lines = this.splitLines(text, maxW);
+    const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 44;
+    const h = lines.length * size * 1.3 + 22;
+    const cy = !quiz ? 656 : { spacing: 506, dictation: 353, fold: 366, english: 391 }[type] || 386;
+    const x = quiz ? 640 - w / 2 + 36 : 946;
+    D.emoji('👩‍🏫', x - 48, cy, 70);
+    D.rr(x, cy - h / 2, w, h, 22, '#fff9db', '#f59f00', 4);
+    ctx.fillStyle = '#fff9db';
+    ctx.strokeStyle = '#f59f00';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(x + 3, cy - 10);
+    ctx.lineTo(x - 14, cy);
+    ctx.lineTo(x + 3, cy + 10);
+    ctx.fill();
+    ctx.stroke();
+    lines.forEach((l, i) => D.text(l, x + w / 2, cy + 2 + (i - (lines.length - 1) / 2) * size * 1.3, { size }));
   },
 
   card(x, y, w, h) {
@@ -474,7 +527,7 @@ Scenes.LESSON = {
     } else {
       D.rr(540, 92, 200, 190, 26, '#ffffff', '#2b2d42', 4);
       D.emoji(q.pic, 640, 192, 130);
-      D.text('＿' + q.word.slice(1), 640, 335, { size: 60, ...white });
+      D.text('＿' + q.word.slice(1), 640, 318, { size: 54, ...white });
     }
     const w = 160;
     const gap = 80;
@@ -487,6 +540,12 @@ Scenes.LESSON = {
   /** 여러 줄로 나눠 쓰기 (어절 단위) */
   wrapText(text, cx, cy, maxW, size, color) {
     ctx.font = D.font(size);
+    const lines = this.splitLines(text, maxW);
+    const lh = size * 1.35;
+    lines.forEach((l, i) => D.text(l, cx, cy - ((lines.length - 1) * lh) / 2 + i * lh, { size, color }));
+  },
+  /** 지금 글꼴(ctx.font)로 maxW를 넘지 않게 어절 단위로 나눈 줄 */
+  splitLines(text, maxW) {
     const lines = [];
     let line = '';
     for (const w of text.split(' ')) {
@@ -497,8 +556,7 @@ Scenes.LESSON = {
       } else line = tryLine;
     }
     lines.push(line);
-    const lh = size * 1.35;
-    lines.forEach((l, i) => D.text(l, cx, cy - ((lines.length - 1) * lh) / 2 + i * lh, { size, color }));
+    return lines;
   },
 
   renderSpacing(q) {

@@ -22,19 +22,13 @@ const MAIN_GATE_ZONE = { x: 1900, y: 790, w: 160, h: 32 };
 const HOME_ZONE = { x: 300, y: 1260, w: 80, h: 80 }; // 하교: 101동 현관 앞
 const LEAVE_TIME = 3.8; // 출발 장면: 문에서 나와 걷는 시점이 되기까지 (초)
 const PARENT_AT = { x: 336, y: 1338 }; // 집 앞에서 배웅·마중하는 부모님
+const SCHOOL_TIME = 180; // 등교 제한 시간 (초). 시계는 8시 20분 → 8시 50분
+const HURRY_TIME = 60; // 이만큼 남으면 짝꿍이 재촉한다
 const START = { x: 400, y: 1300 }; // 101동 동쪽 현관 앞 마당 (카메라와 아이 사이에 건물이 없도록)
-
-// 놀이기구: 자리(가운데), 앞에 닿으면 타는 범위, 내리는 곳, 타는 시간(초)
-const RIDES = {
-  slide: { x: 150, y: 1612, zone: { x: 206, y: 1594, w: 30, h: 36 }, exit: { x: 66, y: 1612 }, off: { x: 262, y: 1612 }, time: 3.9 },
-  swing: { x: 275, y: 1505, zone: { x: 225, y: 1522, w: 100, h: 26 }, exit: { x: 275, y: 1566 }, time: 6 },
-  seesaw: { x: 280, y: 1694, zone: { x: 226, y: 1666, w: 108, h: 54 }, exit: { x: 280, y: 1648 }, time: 6 },
-};
-const PLAYGROUND = { x: 30, y: 1470, w: 320, h: 255 };
-const SIT_H = 0.83; // 앉은 아이의 발바닥 기준점에서 엉덩이 아래까지 (단위)
 
 Scenes.COMMUTE = {
   ...Walk3D,
+  ...Playground,
   pausable: true,
 
   enter(arg = {}) {
@@ -54,10 +48,7 @@ Scenes.COMMUTE = {
     this.roadCd = 0;
     this.joy = null; // { id, dx, dy }
     this.camDrag = null; // { id, x, sx, sy, moved }
-    this.ride = null; // 타는 중인 놀이기구 { id, t, free }
-    this.rideLock = null; // 방금 내린 놀이기구 (조금 떨어지면 다시 탈 수 있다)
-    this.rideK = 0; // 타는 동안 카메라를 가까이 (0~1)
-    this.rideHi = false; // 놀이터에 들어왔다고 말했는지
+    this.initRides();
     this.yaw = 0; // 0 = 북쪽을 바라봄
     if (this.home) this.placeAtGate('side');
     else {
@@ -89,7 +80,7 @@ Scenes.COMMUTE = {
     this.trees = [
       [700, 330], [820, 300], [700, 470], [760, 720], [900, 320], [860, 580], [1200, 330], [1350, 300],
       [1330, 450], [1180, 740], [1380, 740], [1160, 450], [80, 320], [100, 690], [620, 250], [380, 690],
-      [620, 1320], [850, 1260], [1070, 1420], [1560, 1420], [1650, 1330], [2300, 1350], [2240, 1470],
+      [620, 1320], [850, 1260], [1070, 1420], [2300, 1350], [2240, 1470],
       [40, 1750], [1480, 1200], [2320, 1150],
       // 산책길 가로수
       [480, 1740], [620, 1730], [770, 1740], [860, 1500], [860, 1380], [1070, 1560], [1060, 1700], [1070, 1290],
@@ -99,12 +90,10 @@ Scenes.COMMUTE = {
       ...this.fences,
       ...this.trees.map(([x, y]) => ({ x: x - 16, y: y - 10, w: 32, h: 20 })),
       { x: 1516, y: 136, w: 828, h: 668 }, // 학교 안쪽 (문으로 도착하면 끝나므로 막아 둠)
-      // 집 앞 화단·자전거, 놀이터 기구
+      // 집 앞 화단·자전거
       { x: 302, y: 1356, w: 26, h: 84 },
       { x: 506, y: 1286, w: 28, h: 96 },
-      { x: 102, y: 1597, w: 104, h: 30 },
-      { x: 225, y: 1490, w: 100, h: 30 },
-      { x: 230, y: 1686, w: 100, h: 16 },
+      ...this.rideWalls(),
     ];
     this.crosswalks = [
       { id: 'A', x: 900, y: 860, w: 160, h: 140, offset: 0, wait: 'hold', violations: 0, cd: 0, hintT: 0, sayT: 0, say: '', whistleT: 0 },
@@ -130,6 +119,9 @@ Scenes.COMMUTE = {
     this.routeTrail = [[400, 1330], [400, 1640], [960, 1640], [960, 1090]];
     if (this.home) for (const r of [this.routeShared, this.routeA, this.routeB, this.routeTrail]) r.reverse();
     this.helloT = 0; // 아이가 인사하는 말풍선
+    this.helloText = LINES.hello;
+    this.clock = 0; // 등교에 쓴 시간 (초)
+    this.hurried = false;
 
     this.build3D();
     this.tipT = 4;
@@ -182,7 +174,8 @@ Scenes.COMMUTE = {
     let k = U.clamp((Math.hypot(this.player.x - START.x, this.player.y - START.y) - 130) / 260, 0, 1);
     k = k * k * (3 - 2 * k);
     const r = this.rideK;
-    return { dist: U.lerp(U.lerp(9, CAM_DIST, k), 11, r), height: U.lerp(U.lerp(4.4, CAM_HEIGHT, k), 6, r), look: U.lerp(U.lerp(2.9, 2.2, k), 2.5, r) };
+    const up = this.rideUp;
+    return { dist: U.lerp(U.lerp(9, CAM_DIST, k), 11, r), height: U.lerp(U.lerp(4.4, CAM_HEIGHT, k), 6 + up, r), look: U.lerp(U.lerp(2.9, 2.2, k), 2.5 + up * 0.8, r) };
   },
   /** 누르면 출발 장면을 건너뛴다. 조이스틱을 민 손가락은 그대로 이어져 바로 걷는다 */
   onDown(p) {
@@ -192,130 +185,6 @@ Scenes.COMMUTE = {
       this.endRide(true);
     }
     if (!G.guide) Walk3D.onDown.call(this, p);
-  },
-
-  // ───────── 놀이터 ─────────
-  /** 놀이기구 앞에 닿으면 저절로 탄다 */
-  checkRides() {
-    const box = footBox(this.player.x, this.player.y);
-    if (!this.rideHi && U.overlap(box, PLAYGROUND)) {
-      this.rideHi = true;
-      this.speakBuddy(LINES.ride.invite, true);
-    }
-    if (this.rideLock) {
-      const z = RIDES[this.rideLock].zone;
-      if (!U.overlap(box, { x: z.x - 14, y: z.y - 14, w: z.w + 28, h: z.h + 28 })) this.rideLock = null;
-    }
-    for (const id in RIDES) {
-      if (id === this.rideLock || !U.overlap(box, RIDES[id].zone)) continue;
-      this.mode = 'ride';
-      this.ride = { id, t: 0, free: false, said: false, from: { x: this.player.x, y: this.player.y } };
-      this.camDrag = null;
-      return;
-    }
-  },
-  updateRide(dt) {
-    const r = this.ride;
-    r.t += dt;
-    // 타러 올 때 밀던 조이스틱은 그대로 둬도 된다. 한 번 놓은 뒤 다시 밀면 내린다
-    if (!this.stick()) r.free = true;
-    else if (r.free && r.t > 0.5) {
-      this.endRide(true);
-      return;
-    }
-    if (!r.said && r.t > (r.id === 'slide' ? 2.6 : 0.5)) {
-      r.said = true;
-      this.speakBuddy(LINES.ride[r.id], true);
-      Sfx.good();
-    }
-    if (r.t >= RIDES[r.id].time) this.endRide(false);
-  },
-  /** early: 타다가 내림 (미끄럼틀은 아직 올라가는 중이면 계단 앞으로) */
-  endRide(early) {
-    const { id, t } = this.ride;
-    const R = RIDES[id];
-    const to = early && id === 'slide' && t < 2.5 ? R.off : R.exit;
-    Object.assign(this.player, { x: to.x, y: to.y, moving: false });
-    this.ride = null;
-    this.rideLock = id;
-    this.mode = 'walk';
-    this.avatar.root.rotation.x = 0;
-    this.player.face = this.avatar.root.rotation.y;
-    this.buddy = { x: to.x + 46, y: to.y + 20 };
-  },
-  /** 타는 모습: 아이(와 짝꿍)의 자리·자세를 놀이기구에 맞춘다. 평면 위치도 함께 옮겨 카메라가 따라간다 */
-  poseRide(dt) {
-    const r = this.ride;
-    const R = RIDES[r.id];
-    const av = this.avatar.root;
-    const pu = this.puppy.root;
-    const cx = R.x / U3;
-    const cz = R.y / U3;
-    const ease = (a, b) => {
-      const k = U.clamp((r.t - a) / (b - a), 0, 1);
-      return k * k * (3 - 2 * k);
-    };
-    const sit = (legs, arms) => {
-      for (const l of this.avatar.legs) l.rotation.x = legs;
-      for (const a of this.avatar.arms) a.rotation.x = arms;
-    };
-    if (r.id === 'slide') {
-      // 계단은 동쪽(길 쪽), 내려오는 곳은 서쪽. u: 미끄럼틀 기준 앞(-X) 방향 거리
-      let u;
-      let h = 0;
-      const climb = U.clamp((r.t - 0.3) / 1.5, 0, 1);
-      const slideK = U.clamp((r.t - 2.5) / 0.9, 0, 1);
-      if (r.t < 1.8) {
-        const k0 = ease(0, 0.3);
-        u = U.lerp(cx - r.from.x / U3, -3.3, k0) + climb * 1.25;
-        h = climb * 2.08;
-        av.position.z = U.lerp(r.from.y / U3, cz, k0);
-        this.avatar.update(dt, true);
-      } else if (r.t < 2.5) {
-        u = U.lerp(-2.05, -0.75, ease(1.8, 2.3));
-        const down = ease(2.1, 2.45);
-        h = 2.08 - SIT_H * down;
-        this.avatar.update(dt, r.t < 2.1);
-        if (down > 0) sit(-1.45 * down, -0.6 * down);
-      } else {
-        const k = slideK * slideK;
-        u = -0.75 + k * 3.25;
-        h = U.lerp(2.15, 0.27, U.clamp((u + 0.6) / 3, 0, 1)) - SIT_H;
-        const up = ease(3.45, 3.8); // 다 내려와 일어선다
-        h = U.lerp(h, 0, up);
-        u += up * 1.7;
-        sit(-1.05 * (1 - up), -2.6 * (1 - up)); // 두 팔 번쩍
-      }
-      av.position.x = cx - u;
-      av.position.y = h;
-      av.rotation.set(0, -Math.PI / 2, 0);
-    } else if (r.id === 'swing') {
-      const amp = 0.72 * ease(0.2, 2.6) * (1 - ease(R.time - 1.3, R.time - 0.1));
-      const swing = (i, seat, len, phase) => {
-        const a = Math.sin(r.t * 2.9 + phase) * amp;
-        this.swing.seats[i].rotation.x = a;
-        const [sx, sy] = [this.swing.seats[i].position.x, this.swing.seats[i].position.y];
-        seat.position.set(cx + sx, sy - Math.cos(a) * len, cz - Math.sin(a) * len);
-        seat.rotation.set(a, 0, 0);
-        return a;
-      };
-      const a = swing(1, av, 3.14 + SIT_H, 0);
-      sit(-1.35 - a * 0.5, -2.75);
-      swing(0, pu, 3.14, 0.5);
-    } else {
-      const a = Math.sin(r.t * 3.1 + Math.PI / 2) * 0.24;
-      this.seesaw.plank.rotation.z = a;
-      const at = (obj, x, drop, rot) => {
-        obj.position.set(cx + Math.cos(a) * x, 1.05 + Math.sin(a) * x + 0.07 - drop, cz);
-        obj.rotation.set(0, rot, 0);
-      };
-      at(av, 2, SIT_H, -Math.PI / 2);
-      at(pu, -2, 0, Math.PI / 2);
-      sit(-1.3, -1.15);
-    }
-    this.player.x = av.position.x * U3;
-    this.player.y = av.position.z * U3;
-    if (r.id !== 'slide') this.buddy = { x: pu.position.x * U3, y: pu.position.z * U3 };
   },
 
   /** 하교: 고른 문 앞에 남쪽(집 쪽)을 보고 선다 */
@@ -340,15 +209,17 @@ Scenes.COMMUTE = {
     const N = window.NEIGHBORHOOD;
     const weather = Day.weather(G.save.day);
     const scene = new THREE.Scene();
-    const sky = { sunny: '#a5d8ff', cloudy: '#ced4da', rain: '#9fb3c8' }[weather];
+    const sky = Day.weatherInfo(G.save.day).sky;
+    const snow = weather === 'snow';
     scene.background = new THREE.Color(sky);
     scene.fog = new THREE.Fog(sky, 60, 140);
     this.sun = World3D.addLights(scene, { sun: [20, 40, 18], shadowSize: 34, intensity: weather === 'sunny' ? 1.7 : 1.1 });
     this.sunOffset = new THREE.Vector3(20, 40, 18);
 
     const M = (c) => World3D.mat(c);
+    const SNOWY = { '#b5d99c': '#f4f8fb', '#ece4d4': '#eef2f5', '#c5e1a5': '#f8fbfd', '#a7d68a': '#f8fbfd', '#ffd6a5': '#f3ead9', '#ffe0b5': '#f6efe2', '#f3d9b1': '#f6efe2' };
     const flat = (x, y, w, h, color, lift = 0.01) => {
-      const m = World3D.mesh(new THREE.PlaneGeometry(w / U3, h / U3), M(color), { cast: false, receive: true });
+      const m = World3D.mesh(new THREE.PlaneGeometry(w / U3, h / U3), M((snow && SNOWY[color]) || color), { cast: false, receive: true });
       m.rotation.x = -Math.PI / 2;
       m.position.copy(w3(x + w / 2, y + h / 2, lift));
       scene.add(m);
@@ -393,21 +264,7 @@ Scenes.COMMUTE = {
       scene.add(obj);
       return obj;
     };
-    // 놀이터 (산책길로 내려가면 오른쪽)
-    flat(PLAYGROUND.x, PLAYGROUND.y, PLAYGROUND.w, PLAYGROUND.h, '#ffd6a5', 0.034);
-    put(buildSlide(), RIDES.slide.x, RIDES.slide.y, Math.PI);
-    this.swing = buildSwing();
-    put(this.swing.root, RIDES.swing.x, RIDES.swing.y);
-    this.seesaw = buildSeesaw();
-    put(this.seesaw.root, RIDES.seesaw.x, RIDES.seesaw.y);
-    // 타는 곳 표시: 놀이기구 앞 바닥의 노란 동그라미
-    for (const [x, y] of [[226, 1612], [275, 1540], [345, 1694]]) {
-      const dot = World3D.mesh(new THREE.CircleGeometry(0.75, 20), World3D.basic('#ffd43b'), { cast: false });
-      dot.rotation.x = -Math.PI / 2;
-      dot.position.copy(w3(x, y, 0.05));
-      scene.add(dot);
-    }
-    label('놀이터', 120, 1500, 4.8, 7, { size: 64, color: '#7f5539' });
+    this.buildPlaygrounds({ scene, flat, label, weather });
     // 집 앞: 화단·우편함·자전거
     put(buildFlowerBed(1.1, 2), 316, 1377);
     put(buildFlowerBed(1.3, 4.6), 520, 1334);
@@ -538,12 +395,13 @@ Scenes.COMMUTE = {
     }
     // 나무
     for (const [x, y] of this.trees) {
-      const t = buildTree(0.9 + ((x * 7 + y) % 5) * 0.08);
+      const t = buildTree(0.9 + ((x * 7 + y) % 5) * 0.08, snow);
       t.position.copy(w3(x, y));
       scene.add(t);
     }
     // 공원 친구 (그림 카드)
     for (const f of this.friends) {
+      if (f.kid) continue;
       f.sprite = World3D.emojiSprite(f.icon, 3);
       f.sprite.position.copy(w3(f.x, f.y, 1.8));
       scene.add(f.sprite);
@@ -569,9 +427,18 @@ Scenes.COMMUTE = {
     // 집 앞의 부모님 (등교 배웅, 하교 마중)
     this.parent = buildParent();
     put(this.parent.root, PARENT_AT.x, PARENT_AT.y, Math.PI / 2);
-    // 비
+    // 비와 눈
     this.rain = null;
+    this.umbrella = null;
+    if (snow) {
+      put(buildSnowman(), 338, 1452, 0.9);
+      put(buildSnowman(), 1520, 1722, 0.4);
+      put(buildSnowman(), 1160, 480, 0.2);
+    }
     if (weather === 'rain') {
+      // 가방에 챙긴 우산을 쓴다
+      this.umbrella = holdUmbrella(this.avatar, Wardrobe.item('bag', G.save.avatar.look.bag).color, true);
+      holdUmbrella(this.parent, '#4c6ef5', false);
       for (const [x, y, r] of [[440, 1350, 1.3], [366, 1212, 0.9], [420, 1440, 1.1]]) {
         const puddle = World3D.mesh(new THREE.CircleGeometry(r, 24), World3D.basic('#8ec5e8', { transparent: true, opacity: 0.75 }), { cast: false });
         puddle.rotation.x = -Math.PI / 2;
@@ -579,7 +446,9 @@ Scenes.COMMUTE = {
         puddle.position.copy(w3(x, y, 0.05));
         scene.add(puddle);
       }
-      const n = 500;
+    }
+    if (this.umbrella || snow) {
+      const n = snow ? 700 : 500;
       const pos = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) {
         pos[i * 3] = U.rand(-25, 25);
@@ -588,7 +457,7 @@ Scenes.COMMUTE = {
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      this.rain = new THREE.Points(geo, new THREE.PointsMaterial({ color: '#e7f5ff', size: 0.18, transparent: true, opacity: 0.8 }));
+      this.rain = new THREE.Points(geo, new THREE.PointsMaterial({ color: snow ? '#ffffff' : '#e7f5ff', size: snow ? 0.34 : 0.18, map: snow ? World3D.dotTexture() : null, depthWrite: false, transparent: true, opacity: 0.8 }));
       scene.add(this.rain);
     }
     this.carGroup = new THREE.Group();
@@ -662,11 +531,13 @@ Scenes.COMMUTE = {
 
     this.player.moving = false;
     if (this.mode === 'leave') this.updateLeave(dt);
+    this.updateClock(dt);
     if (this.mode === 'ride') this.updateRide(dt);
     else if (this.mode === 'walk') {
       this.walkStep(dt);
       if (this.mode === 'walk') this.checkRides();
     }
+    if (!this.ride) this.rideUp = U.lerp(this.rideUp, 0, Math.min(1, dt * 3));
     this.rideK = U.lerp(this.rideK, this.ride ? 1 : 0, Math.min(1, dt * 3));
     if (this.mode === 'done') {
       this.doneT -= dt;
@@ -696,6 +567,23 @@ Scenes.COMMUTE = {
 
 
 
+
+  /** 등교 시간: 걷거나 노는 동안 흐른다. 다 되면 조금 늦게 학교로 간다 (벌칙은 없다) */
+  updateClock(dt) {
+    if (this.home || (this.mode !== 'walk' && this.mode !== 'ride')) return;
+    this.clock += dt;
+    const left = SCHOOL_TIME - this.clock;
+    if (!this.hurried && left <= HURRY_TIME) {
+      this.hurried = true;
+      this.speakBuddy(LINES.clock.hurry, true);
+    }
+    if (left > 0) return;
+    if (this.ride) this.endRide(true);
+    this.route = 'main';
+    this.finish(LINES.clock.late);
+    G.dayLog.onTime = false;
+    this.doneT = 3.6;
+  },
 
   isBlocked(nb) {
     if (nb.x < 0 || nb.y < 0 || nb.x + nb.w > CW || nb.y + nb.h > CH) return true;
@@ -746,17 +634,17 @@ Scenes.COMMUTE = {
       Voice.speak('주차장 차 조심! 왼쪽, 오른쪽을 살펴요');
     } else if (U.overlap(box, MAIN_GATE_ZONE)) {
       this.route = 'main';
-      this.finish(`${window.NEIGHBORHOOD.mainGate} 도착!`);
+      this.finish(LINES.clock.onTime);
     }
   },
 
   /** reply: 이어서 부모님이 하는 말 (하교) */
   finish(text, reply) {
     this.mode = 'done';
-    this.doneT = reply ? 4.2 : 1.6;
+    this.doneT = reply ? 4.2 : 2.4;
     this.joy = null;
     Input.keys.clear();
-    if (!this.home) G.dayLog.route = this.route;
+    if (!this.home) Object.assign(G.dayLog, { route: this.route, onTime: true });
     this.speakBuddy(text, !reply);
     if (reply) {
       this.buddySay.t = 2.2;
@@ -871,9 +759,13 @@ Scenes.COMMUTE = {
       const d = Math.hypot(cam.x - s.obj.position.x, cam.z - s.obj.position.z);
       s.obj.scale.setScalar(s.scale * U.clamp((d - 5) / 2.5, 0.001, 1));
     }
-    this.swing.seats.forEach((s, i) => { s.rotation.x = Math.sin(this.t * 1.6 + i * 1.3) * 0.12; });
-    this.seesaw.plank.rotation.z = 0.2;
+    this.animatePlaygrounds(dt);
     if (this.ride) this.poseRide(dt);
+    if (this.umbrella) {
+      this.umbrella.visible = !this.ride && (this.mode !== 'leave' || this.leaveT > 1.3);
+      if (this.umbrella.visible) this.avatar.arms[1].rotation.x = -1.35;
+      pr.arms[1].rotation.x = -1.35;
+    }
     for (const cw of this.crosswalks) {
       const green = this.isGreen(cw);
       const blinkOff = green && this.phase(cw) > SIGNAL_CYCLE - 1.5 && Math.sin(this.t * 18) < 0;
@@ -883,12 +775,12 @@ Scenes.COMMUTE = {
       if (flag) flag.rotation.z = cw.whistleT > 0 ? Math.sin(this.t * 20) * 0.6 : 0;
       cw.teacher.update(dt, false);
     }
-    for (const f of this.friends) f.sprite.position.y = 1.8 + Math.abs(Math.sin(this.t * 2 + f.x)) * (f.sayT > 0 ? 0.8 : 0.25);
+    for (const f of this.friends) if (!f.kid) f.sprite.position.y = 1.8 + Math.abs(Math.sin(this.t * 2 + f.x)) * (f.sayT > 0 ? 0.8 : 0.25);
     this.fountainJet.scale.y = 1 + Math.sin(this.t * 6) * 0.15;
     if (this.rain) {
       const pos = this.rain.geometry.attributes.position;
       for (let i = 0; i < pos.count; i++) {
-        let y = pos.getY(i) - dt * 22;
+        let y = pos.getY(i) - dt * (this.umbrella ? 22 : 2.6);
         if (y < 0) y += 20;
         pos.setY(i, y);
       }
@@ -908,8 +800,9 @@ Scenes.COMMUTE = {
     if (f.hello) {
       f.sayT = 4;
       this.helloT = 2;
+      this.helloText = f.kid ? LINES.hi : LINES.hello;
       this.buddySay = null; // 인사 말풍선과 겹치지 않게
-      Voice.speakAll([LINES.hello, f.text]);
+      Voice.speakAll([this.helloText, f.text]);
     } else Voice.speak(f.text);
   },
 
@@ -924,23 +817,24 @@ Scenes.COMMUTE = {
     }
     for (const f of this.friends) {
       if (f.sayT <= 0 || (f.hello && this.helloT > 0)) continue; // 이웃은 아이가 인사한 다음 대답한다
-      const sp = this.hudOf(f.x, f.y, 3.8);
+      const sp = this.hudOf(f.x, f.y, f.kid ? 3.1 + f.h : 3.8);
       if (sp) D.bubble(sp.x, sp.y, f.text, { size: 28, minX: 10, maxX: 1270 });
     }
     const me = this.hudOf(this.player.x, this.player.y, 0);
     if (me) D.text(G.save.avatar.name, me.x, me.y + 22, { size: 24, color: '#ffffff', outline: '#2b2d42' });
     if (this.helloT > 0) {
       const sp = this.hudOf(this.player.x, this.player.y, 3.4);
-      if (sp) D.bubble(sp.x, sp.y, LINES.hello, { size: 30, minX: 10, maxX: 1270 });
+      if (sp) D.bubble(sp.x, sp.y, this.helloText, { size: 30, minX: 10, maxX: 1270 });
     }
     if (this.buddySay) {
-      const sp = this.hudOf(this.buddy.x, this.buddy.y, this.ride && this.ride.id !== 'slide' ? 4 : 2);
+      const sp = this.hudOf(this.buddy.x, this.buddy.y, this.ride && this.ride.puppyOn ? 4 : 2);
       // 아이 머리를 가리지 않게 짝꿍이 있는 쪽으로 비켜 그린다
       const left = sp && me && sp.x <= me.x;
       if (sp && me) D.bubble(left ? Math.min(sp.x, me.x - 90) : Math.max(sp.x, me.x + 90), sp.y, this.buddySay.text, { size: 30, minX: left ? 10 : me.x + 60, maxX: left ? me.x - 60 : 1270 });
     }
     this.drawHomeTalk();
     this.drawSignalPanel();
+    if (!this.home && this.mode !== 'leave') this.drawClock();
     if (this.mode === 'walk') {
       this.drawJoystick();
       if (this.dragTipT > 0) D.text('화면을 끌면 둘러봐요 ↔', 1000, 680, { size: 26, color: '#ffffff', outline: '#2b2d42' });
@@ -988,6 +882,18 @@ Scenes.COMMUTE = {
     }
   },
 
+  /** 등교 시계: 8시 20분에서 8시 50분까지 */
+  drawClock() {
+    const k = U.clamp(this.clock / SCHOOL_TIME, 0, 1);
+    const hurry = SCHOOL_TIME - this.clock <= HURRY_TIME;
+    const color = hurry ? '#e63946' : '#2b9348';
+    D.rr(876, 12, 284, 96, 24, 'rgba(255,255,255,0.95)', hurry && Math.sin(this.t * 6) > 0 ? '#ff6b6b' : '#2b2d42', hurry ? 6 : 3);
+    D.text(`⏰ 8시 ${20 + Math.floor(k * 30)}분`, 1018, 44, { size: 34, color: hurry ? '#e63946' : '#2b2d42' });
+    D.rr(896, 74, 210, 18, 9, '#e9ecef');
+    D.rr(896, 74, Math.max(18, 210 * (1 - k)), 18, 9, color);
+    D.emoji('🏫', 1132, 82, 30);
+  },
+
   /** 가까운 횡단보도의 신호를 화면 위쪽에 크게 보여 준다. */
   drawSignalPanel() {
     const p = this.player;
@@ -1025,7 +931,7 @@ Scenes.COMMUTE = {
           if (this.look[s.key]) return;
           this.look[s.key] = true;
           Sfx.tap();
-          if (this.look.left && this.look.right) this.finish('좋아요! 안전하게 도착!');
+          if (this.look.left && this.look.right) this.finish(LINES.clock.onTime);
         },
       });
     }

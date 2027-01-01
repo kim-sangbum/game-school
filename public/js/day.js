@@ -10,10 +10,12 @@ const Day = {
   // day % 5 → 요일 (1=월 … 4=목, 0=금)
   WEEK: ['금', '월', '화', '수', '목'],
   WEATHER: {
-    sunny: { icon: '☀️', name: '맑음' },
-    cloudy: { icon: '☁️', name: '흐림' },
-    rain: { icon: '🌧️', name: '비' },
+    sunny: { icon: '☀️', name: '맑음', sky: '#a5d8ff' },
+    cloudy: { icon: '☁️', name: '흐림', sky: '#ced4da' },
+    rain: { icon: '🌧️', name: '비', sky: '#9fb3c8' },
+    snow: { icon: '❄️', name: '눈', sky: '#dbe7f0' },
   },
+  SNOW_DAYS: [6, 10, 14, 22], // 이른 봄에 눈 오는 날 (자유 등교에서는 5일마다)
   // 요일별 수학 단원과 3·4교시 (금요일은 시청각실 특별 수업)
   TIMETABLE: {
     1: { math: '계산', group: '즐거운 생활', subject: '음악' },
@@ -73,6 +75,7 @@ const Day = {
     return this.WEEK[day % 5] + '요일';
   },
   weather(day) {
+    if (day > this.TERM ? day % 5 === 0 : this.SNOW_DAYS.includes(day)) return 'snow';
     const m = day % 4;
     if (m === 3) return 'rain';
     if (m === 1) return 'cloudy';
@@ -123,7 +126,7 @@ const Day = {
     const slots = [
       first,
       second,
-      { id: 'recess', label: '중간놀이', name: '중간놀이', short: '중간놀이', place: this.weather(day) === 'rain' ? 'gym' : 'playground', ...this.RECESS[(day - 1) % this.RECESS.length] },
+      { id: 'recess', label: '중간놀이', name: '중간놀이', short: '중간놀이', place: ['rain', 'snow'].includes(this.weather(day)) ? 'gym' : 'playground', ...this.RECESS[(day - 1) % this.RECESS.length] },
       third,
       { id: 'lunch', label: '점심', name: '급식', sub: '', short: '급식', place: 'cafeteria', game: 'lunch' },
       { id: 'closing', label: '종례', name: '알림장 쓰기', sub: '', short: '종례', place: 'class', game: 'homework' },
@@ -153,6 +156,9 @@ const Day = {
   /** 종례에서 우산도 챙기라고 알려 주는 날 */
   rainTomorrow(day) {
     return day !== this.TERM && this.weather(day + 1) === 'rain';
+  },
+  snowTomorrow(day) {
+    return day !== this.TERM && this.weather(day + 1) === 'snow';
   },
   /** 아침에 챙길 것: 기본 3개 + 비 오는 날 우산 + 어제 적어 온 준비물 */
   neededItems(day) {

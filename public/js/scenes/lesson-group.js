@@ -22,6 +22,7 @@ const LessonGroup = {
   },
   beginRound() {
     this.wrongStreak = 0;
+    this.missN = 0;
     this.lit = null;
     this.startDemo(LINES.ask[this.slot.game]);
   },
@@ -78,6 +79,7 @@ const LessonGroup = {
       this.shake = 0.35;
       this.shakeI = i;
       this.wrongStreak++;
+      this.missN++;
       this.mistakes++;
       Sfx.bad();
       this.startDemo(LINES.wrongSeq);

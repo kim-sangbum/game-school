@@ -44,11 +44,11 @@ function buildBuilding({ w, d, h, base = '#f8f9fa', windows = '#a5d8ff', roof = 
   return m;
 }
 
-function buildTree(scale = 1) {
+function buildTree(scale = 1, snow = false) {
   const g = new THREE.Group();
   g.add(World3D.mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.6, 7), World3D.mat('#8d5524'), { y: 0.8 }));
   const c1 = World3D.mesh(new THREE.IcosahedronGeometry(1.4, 0), World3D.mat('#51cf66'), { y: 2.6 });
-  const c2 = World3D.mesh(new THREE.IcosahedronGeometry(0.9, 0), World3D.mat('#8ce99a'), { x: 0.5, y: 3.4, z: 0.3 });
+  const c2 = World3D.mesh(new THREE.IcosahedronGeometry(0.9, 0), World3D.mat(snow ? '#ffffff' : '#8ce99a'), { x: 0.5, y: 3.4, z: 0.3 });
   g.add(c1, c2);
   g.scale.setScalar(scale);
   return g;
@@ -166,69 +166,6 @@ function buildBicycle() {
   g.add(World3D.mesh(new THREE.BoxGeometry(0.8, 0.08, 0.08), World3D.mat('#343a40'), { y: 1.36, z: 0.4, cast: false }));
   g.add(World3D.mesh(new THREE.BoxGeometry(0.42, 0.32, 0.32), World3D.mat('#ffe066'), { y: 1.15, z: 0.68 }));
   return g;
-}
-
-/**
- * 놀이기구: 미끄럼틀·그네·시소 (commute.js에서 아이가 탄다. 타는 자리 값은 거기 RIDES와 맞춘다).
- * 미끄럼틀은 -X쪽 계단으로 올라가 +X쪽으로 내려온다. 그네 seats와 시소 plank는 흔들리는 부분
- */
-function buildSlide() {
-  const g = new THREE.Group();
-  for (const x of [-1.9, -0.7]) for (const z of [-0.6, 0.6]) g.add(World3D.mesh(new THREE.CylinderGeometry(0.09, 0.09, 5.2, 8), World3D.mat('#4dabf7'), { x, y: 2.6, z }));
-  g.add(World3D.mesh(new THREE.BoxGeometry(1.4, 0.15, 1.4), World3D.mat('#ffd43b'), { x: -1.3, y: 2 }));
-  const roof = World3D.mesh(new THREE.ConeGeometry(1.25, 0.9, 4), World3D.mat('#ff6b6b'), { x: -1.3, y: 5.6 });
-  roof.rotation.y = Math.PI / 4;
-  g.add(roof);
-  // 계단: 디딤판 4개와 손잡이
-  for (let i = 0; i < 4; i++) g.add(World3D.mesh(new THREE.BoxGeometry(0.34, 0.12, 1.05), World3D.mat('#ff922b'), { x: -3 + i * 0.27, y: 0.4 + i * 0.42, cast: false }));
-  for (const z of [-0.58, 0.58]) {
-    const rail = World3D.mesh(new THREE.BoxGeometry(0.12, 2.5, 0.1), World3D.mat('#4dabf7'), { x: -2.5, y: 1.1, z });
-    rail.rotation.z = -0.57;
-    g.add(rail);
-  }
-  const slope = Math.atan2(1.8, 3);
-  for (const [w, h, z, color] of [[1.1, 0.12, 0, '#ff6b6b'], [0.12, 0.4, -0.55, '#fa5252'], [0.12, 0.4, 0.55, '#fa5252']]) {
-    const m = World3D.mesh(new THREE.BoxGeometry(3.5, h, w), World3D.mat(color), { x: 0.9, y: 1.15 + (h > 0.2 ? 0.14 : 0), z });
-    m.rotation.z = -slope;
-    g.add(m);
-  }
-  return g;
-}
-function buildSwing() {
-  const g = new THREE.Group();
-  for (const x of [-2.2, 2.2]) {
-    for (const s of [-1, 1]) {
-      const leg = World3D.mesh(new THREE.CylinderGeometry(0.1, 0.1, 4.3, 8), World3D.mat('#20c997'), { x, y: 2.05, z: 0.65 * s });
-      leg.rotation.x = -0.31 * s;
-      g.add(leg);
-    }
-  }
-  const bar = World3D.mesh(new THREE.CylinderGeometry(0.1, 0.1, 4.6, 8), World3D.mat('#20c997'), { y: 4.1 });
-  bar.rotation.z = Math.PI / 2;
-  g.add(bar);
-  const seats = [-1, 1].map((s) => {
-    const seat = new THREE.Group();
-    seat.position.set(s, 4.1, 0);
-    for (const x of [-0.45, 0.45]) seat.add(World3D.mesh(new THREE.CylinderGeometry(0.03, 0.03, 3.2, 5), World3D.mat('#495057'), { x, y: -1.6, cast: false }));
-    seat.add(World3D.mesh(new THREE.BoxGeometry(1, 0.12, 0.5), World3D.mat(s < 0 ? '#ff8787' : '#ffd43b'), { y: -3.2 }));
-    g.add(seat);
-    return seat;
-  });
-  return { root: g, seats };
-}
-function buildSeesaw() {
-  const g = new THREE.Group();
-  g.add(World3D.mesh(new THREE.CylinderGeometry(0.1, 0.5, 1, 4), World3D.mat('#4dabf7'), { y: 0.5 }));
-  const plank = new THREE.Group();
-  plank.position.y = 1.05;
-  plank.add(World3D.mesh(new THREE.BoxGeometry(5, 0.14, 0.7), World3D.mat('#ff922b')));
-  for (const s of [-1, 1]) {
-    plank.add(World3D.mesh(new THREE.BoxGeometry(0.08, 0.5, 0.08), World3D.mat('#495057'), { x: 1.4 * s, y: 0.3, cast: false }));
-    plank.add(World3D.mesh(new THREE.BoxGeometry(0.08, 0.08, 0.6), World3D.mat('#495057'), { x: 1.4 * s, y: 0.55, cast: false }));
-  }
-  plank.rotation.z = 0.2;
-  g.add(plank);
-  return { root: g, plank };
 }
 
 /**

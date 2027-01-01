@@ -16,7 +16,9 @@ Scenes.HOMEWORK_NOTE = {
     this.t = 0;
     this.index = arg.index;
     this.hw = Day.homework(G.save.day);
-    this.rain = Day.rainTomorrow(G.save.day);
+    const d = G.save.day;
+    // 내일 날씨에 맞춰 챙길 것 (비·눈이 아니면 null)
+    this.tip = Day.rainTomorrow(d) ? { text: '내일은 비! ☂️ 우산도 챙겨요', say: LINES.hwRain } : Day.snowTomorrow(d) ? { text: '내일은 눈! ❄️ 따뜻하게 입어요', say: LINES.hwSnow } : null;
     this.filled = 0;
     this.wrongStreak = 0;
     this.doneT = 0;
@@ -94,10 +96,10 @@ Scenes.HOMEWORK_NOTE = {
       if (done) D.text(w, x + slotW / 2, 297, { size: slotW > 220 ? 38 : 32, color: '#2b2d42' });
       else D.text(i === this.filled ? '?' : '', x + slotW / 2, 297, { size: 36, color: '#adb5bd' });
     });
-    drawItemIcon(this.hw.item, this.rain ? 330 : 640, 400, 44);
-    if (this.rain) {
+    drawItemIcon(this.hw.item, this.tip ? 330 : 640, 400, 44);
+    if (this.tip) {
       D.rr(390, 374, 640, 52, 26, '#d0ebff');
-      D.text('내일은 비! ☂️ 우산도 챙겨요', 710, 401, { size: 32, color: '#1864ab' });
+      D.text(this.tip.text, 710, 401, { size: 32, color: '#1864ab' });
     }
     // 낱말 카드
     const nextIdx = this.filled;
@@ -151,8 +153,8 @@ Scenes.HOMEWORK_NOTE = {
       if (this.filled >= this.hw.words.length) {
         addStar(640, 300);
         this.msg = '알림장을 다 썼어요! 최고!';
-        Voice.speakAll(this.rain ? [LINES.hwGood, LINES.hwRain] : [this.hw.sentence, LINES.hwGood]);
-        this.doneT = this.rain ? 4.4 : 2.2; // 우산 안내를 끝까지 듣게
+        Voice.speakAll(this.tip ? [LINES.hwGood, this.tip.say] : [this.hw.sentence, LINES.hwGood]);
+        this.doneT = this.tip ? 4.4 : 2.2; // 우산 안내를 끝까지 듣게
       }
     } else {
       c.shake = 0.35;
@@ -187,6 +189,7 @@ Scenes.GAME_OVER = {
     if (log.bonus) return '추천 코디를 멋지게 입었어요!';
     if (log.crossings >= 2) return '신호를 잘 지켜 건넜어요!';
     if (log.route === 'side') return '좌우를 잘 살폈어요!';
+    if (log.onTime) return '학교에 늦지 않게 갔어요!';
     return '준비물을 잘 챙겼어요!';
   },
   update(dt) {

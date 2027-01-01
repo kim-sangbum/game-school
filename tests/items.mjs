@@ -54,13 +54,13 @@ export default async (t) => {
   for (const day of [2, 8, 16, 29, 34]) {
     await t.step(`${day}일째 종례 → 다음 날`, async () => {
       await t.js(`(Object.assign(G.save, { day: ${day}, doneDay: 0, arrivedDay: ${day}, todayDay: ${day}, todayPeriod: 5 }), goto('HOMEWORK_NOTE', { index: 5 }), true)`);
-      const rain = await t.js('G.scene.rain');
+      const rain = await t.js('!!G.scene.tip && G.scene.tip.say === LINES.hwRain');
       await sleep(300);
       const n = await t.js('G.scene.hw.words.length');
       await t.shot(`${tag}hw-${day}`, '종례');
       for (let i = 0; i < n; i++) await tap(t, 'word-' + i);
       if (rain) await t.waitFor('Speech.last.text === LINES.hwRain', { timeout: 5000, interval: 20 });
-      await t.check('비 안내는 내일이 비일 때만', `G.scene.rain === (Day.weather(${day + 1}) === 'rain')`);
+      await t.check('비 안내는 내일이 비일 때만', `(!!G.scene.tip && G.scene.tip.say === LINES.hwRain) === (Day.weather(${day + 1}) === 'rain')`);
       const item = await t.js('G.scene.hw.item');
       await tap(t, 'go-home');
       await tap(t, 'next-day');
@@ -79,6 +79,10 @@ export default async (t) => {
         const a = await t.js(`(() => { const i = G.scene.items.find(i => i.id === '${id}'); const r = G.scene.bagRect(); return { from: { x: i.x + 60, y: i.y + 60 }, to: { x: r.x + r.w / 2, y: r.y + r.h / 2 } }; })()`);
         await drag(t, a.from, a.to);
       }
+      // 버튼은 다음 화면을 그릴 때 생긴다: 느린 기기에서는 한 장면이 0.1초를 넘는다
+      const now = await t.js(`({ packed: G.scene.items.find(i => i.id === '${item.id}').packed, button: G.buttons.some(b => b.key === 'go-school') })`);
+      if (!now.button) console.error('늦은 버튼', JSON.stringify(now));
+      await t.waitFor("G.buttons.some(b => b.key === 'go-school')", { timeout: 3000, interval: 20 });
       await t.check('넣으면 학교 갈 수 있음', `G.scene.items.find(i => i.id === '${item.id}').packed && G.buttons.some(b => b.key === 'go-school')`);
     });
   }

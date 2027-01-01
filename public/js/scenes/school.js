@@ -158,7 +158,7 @@ Scenes.SCHOOL = {
   build3D() {
     const scene = new THREE.Scene();
     const weather = Day.weather(G.save.day);
-    const sky = { sunny: '#a5d8ff', cloudy: '#ced4da', rain: '#9fb3c8' }[weather];
+    const sky = Day.weatherInfo(G.save.day).sky;
     scene.background = new THREE.Color(sky);
     scene.fog = new THREE.Fog(sky, 60, 130);
     this.sun = World3D.addLights(scene, { sun: [16, 34, 14], shadowSize: 30, intensity: weather === 'sunny' ? 1.6 : 1.1 });

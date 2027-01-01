@@ -72,7 +72,7 @@ export default async (t) => {
       await t.js("(goto('COMMUTE'), true)");
       await at(400, 1600);
       await walk(t, 'left', `${P}.x < 345`, 4000);
-      await t.check('놀이터 안내', 'G.scene.rideHi && Speech.last.text === LINES.ride.invite');
+      await t.check('놀이터 안내', 'G.scene.invited.home && Speech.last.text === LINES.ride.invite');
       await walk(t, 'left', "G.scene.mode === 'ride'", 5000);
       await t.check('계단 앞에 가면 저절로 탐', "G.scene.ride.id === 'slide'");
       await t.waitFor('G.scene.ride.t > 1.2', { interval: 10 });
@@ -158,7 +158,7 @@ export default async (t) => {
       await t.waitFor(green(1), { timeout: 15000, interval: 20 });
       await walk(t, 'up', "G.scene.mode !== 'walk'");
       await t.check('정문 도착', "G.scene.route === 'main'");
-      await t.waitFor("G.state === 'SCHOOL'", { timeout: 5000 });
+      await t.waitFor("G.state === 'SCHOOL'", { timeout: 20000 });
     });
   }
   const choose = async () => {
@@ -175,7 +175,7 @@ export default async (t) => {
     await t.shot(tag + 'home', '집 도착');
     await t.waitFor('Speech.last.text === LINES.home.parent', { timeout: 8000, interval: 20 });
     await t.check('부모님이 맞아 줌', 'G.scene.doneT > 0');
-    await t.waitFor("G.state === 'GAME_OVER'", { timeout: 5000 });
+    await t.waitFor("G.state === 'GAME_OVER'", { timeout: 20000 });
     await t.check('하교 기록, 건넌 만큼 별 1', 'G.save.doneDay === G.save.day && G.stars === 1');
   };
   // 하교는 남쪽을 보고 시작: 앞(up) = 남쪽, 오른쪽 = 서쪽

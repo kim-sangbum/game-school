@@ -141,6 +141,7 @@ const Wardrobe = {
   /** 오늘의 추천 코디 */
   recommend(day) {
     if (Day.weather(day) === 'rain') return { top: ['raincoat'], shoes: ['boots'], text: '☔ 우비 + 🥾 장화' };
+    if (Day.weather(day) === 'snow') return { top: ['padding'], shoes: ['fur', 'boots'], text: '🧥 패딩 + 👢 털 부츠' };
     if (Day.isActiveDay(day)) return { top: ['sport'], shoes: ['sneakers'], text: '🎽 체육복 + 👟 운동화' };
     return { topNot: ['raincoat'], shoes: ['sneakers', 'maryjane'], text: '👟 운동화나 🥿 메리제인' };
   },

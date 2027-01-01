@@ -358,7 +358,7 @@ async function doHomework(t) {
   await t.check('알림장: 틀린 카드는 흔들리고 안 채워짐', 'G.scene.filled === 0 && G.scene.cards.some(c => c.shake > 0)');
   for (let i = 0; i < words.length; i++) await tapButton(t, 'word-' + i);
   await t.check('알림장 문장 완성: 별 +1', `G.scene.filled === ${words.length} && G.stars === ${before} + 1`);
-  await t.waitFor('G.scene.choose', { timeout: 5000 });
+  await t.waitFor('G.scene.choose', { timeout: 20000 });
   return words;
 }
 

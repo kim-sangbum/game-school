@@ -62,7 +62,7 @@ Scenes.PREP = {
     rug.receiveShadow = true;
     // 창문 (오늘 날씨)
     const weather = Day.weather(this.day);
-    const skyColor = { sunny: '#74c0fc', cloudy: '#adb5bd', rain: '#5c7cfa' }[weather];
+    const skyColor = { sunny: '#74c0fc', cloudy: '#adb5bd', rain: '#5c7cfa', snow: '#b6cbe0' }[weather];
     add(new THREE.BoxGeometry(3.6, 2.6, 0.2), '#ffffff', -2.2, 3.6, -5.0, { cast: false });
     const sky = World3D.mesh(new THREE.PlaneGeometry(3.2, 2.2), World3D.basic(skyColor), { x: -2.2, y: 3.6, z: -4.88, cast: false });
     scene.add(sky);
@@ -72,9 +72,9 @@ Scenes.PREP = {
       scene.add(World3D.mesh(new THREE.CircleGeometry(0.45, 20), World3D.basic('#ffd43b'), { x: -1.2, y: 4.2, z: -4.86, cast: false }));
     } else {
       for (const [x, y] of [[-3, 4.2], [-1.6, 4.3]]) scene.add(World3D.mesh(new THREE.CircleGeometry(0.4, 16), World3D.basic('#f1f3f5'), { x, y, z: -4.86, cast: false }));
-      if (weather === 'rain') {
+      if (weather === 'rain' || weather === 'snow') {
         for (let i = 0; i < 14; i++) {
-          const d = World3D.mesh(new THREE.BoxGeometry(0.03, 0.22, 0.01), World3D.basic('#dbe4ff'), { x: -3.6 + Math.random() * 2.8, y: 2.6 + Math.random() * 2, z: -4.85, cast: false });
+          const d = World3D.mesh(weather === 'snow' ? new THREE.CircleGeometry(0.06, 8) : new THREE.BoxGeometry(0.03, 0.22, 0.01), World3D.basic(weather === 'snow' ? '#ffffff' : '#dbe4ff'), { x: -3.6 + Math.random() * 2.8, y: 2.6 + Math.random() * 2, z: -4.85, cast: false });
           scene.add(d);
           this.rain.push(d);
         }
@@ -211,7 +211,7 @@ Scenes.PREP = {
     this.noteGlow.scale.setScalar(1 + Math.sin(this.t * 5) * 0.12);
     this.note.position.y = 1.62 + (this.step === 'note' ? Math.abs(Math.sin(this.t * 3)) * 0.12 : 0);
     for (const d of this.rain) {
-      d.position.y -= dt * 2.4;
+      d.position.y -= dt * (Day.weather(this.day) === 'snow' ? 0.6 : 2.4);
       if (d.position.y < 2.6) d.position.y = 4.6;
     }
     const pop = this.bagPop > 0 ? 1 + Math.sin(this.bagPop * 20) * 0.08 : 1;
