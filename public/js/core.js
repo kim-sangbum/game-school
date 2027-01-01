@@ -8,7 +8,7 @@ const H = 720;
 const FONT = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif';
 
 const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
+let ctx = canvas.getContext('2d'); // 잠깐 다른 종이에 그릴 때만 바꾼다 (shop-art.js stickerImage)
 const view = { scale: 1, ox: 0, oy: 0, dpr: 1 };
 
 /** 장면 모음. 각 장면은 enter/update/render/onDown/onMove/onUp/onPause와 pausable을 가질 수 있다. */
@@ -28,6 +28,7 @@ const G = {
   fx: [],
   toast: null, // { text, t }
   replay: null, // 지나간 날 활동을 다시 하는 중이면 { day, home: 원래 날짜 } (calendar.js)
+  admin: null, // 관리자 모드(연습장)면 { save: 아이의 진짜 진도, single … } (admin.js)
   guide: null, // 짝꿍 안내 중이면 { id, i, t, done } (guide.js)
   dayLog: { bonus: false, crossings: 0, route: null }, // 하교 화면 칭찬용 오늘 기록
 };
@@ -85,12 +86,18 @@ function defaultSave() {
     points: 0, // 모은 포인트: 잘할 때마다 1점(addPoint), 수업을 마치면 10점 (data/shop.js)
     onTimeDay: 0, // 제시간 등교 포인트를 받은 날 (하루 한 번)
     piano: {}, // 피아노 학원에서 마친 단계 { 노래: 비트 (1단계 = 1, 2단계 = 2, 3단계 = 4 …) }
+    mySong: [], // 피아노 「우리 집 노래」 [[건반 번호, 박 수], …] (data/academy.js ownSong)
+    academyDay: 0, // 아래 세 숫자가 가리키는 날
+    pianoIn: 0, // 오늘 학원에 들어간 횟수 (하루 두 번까지)
+    artIn: 0,
+    tkdIn: 0,
     pianoDay: 0, // 학원 포인트를 받은 날 (학원마다 하루 한 번)
     artDay: 0,
     tkdDay: 0,
     tkdCount: 0, // 태권도 연습에 성공한 날 수 (줄지 않는다)
     tkdBelt: 0, // 지금 띠 (data/academy.js BELTS의 차례)
     plantDay: 0, // 화분이 마지막으로 자란 날 (하루 한 번)
+    myColors: [], // 그림 그릴 때 만든 색 (최근 것이 앞, paint.js)
     used: {}, // 수업에서 이미 나온 문제 { 종류: [이름, 나온 순서대로] } (fresh.js)
     guides: {}, // 이미 본 짝꿍 안내 { 안내 이름: true } (guide.js)
     report: { subj: {}, done: {}, missed: [] }, // 부모님 화면에 보이는 배움 기록 (learn-log.js)
@@ -120,7 +127,8 @@ const Store = {
     d.tkdBelt = Math.min(d.tkdBelt, BELTS.length - 1);
     d.mood = Math.min(d.mood, MOOD.max);
     d.snacks = list(s.snacks).filter((x) => snackOf(x)).slice(0, SNACK_BAG);
-    for (const [k, v] of Object.entries(obj(s.piano))) if (SONGS.some((x) => x.id === k)) d.piano[k] = count(v, 31);
+    for (const [k, v] of Object.entries(obj(s.piano))) if (k === 'own' || SONGS.some((x) => x.id === k)) d.piano[k] = count(v, 31);
+    d.mySong = list(s.mySong).filter((n) => Array.isArray(n) && n[0] >= 60 && n[0] <= 84 && [0, 2, 4, 5, 7, 9, 11].includes(n[0] % 12) && OWN_LENGTHS.some(([v]) => v === n[1])).slice(0, OWN_MAX).map(([m, v]) => [m, v]);
     const avatar = obj(s.avatar);
     for (const k of ['name', 'buddy']) d.avatar[k] = text(avatar[k], 6).trim() || d.avatar[k];
     for (const k in d.avatar.look) if (/^#?[\w-]{1,20}$/.test(text(obj(avatar.look)[k], 99))) d.avatar.look[k] = avatar.look[k];
@@ -138,6 +146,7 @@ const Store = {
       for (const [k, max] of [['page', 3], ['size', 2], ['rot', 7]]) if (Number.isInteger(x[k])) out[k] = U.clamp(x[k], 0, max);
       return out;
     });
+    d.myColors = list(s.myColors).filter((x) => /^#[0-9a-f]{6}$/.test(x)).slice(0, 5);
     for (const [k, v] of Object.entries(obj(s.used))) d.used[k] = list(v).filter((x) => typeof x === 'string');
     for (const [k, v] of Object.entries(obj(s.guides))) if (v) d.guides[k] = true;
     const r = obj(s.report);
@@ -152,6 +161,7 @@ const Store = {
     return d;
   },
   persist() {
+    if (G.admin) return; // 연습장에서는 저장하지 않는다
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(G.replay ? { ...G.save, day: G.replay.home } : G.save));
     } catch (e) {
@@ -435,6 +445,7 @@ const D = {
 // ───────────────────────── 장면·일시정지 ─────────────────────────
 function goto(name, arg) {
   if (G.replay && name !== 'LESSON') Replay.end(); // 다시 하기는 수업 화면 안에서만
+  if (G.admin) name = Admin.route(name);
   const prev = G.scene;
   if (prev && prev.three) {
     World3D.dispose(prev.three);
@@ -690,4 +701,5 @@ function render() {
   drawFx();
   drawToast();
   if (G.paused) drawPauseOverlay();
+  if (G.admin) Admin.drawBar();
 }

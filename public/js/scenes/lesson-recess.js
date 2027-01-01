@@ -196,7 +196,8 @@ const LessonRecess = {
   // ───────── 줄넘기 ─────────
   startRope() {
     this.beginRecess();
-    this.rope = { a: Math.PI, speed: 1, jump: -1, stop: 0 }; // a: 0 = 발밑, π = 머리 위. jump: 뛴 뒤 지난 시간
+    this.rope = { a: Math.PI, speed: 1, jump: -1, stop: 0, trick: null, did: false, bonus: 0 }; // trick: 하고 있는 동작 { kind, t }, did: 이번 바퀴에 했는지.
+    // a: 0 = 발밑, π = 머리 위. jump: 뛴 뒤 지난 시간
   },
   ropePeriod() {
     return { 1: 1.9, 2: 1.6, 3: 1.35 }[this.diff];
@@ -208,6 +209,16 @@ const LessonRecess = {
       r.jump += dt;
       if (r.jump > ROPE_AIR) r.jump = -1;
     }
+    if (r.trick && (r.trick.t += dt) >= ROPE_TRICK) {
+      // 줄이 오기 전에 다 했다 → 보너스
+      r.trick = null;
+      this.msg = LINES.recess.trick;
+      if (r.bonus < ROPE_BONUS) {
+        r.bonus++;
+        this.recessPop('멋져요! +1', 640, 250, '#9c36b5');
+        addPoint(640, 300);
+      } else this.recessPop('멋져요!', 640, 250, '#9c36b5');
+    }
     if (r.stop > 0) {
       // 줄에 걸림: 잠깐 쉬고 머리 위에서 다시 돈다
       r.stop -= dt;
@@ -218,6 +229,8 @@ const LessonRecess = {
     r.a += ((Math.PI * 2) / this.ropePeriod()) * r.speed * dt;
     if (before < Math.PI * 2 && r.a >= Math.PI * 2) {
       r.a -= Math.PI * 2;
+      r.did = false;
+      r.trick = null;
       if (r.jump >= 0) {
         this.msg = LINES.ask['rc-rope'];
         this.recessScore(640, 330, `${this.count + 1}번!`);
@@ -232,9 +245,17 @@ const LessonRecess = {
       }
     }
   },
+  /** 줄이 한 바퀴 도는 사이에 하는 동작: spin 빙글 돌기, touch 땅 짚기. 안 해도 괜찮다 */
+  ropeTrick(kind) {
+    const r = this.rope;
+    if (r.jump >= 0 || r.stop > 0 || r.trick || r.did) return;
+    r.trick = { kind, t: 0 };
+    r.did = true;
+    Sfx.tone(kind === 'spin' ? 760 : 340, 0.16, 'sine', 0.08);
+  },
   jumpRope() {
     const r = this.rope;
-    if (r.jump >= 0 || r.stop > 0) return;
+    if (r.jump >= 0 || r.stop > 0 || r.trick) return;
     r.jump = 0;
     Sfx.tone(420, 0.1, 'triangle', 0.07);
   },
@@ -260,9 +281,18 @@ const LessonRecess = {
     drawTeacher2D(250, RC_FLOOR, null, this.t);
     drawPlayKid(1030, RC_FLOOR, 1, { t: this.t, arms: 1.7, look: { hair: 'bob', hairColor: '#7a4a2a', top: 'vest', bottom: 'jeans' } });
     if (!front) rope();
-    drawPlayKid(640, RC_FLOOR - high, 1.05, { t: this.t, arms: high ? 2.4 : 0.5, sad: r.stop > 0, shadowY: high });
+    const k = r.trick ? r.trick.t / ROPE_TRICK : 0;
+    const spin = r.trick && r.trick.kind === 'spin' ? Math.cos(k * Math.PI * 2) : 1;
+    const low = r.trick && r.trick.kind === 'touch' ? Math.sin(k * Math.PI) : 0;
+    ctx.save();
+    ctx.translate(640, RC_FLOOR - high);
+    ctx.scale(Math.max(0.12, Math.abs(spin)), 1 - low * 0.32);
+    drawPlayKid(0, 0, 1.05, { t: this.t, arms: high ? 2.4 : r.trick ? 1.3 : 0.5, sad: r.stop > 0, shadowY: high, back: spin < 0, reach: low });
+    ctx.restore();
     if (front) rope();
     if (this.ropeSoon()) D.text('지금!', 640, 262, { size: 64, color: '#e8590c', outline: '#ffffff' });
+    const can = r.jump < 0 && r.stop <= 0 && !r.trick && !r.did;
+    [['spin', '🌀 빙글 돌기'], ['touch', '✋ 땅 짚기']].forEach(([id, label], i) => D.button({ id: 'trick-' + id, x: 872 + i * 196, y: 612, w: 188, h: 96, label, size: 27, fill: can ? '#eebefa' : '#e9ecef', onTap: () => this.ropeTrick(id) }));
     this.renderRecessHud();
   },
 
@@ -587,6 +617,8 @@ const LessonRecess = {
   },
 };
 const ROPE_AIR = 0.62; // 한 번 뛰어 떠 있는 시간(초)
+const ROPE_TRICK = 0.5; // 줄넘기 동작 하나 (초)
+const ROPE_BONUS = 5; // 동작으로 받는 점수는 여기까지
 const STATUE_START = 220;
 const STATUE_GOAL = 940; // 여기까지 가면 술래를 톡
 const CHANT_LEN = 2.2; // 미리 만든 노래 음성의 길이(초)
@@ -638,7 +670,7 @@ function drawPlayBall(b, r) {
 }
 
 /** 중간놀이 속 아이: 내가 고른 머리·옷 색으로 그린 2D 그림. 기준은 발바닥 가운데, s=1이면 키 약 170 */
-function drawPlayKid(x, fy, s, { t = 0, walk = false, arms = 0.5, sad = false, shadowY = 0, look = G.save.avatar.look } = {}) {
+function drawPlayKid(x, fy, s, { t = 0, walk = false, arms = 0.5, sad = false, shadowY = 0, back = false, reach = 0, look = G.save.avatar.look } = {}) {
   const top = Wardrobe.colorOf(look, 'top');
   const bottom = Wardrobe.item('top', look.top).long ? top : Wardrobe.colorOf(look, 'bottom');
   const hair = look.hairColor;
@@ -665,8 +697,8 @@ function drawPlayKid(x, fy, s, { t = 0, walk = false, arms = 0.5, sad = false, s
   // 팔: 0 = 아래, π = 위
   ctx.lineCap = 'round';
   for (const k of [-1, 1]) {
-    const hx = k * (24 + Math.sin(arms) * 34);
-    const hy = -98 + Math.cos(arms) * 38;
+    const hx = U.lerp(k * (24 + Math.sin(arms) * 34), k * 36, reach);
+    const hy = U.lerp(-98 + Math.cos(arms) * 38, -6, reach); // reach 1 = 땅을 짚음
     ctx.strokeStyle = top;
     ctx.lineWidth = 13;
     ctx.beginPath();
@@ -681,6 +713,11 @@ function drawPlayKid(x, fy, s, { t = 0, walk = false, arms = 0.5, sad = false, s
   if (look.hair === 'bun') D.circle(0, -182, 15, hair);
   if (look.hair === 'buns') for (const k of [-1, 1]) D.circle(k * 26, -174, 13, hair);
   D.circle(0, -140, 36, hair);
+  if (back) {
+    D.circle(0, -134, 33, hair); // 뒤통수
+    ctx.restore();
+    return;
+  }
   D.circle(0, -134, 31, SKIN);
   ctx.fillStyle = hair;
   ctx.beginPath();

@@ -10,7 +10,8 @@ Scenes.ART_ACADEMY = {
     this.t = 0;
     this.thumbs = []; // 밑그림 작은 그림 (한 프레임에 하나씩 그린다)
     this.menu();
-    if (arg.seen) return;
+    if (arg.seen) return; // 전시실에서 돌아옴
+    Academy.visit('art');
     Guide.first('artroom', () => {});
   },
   guideId: () => 'artroom',
@@ -33,6 +34,13 @@ Scenes.ART_ACADEMY = {
     this.say(page ? LINES.art.color : LINES.academy.artFree);
   },
   /** 그리던 그림을 두고 나가기: 칠한 것이 있으면 한 번 더 묻는다 */
+  /** 관리자 모드의 「넘기기」: 그리던 그림은 다 그린 것으로 */
+  adminSkip() {
+    if (this.mode === 'paint') {
+      Paint.touched = Math.max(1, Paint.touched);
+      this.done();
+    } else Academy.leave('art', this.from);
+  },
   quit() {
     if (Paint.touched && !this.sure) {
       this.sure = true;

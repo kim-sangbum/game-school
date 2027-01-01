@@ -128,7 +128,7 @@ Scenes.HOMEWORK_NOTE = {
     D.rr(90, 120, 1100, 430, 36, '#fffdf7', '#2b2d42', 4);
     D.text(this.academy ? '어느 학원에 갈까요?' : '오늘 수업 끝! 🎉', 640, 195, { size: 48 });
     const opts = this.academy ? [
-      ...Object.entries(ACADEMIES).map(([id, A]) => ({ id: 'academy-' + id, icon: A.icon, name: A.short, sub: Academy.doneToday(id) ? '✔ 또 가도 돼요' : '학원 가기', fill: A.color, go: () => goto(A.scene, { from: 'note' }) })),
+      ...Object.entries(ACADEMIES).map(([id, A]) => ({ id: 'academy-' + id, icon: A.icon, name: A.short, sub: Academy.left(id) < 1 ? '내일 또 가요' : Academy.visits(id) ? '한 번 더 갈 수 있어요' : '학원 가기', off: Academy.left(id) < 1, fill: A.color, go: () => goto(A.scene, { from: 'note' }) })),
       { id: 'academy-back', icon: '↩️', name: '돌아가기', sub: '', fill: '#868e96', go: () => { Sfx.tap(); this.academy = false; } },
     ] : [
       { id: 'after-english', icon: '🔤', name: '방과후 영어', sub: did ? '✔ 오늘 했어요' : '하고 싶으면 해요', fill: '#4dabf7', off: did, go: () => goto('LESSON', { slot: Day.AFTER_ENGLISH }) },
@@ -143,7 +143,7 @@ Scenes.HOMEWORK_NOTE = {
         draw: (x, y) => {
           D.emoji(o.icon, x + 120, y + 78, 84);
           D.text(o.name, x + 120, y + 155, { size: 38, color });
-          D.text(o.sub, x + 120, y + 202, { size: o.sub.length > 6 ? 24 : 32, color });
+          D.text(o.sub, x + 120, y + 202, { size: o.sub.length > 11 ? 21 : o.sub.length > 6 ? 24 : 32, color });
         },
         onTap: o.go,
       });
@@ -260,9 +260,14 @@ function restartTerm() {
   Object.assign(G.save, { used: {}, plantStage: 0 });
   startFrom(1);
 }
+/** 「그날 했음」 기록을 모두 지운다 */
+function resetDay(sv) {
+  Object.assign(sv, { arrivedDay: 0, doneDay: 0, todayDay: 0, todayPeriod: 0, bonusDay: 0, englishDay: 0, plantDay: 0, onTimeDay: 0, moodDay: 0, morningDay: 0, happyDay: 0, snackDay: 0, pianoDay: 0, artDay: 0, tkdDay: 0, academyDay: 0 });
+}
 /** 고른 날부터 다시: 날짜와 「그날 했음」 기록만 바꾼다. 나온 문제는 기억하므로 안 나온 것, 오래된 것부터 나온다 */
 function startFrom(day) {
-  Object.assign(G.save, { day: day - 1, arrivedDay: 0, doneDay: 0, todayDay: 0, todayPeriod: 0, bonusDay: 0, englishDay: 0, plantDay: 0, onTimeDay: 0, moodDay: 0, morningDay: 0, happyDay: 0, snackDay: 0, pianoDay: 0, artDay: 0, tkdDay: 0 });
+  resetDay(G.save);
+  G.save.day = day - 1;
   nextDay();
 }
 

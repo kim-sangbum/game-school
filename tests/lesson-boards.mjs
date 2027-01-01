@@ -8,7 +8,7 @@ async function open(t, day, id, kindWanted) {
   await t.js(`(G.save.day = ${day}, goto('LESSON', { index: ${index} }), G.scene.start(), true)`);
   if (kindWanted) {
     // 원하는 칠판 종류가 첫 문제가 되도록 문제 순서만 돌린다
-    await t.js(`(() => { const q = G.scene.quiz; const i = q.findIndex(x => x.board.kind === '${kindWanted}'); if (i > 0) q.unshift(q.splice(i, 1)[0]); G.scene.qi = 0; return true; })()`);
+    await t.js(`(() => { const q = G.scene.quiz; const i = q.findIndex(x => x.board.kind === '${kindWanted}'); if (i > 0) q.unshift(q.splice(i, 1)[0]); G.scene.qi = 0; G.scene.pad = G.scene.quiz[0].write ? G.scene.makePad(G.scene.quiz[0]) : null; return true; })()`);
   }
   await sleep(300);
 }

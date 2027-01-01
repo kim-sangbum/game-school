@@ -67,7 +67,7 @@ const Music = {
       }
       case 'HOMEWORK_NOTE': return s.choose ? 'hall' : null; // 선생님 말씀을 듣고 쓰는 동안은 조용히
       case 'GAME_OVER': return 'home';
-      case 'STORE': case 'STICKER_BOOK': case 'CALENDAR': case 'GALLERY': return 'shop';
+      case 'STORE': case 'STICKER_BOOK': case 'CALENDAR': case 'GALLERY': case 'ADMIN': return 'shop';
       case 'SNACK': return 'meal';
       case 'ART_ACADEMY': return 'calm';
       case 'TAEKWONDO': return 'recess';

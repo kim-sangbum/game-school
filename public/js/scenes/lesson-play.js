@@ -136,7 +136,7 @@ const LessonPlay = {
     if (cell.cat === f.cat) {
       const again = f.placed;
       cell.count++;
-      if (f.size) this.putFood(f, cell); // 교실 정리는 renderTidy가 바구니 안에 그린다
+      if (f.size) this.putFood(f, cell); // 교실 정리는 renderTidy가 가구 칸 안에 그린다
       f.placed = true;
       if (again) {
         Sfx.tap();
@@ -144,7 +144,7 @@ const LessonPlay = {
       }
       this.wrongStreak = 0;
       const tidy = this.game.kind === 'tidy';
-      this.msg = `${f.name}${josa(f.name, '은', '는')} ${cell.label} ${this.game.unit || (tidy ? '바구니' : '칸')}!`;
+      this.msg = `${f.name}${josa(f.name, '은', '는')} ${cell.label} ${this.game.unit || '칸'}!`;
       addPoint(center.x, center.y);
       if (!this.foods.every((x) => x.placed)) return;
       if (tidy) this.finish(this.game.end || LINES.tidyDone);

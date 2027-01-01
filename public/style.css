@@ -109,6 +109,7 @@ html, body {
 .parent-note { color: #5c5f73; font-size: 16px; }
 .parent-msg { min-height: 1.6em; font-weight: 700; color: #1b6e3c; }
 .parent-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+#parent-page .parent-pin { width: 220px; padding: 10px 16px; border: 2px solid var(--text); border-radius: 14px; font: inherit; font-size: 36px; letter-spacing: 0.4em; }
 #parent-page table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 #parent-page th, #parent-page td { padding: 8px 10px 8px 0; border-bottom: 1px solid #e6e2d6; text-align: left; font-weight: 500; white-space: nowrap; }
 #parent-page td:nth-child(2) { width: 34%; }

@@ -480,6 +480,24 @@ function drawStickerArt(id, s, t = 0) {
   else D.emoji(id, 0, 0, s * 0.82);
 }
 
+/** 스티커 그림 한 장 (360×360, 그림 종이에 붙일 때 쓴다) */
+const STICKER_IMAGES = new Map();
+function stickerImage(id) {
+  if (!STICKER_IMAGES.has(id)) {
+    const cv = Object.assign(document.createElement('canvas'), { width: 360, height: 360 });
+    const main = ctx;
+    ctx = cv.getContext('2d');
+    try {
+      ctx.translate(180, 180);
+      drawStickerArt(id, 320);
+    } finally {
+      ctx = main;
+    }
+    STICKER_IMAGES.set(id, cv);
+  }
+  return STICKER_IMAGES.get(id);
+}
+
 // ───────── 포인트 ─────────
 /** 포인트 동전 (🪙는 오래된 기기에 없어서 그린다) */
 function drawCoin(x, y, r) {

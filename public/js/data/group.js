@@ -62,12 +62,13 @@ const TIDY_ITEMS = {
   draw: [['🖍️', '크레파스'], ['✏️', '색연필'], ['🖌️', '붓'], ['📏', '자'], ['✂️', '가위'], ['📎', '클립']],
   ball: [['⚽', '축구공'], ['🏀', '농구공'], ['🏸', '배드민턴 채'], ['⚾', '야구공'], ['🏐', '배구공'], ['🏓', '탁구채']],
 };
-/** 난이도별 바구니마다 넣을 물건 수: 4개 / 6개 / 8개 */
+/** 난이도별 칸마다 넣을 물건 수: 4개 / 6개 / 8개 */
 const TIDY_COUNT = { 1: [2, 2], 2: [2, 2, 2], 3: [3, 3, 2] };
-/** 오늘 쓸 바구니와 물건: 같은 조합이 다시 나오지 않는다 */
+/** 오늘 쓸 칸과 물건: 같은 조합이 다시 나오지 않는다 */
 function makeTidy(diff) {
   return Fresh.make('tidy', () => {
-    const cats = U.shuffle(Object.keys(BASKETS)).slice(0, TIDY_COUNT[diff].length);
+    // 오른쪽 책장에는 언제나 책, 왼쪽 정리함에는 나머지
+    const cats = [...U.shuffle(Object.keys(BASKETS).filter((c) => c !== 'book')).slice(0, TIDY_COUNT[diff].length - 1), 'book'];
     return { cats, items: cats.flatMap((cat, i) => U.shuffle(TIDY_ITEMS[cat]).slice(0, TIDY_COUNT[diff][i]).map(([e, name]) => ({ e, name, cat }))) };
   }, (x) => x.items.map((it) => it.name).sort().join());
 }

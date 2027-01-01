@@ -10,7 +10,7 @@ const load = (f) => readFileSync(root + 'public/js/' + f, 'utf8');
 const ctx = { window: {} };
 vm.createContext(ctx);
 for (const f of ['data/neighborhood.js', 'data/lines.js', 'data/guide.js', 'data/special.js', 'day.js', 'data/korean.js', 'data/group.js', 'data/art-pages.js', 'data/academy.js']) vm.runInContext(load(f), ctx);
-vm.runInContext('this.LINES = LINES; this.GUIDES = GUIDES; this.Day = Day; this.KOREAN = KOREAN; this.specialLines = [...Object.values(SPECIAL_LINES).flatMap((l) => [l.ask, l.end]), ...Object.values(SPECIAL_QUIZ).flat().flatMap(([, ask, tip]) => [ask, tip]), ...MIXES.flatMap((m) => [mixAsk(m), mixTip(m)])]; this.spacingAnswer = spacingAnswer; this.batchimSay = batchimSay; this.artAsks = ART_TOPICS.map((x) => x.ask); this.academyLines = [...SONGS.map((s) => s.name), ...PIANO_STEPS.map((s) => s.ask), ...TKD_MOVES.map((m) => m.say)];', ctx);
+vm.runInContext('this.LINES = LINES; this.GUIDES = GUIDES; this.Day = Day; this.KOREAN = KOREAN; this.specialLines = [...Object.values(SPECIAL_LINES).flatMap((l) => [l.ask, l.end]), ...Object.values(SPECIAL_QUIZ).flat().flatMap(([, ask, tip]) => [ask, tip]), ...MIXES.flatMap((m) => [mixAsk(m), mixTip(m)])]; this.spacingAnswer = spacingAnswer; this.batchimSay = batchimSay; this.artAsks = ART_TOPICS.map((x) => x.ask); this.academyLines = [...SONGS.map((s) => s.name), ...PIANO_STEPS.map((s) => s.ask), ...Object.values(TKD_MOVES).map((m) => m + "!")];', ctx);
 const { LINES, GUIDES, Day, KOREAN } = ctx;
 
 // Voice.clean과 같게: 그림 글자 빼고 빈칸 정리

@@ -47,7 +47,7 @@ const GUIDES = {
     { text: '떨어지는 공을 톡 눌러 올려요', demo: 'keepup', icons: ['🎈'] },
     { text: '세 번 올리면 1점!', demo: 'look', icons: ['🎈', '⚽', '🏀', '🪙'] },
   ],
-  'rc-rope': [{ text: '줄이 내려오면 눌러서 뛰어요', demo: 'rope' }],
+  'rc-rope': [{ text: '줄이 내려오면 눌러서 뛰어요', demo: 'rope' }, { text: '빙글 돌거나 땅 짚으면 점수 더!', demo: 'tap', icons: ['🌀', '✋'] }],
   'rc-statue': [
     { text: '꾹 누르고 있으면 걸어가요', demo: 'statue', go: true },
     { text: '돌아보면 손을 떼고 멈춰요', demo: 'statue' },
@@ -72,7 +72,7 @@ const GUIDES = {
     { text: '실로폰 소리를 잘 들어요', demo: 'listen', icons: ['🎵'] },
     { text: '들은 차례대로 눌러요', demo: 'order', icons: ['도', '레', '미'] },
   ],
-  tidy: [{ text: '물건을 끌어서 바구니에 넣어요', demo: 'drag', icons: ['🧸', '🧺'] }],
+  tidy: [{ text: '물건을 끌어서 제자리에 넣어요', demo: 'drag', icons: ['🧸', '🗄️'] }],
   care: [
     { text: '화분을 누르면 물을 줘요', demo: 'tap', icons: ['🪴'] },
     { text: '햄스터를 누르면 먹이를 줘요', demo: 'tap', icons: ['🐹'] },

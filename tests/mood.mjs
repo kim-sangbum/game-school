@@ -105,7 +105,7 @@ export default async (t) => {
     await sleep(400);
     await t.check('짝꿍이 간식을 권함', 'G.scene.buddySay && G.scene.buddySay.text === LINES.mood.bag');
     await t.shot('cheer', '짝꿍이 권하는 말');
-    const g = await t.js("(() => { const s = G.scene; s.mode = 'walk'; const R = RIDES[Object.keys(RIDES)[0]]; const z = R.zone; s.player.x = z.x + z.w / 2; s.player.y = z.y + z.h / 2; return G.save.mood; })()");
+    const g = await t.js("(() => { const s = G.scene; s.mode = 'walk'; const R = RIDES[Object.keys(RIDES)[0]]; s.player.x = R.spot.x; s.player.y = R.spot.y; s.munch = null; return G.save.mood; })()");
     await t.waitFor(`G.save.mood >= ${g} + 9`, { timeout: 9000 });
     await t.check('놀이기구 +10', `G.save.mood >= ${g} + 9`);
     await t.js("(G.save.mood = 92, goto('COMMUTE', { home: true, at: 'store' }), true)");

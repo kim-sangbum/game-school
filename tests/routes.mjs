@@ -1,6 +1,7 @@
 // 산책길 등교, 걸어서 하교(쪽문·정문)를 처음부터 끝까지 실제 방향키로 걷는다. 걷기 시험이라 단독으로 돌린다.
 // 실행: node ~/.claude/skills/dev-webgame-browser-test/scripts/tool.mjs run tests/routes.mjs --url http://localhost:3100 --out test-results/routes
 // ONLY=leave|ride|trail|trail-main|home-side|home-main 하나만, PHONE=1이면 휴대폰(조이스틱을 터치로 민다).
+import { standOn } from './spot-helper.mjs';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const { ONLY, PHONE } = process.env;
 const P = 'G.scene.player';
@@ -70,11 +71,13 @@ export default async (t) => {
         await sleep(150);
       };
       await t.js("(goto('COMMUTE'), true)");
-      await at(400, 1600);
-      await walk(t, 'left', `${P}.x < 345`, 4000);
+      const go = (d, c, ms = 4000) => walk(t, d, c, ms);
+      const ride = async (id) => { await standOn(t, id, go); await t.waitFor("G.scene.mode === 'ride'", { timeout: 4000 }); };
+      await at(400, 1560);
+      await walk(t, 'left', `${P}.x < 372`, 4000);
       await t.check('놀이터 안내', 'G.scene.invited.home && (G.scene.buddySay || {}).text === LINES.ride.invite');
-      await walk(t, 'left', "G.scene.mode === 'ride'", 5000);
-      await t.check('계단 앞에 가면 저절로 탐', "G.scene.ride.id === 'slide'");
+      await ride('slide');
+      await t.check('동그라미에 서면 탐', "G.scene.ride.id === 'slide'");
       await t.waitFor('G.scene.ride.t > 1.2', { interval: 10 });
       await t.shot(tag + 'slide-climb', '올라가기');
       await t.waitFor('G.scene.ride.t > 2.4', { interval: 10 });
@@ -82,10 +85,8 @@ export default async (t) => {
       await t.waitFor('G.scene.ride.t > 3', { interval: 10 });
       await t.shot(tag + 'slide-down', '내려오기');
       await t.waitFor("G.scene.mode === 'walk'", { timeout: 15000 });
-      await t.check('서쪽 끝에 내려 걸을 수 있음', `${P}.x === 66 && !G.scene.isBlocked(footBox(${P}.x, ${P}.y)) && G.scene.avatar.root.rotation.x === 0`);
-      await walk(t, 'up', `${P}.y < 1575`, 4000);
-      await at(275, 1590);
-      await walk(t, 'up', "G.scene.mode === 'ride'", 4000);
+      await t.check('아래쪽 끝에 내려 걸을 수 있음', `Math.hypot(${P}.x - RIDES.slide.exit.x, ${P}.y - RIDES.slide.exit.y) < 1 && !G.scene.isBlocked(footBox(${P}.x, ${P}.y)) && G.scene.avatar.root.rotation.x === 0`);
+      await ride('swing');
       await t.check('그네', "G.scene.ride.id === 'swing'");
       await t.waitFor('G.scene.ride.t > 3.2', { interval: 10 });
       await t.shot(tag + 'swing', '그네');
@@ -93,16 +94,14 @@ export default async (t) => {
       await t.check(`높이 흔들림 ${hi.toFixed(2)}`, String(hi > 0.5));
       await t.waitFor("G.scene.mode === 'walk'", { timeout: 15000 });
       await sleep(400);
-      await t.check('내린 자리에서 바로 다시 타지 않음', "G.scene.mode === 'walk' && G.scene.rideLock === 'swing'");
-      await walk(t, 'down', `!G.scene.rideLock`, 4000);
-      await walk(t, 'up', "G.scene.mode === 'ride'", 4000);
+      await t.check('내린 자리에서 바로 다시 타지 않음', "G.scene.mode === 'walk'");
+      await ride('swing');
       await t.waitFor('G.scene.ride.t > 0.7', { interval: 20 });
       const p = await scr(t, 900, 300);
       if (PHONE) await t.tapAt(p.x, p.y);
       else await t.clickAt(p.x, p.y);
       await t.check('떨어졌다 가면 또 타고, 누르면 내림', "G.scene.mode === 'walk' && !G.scene.ride");
-      await at(275, 1625);
-      await walk(t, 'down', "G.scene.mode === 'ride'", 4000);
+      await ride('seesaw');
       await t.check('시소', "G.scene.ride.id === 'seesaw'");
       await t.waitFor('G.scene.ride.t > 1.5', { interval: 20 });
       await t.shot(tag + 'seesaw', '시소');
@@ -110,13 +109,25 @@ export default async (t) => {
       await t.check('조이스틱·방향키를 새로 밀면 내려서 걸음', `!G.scene.ride && G.hits === 0`);
       await sleep(600);
       await t.js("(goto('COMMUTE', { home: true }), G.scene.leaveGate('side'), true)");
-      await at(300, 1590);
-      await walk(t, 'up', 'true', 1000); // 하교는 남쪽을 봄
-      await at(300, 1625);
-      await walk(t, 'up', "G.scene.mode === 'ride'", 4000);
+      await ride('seesaw');
       await t.check('하교 때도 탐', "G.scene.home && G.scene.ride.id === 'seesaw'");
       await sleep(900);
       await t.shot(tag + 'seesaw-home', '하교 시소');
+    });
+  }
+  if (want('hedge')) {
+    await t.step('산책길과 큰 놀이터 사이 울타리', async () => {
+      await t.js("(goto('COMMUTE'), G.scene.endLeave(), true)");
+      const put = (x, y) => t.js(`(Object.assign(${P}, { x: ${x}, y: ${y} }), G.scene.buddy = { x: ${x - 40}, y: ${y} }, G.scene.yaw = 0, G.scene.followCamera(1), true)`);
+      const leak = await t.js('(() => { const out = []; for (let y = 1340; y < 1788; y += 2) if (!G.scene.isBlocked(footBox(HEDGE.x + 8, y))) out.push(y); return out; })()');
+      await t.check(`지나갈 수 있는 곳은 남쪽 끝 쪽문뿐 (${leak[0]}~${leak.at(-1)})`, String(leak.length > 8 && leak[0] >= 1740));
+      await put(1130, 1560);
+      await walk(t, 'right', 'false', 1500).catch(() => {});
+      await t.check('울타리에 막힘', `${P}.x < 1206`);
+      await put(1130, 1757);
+      await walk(t, 'right', `${P}.x > 1340`, 5000);
+      await t.check('쪽문으로 놀이터에 들어감, 짝꿍이 놀람', 'G.scene.foundGate && G.scene.invited.big');
+      await t.shot(tag + 'hedge', '쪽문을 지난 뒤');
     });
   }
   const trail = async () => {

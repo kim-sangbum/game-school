@@ -1,6 +1,8 @@
 // 포인트·편의점·산 스티커, 같은 안내 음성 한 번만, 별핀. 저장 값과 시작 자리만 t.js로 넣고 걷기·누르기·끌기는 실제 입력으로 한다.
 // 실행: node ~/.claude/skills/dev-webgame-browser-test/scripts/tool.mjs run tests/store.mjs --url http://localhost:3100 --out test-results/store
 // ONLY=shop|deco|walk|points|voice|pin 하나만, PHONE=1이면 휴대폰 터치.
+import { standOn } from './spot-helper.mjs';
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const { ONLY, PHONE } = process.env;
 const want = (n) => !ONLY || ONLY === n;
@@ -181,10 +183,12 @@ export default async (t) => {
 
   if (want('walk')) {
     await t.step('걸어서 편의점에', async () => {
+      const go = (dir, cond, ms) => walk(t, dir, cond, ms);
       await t.js("(G.save.guides.store = true, goto('COMMUTE'), G.scene.endLeave(), Object.assign(G.scene.player, { x: 1840, y: 1050 }), G.scene.buddy = { x: 1800, y: 1050 }, G.scene.yaw = Math.PI, G.scene.followCamera(1), true)");
       await sleep(300);
       await t.shot(tag + 'store-morning', '아침 편의점 문');
-      await walk(t, 'up', '(G.scene.buddySay || {}).text === LINES.store.later', 5000);
+      await standOn(t, 'store', go);
+      await t.waitFor('(G.scene.buddySay || {}).text === LINES.store.later', { timeout: 4000 });
       await t.check('아침에는 안 들어감', "G.state === 'COMMUTE' && G.scene.mode === 'walk'");
       await t.js("(goto('COMMUTE', { home: true }), true)");
       await tap(t, 'gate-main');
@@ -192,11 +196,14 @@ export default async (t) => {
       await walk(t, 'up', `${P}.y >= 1055`);
       await t.shot(tag + 'store-front', '길을 건너면 보이는 편의점');
       await t.check('지나가기만 하면 안 들어감', "G.state === 'COMMUTE'");
-      await walk(t, 'right', `${P}.x <= 1850`);
+      await walk(t, 'right', `${P}.x <= 1740`);
+      await sleep(700);
+      await t.check('가게 앞 큰길을 지나가고 서 있어도 안 들어감', "G.state === 'COMMUTE' && !G.scene.spot");
       await t.check('짝꿍이 구경하자고 함', '(G.scene.buddySay || {}).text === LINES.store.invite');
-      await walk(t, 'up', "G.state === 'STORE'", 8000);
+      await standOn(t, 'store', go);
+      await t.waitFor("G.state === 'STORE'", { timeout: 4000 });
       await tap(t, 'store-leave');
-      await t.check('나오면 문 앞, 집 쪽을 봄', `G.state === 'COMMUTE' && G.scene.home && G.scene.mode === 'walk' && ${P}.x === STORE_DOOR.x && !G.scene.isBlocked(footBox(${P}.x, ${P}.y))`);
+      await t.check('나오면 문 앞, 집 쪽을 봄', `G.state === 'COMMUTE' && G.scene.home && G.scene.mode === 'walk' && ${P}.x === STORE_SPOT.x && !G.scene.isBlocked(footBox(${P}.x, ${P}.y))`);
       await sleep(500);
       await t.shot(tag + 'store-out', '편의점에서 나옴');
       const n = await t.js('World3D.renderer.info.render.calls');

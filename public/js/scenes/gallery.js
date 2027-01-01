@@ -34,7 +34,7 @@ const Gallery = {
   /** 저장 공간이 모자라면 오래된 그림부터 뺀다 */
   save(room = 'school') {
     const list = this.all(room);
-    while (true) {
+    while (!G.admin) {
       try {
         localStorage.setItem(ART_KEYS[room], JSON.stringify(list));
         return;
@@ -62,6 +62,7 @@ const Gallery = {
   },
   setWall(work) {
     this.hung = work;
+    if (G.admin) return;
     try {
       if (work) localStorage.setItem(WALL_KEY, JSON.stringify(work));
       else localStorage.removeItem(WALL_KEY);

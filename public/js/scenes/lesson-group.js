@@ -11,7 +11,8 @@ const SEQ_STEP = { music: 0.65, drama: 1.8 }; // 시범 한 음·한 동작 간�
 const SEQ_LEAD = 2.2; // 안내 말이 끝날 때까지 시범을 기다리는 시간
 const CARE_NEED = 3;
 const CARE_ANIM = 0.8;
-const BASKET = { y: 400, w: 240, h: 180 };
+// 교실 정리: 왼쪽 정리함, 오른쪽 책장 (도서관의 날에는 둘 다 책장). 가운데 매트에 물건이 널려 있다
+const TIDY_BOX = { left: 24, right: 956, y: 116, w: 300, h: 484 };
 
 const LessonGroup = {
   // ───────── 미술 ─────────
@@ -213,14 +214,16 @@ const LessonGroup = {
   // ───────── 교실 정리 ─────────
   startTidy() {
     const { cats, items: chosen } = this.game.make ? this.game.make() : makeTidy(this.diff);
-    const gap = 60;
-    const x0 = 640 - (cats.length * BASKET.w + (cats.length - 1) * gap) / 2;
-    this.cells = cats.map((cat, i) => ({ cat, x: x0 + i * (BASKET.w + gap), ...BASKET, label: (this.game.baskets || BASKETS)[cat].label, count: 0 }));
+    const last = cats.length - 1;
+    this.cells = cats.map((cat, i) => {
+      const right = i === last; // 마지막 칸은 오른쪽, 나머지는 왼쪽에 위아래로
+      return { cat, right, x: (right ? TIDY_BOX.right : TIDY_BOX.left) + 16, y: TIDY_BOX.y + 16 + (right ? 0 : i) * 232, w: TIDY_BOX.w - 32, h: 220, label: (this.game.baskets || BASKETS)[cat].label, count: 0 };
+    });
     const items = U.shuffle(chosen);
     const perRow = Math.ceil(items.length / 2);
     this.foods = items.map((f, i) => {
-      const hx = 640 + ((i % perRow) - (perRow - 1) / 2) * 190 - FOOD_SIZE / 2;
-      const hy = 112 + Math.floor(i / perRow) * 134;
+      const hx = 640 + ((i % perRow) - (perRow - 1) / 2) * (perRow > 3 ? 142 : 176) - FOOD_SIZE / 2;
+      const hy = 196 + Math.floor(i / perRow) * 176 + (i % 2) * 22;
       return { ...f, x: hx, y: hy, hx, hy, placed: false, wrong: 0, shake: 0 };
     });
     this.drag = null;
@@ -228,20 +231,60 @@ const LessonGroup = {
     this.sayOnce(this.msg);
   },
   renderTidy() {
-    D.rr(170, 98, 920, 282, 30, '#d8f3dc', '#74c69d', 5); // 바닥 놀이 매트
-    const hintItem = this.foods.find((f) => !f.placed && f.wrong >= 2);
-    for (const c of this.cells) {
-      const b = (this.game.baskets || BASKETS)[c.cat];
-      const flash = hintItem && hintItem.cat === c.cat && Math.sin(this.t * 10) > -0.3;
-      if (flash) D.rr(c.x - 10, c.y - 10, c.w + 20, c.h + 20, 34, '#ffe066', '#f59f00', 4);
-      // 담긴 물건은 바구니 위로 조금 보인다
-      this.foods.filter((f) => f.placed && f.cat === c.cat).forEach((f, i) => D.emoji(f.e, c.x + 48 + i * 70, c.y + 42, 56));
-      D.rr(c.x, c.y + 66, c.w, c.h - 66, 24, b.color, '#2b2d42', 4);
-      D.text(`${b.icon} ${b.label}`, c.x + c.w / 2, c.y + 126, { size: 36 });
-    }
+    D.rr(340, 128, 600, 462, 40, '#d8f3dc', '#74c69d', 5); // 바닥 놀이 매트
+    D.rr(360, 148, 560, 422, 30, null, 'rgba(255,255,255,0.8)', 4);
+    const books = !!this.game.baskets; // 도서관의 날
+    this.drawTidyBox(TIDY_BOX.left, books, this.cells.filter((c) => !c.right));
+    this.drawTidyBox(TIDY_BOX.right, true, this.cells.filter((c) => c.right));
     const order = this.foods.filter((f) => !f.placed && (!this.drag || f !== this.drag.f));
     if (this.drag) order.push(this.drag.f);
     for (const f of order) this.drawDragCard(f);
+  },
+
+  /** 가구 하나: 정리함(앞판이 있는 열린 서랍) 또는 책장(선반). 남는 아래쪽은 닫힌 서랍이나 꽂힌 책으로 채운다 */
+  drawTidyBox(x, shelf, cells) {
+    const { y, w, h } = TIDY_BOX;
+    const wood = shelf ? '#c98b56' : '#e9c46a';
+    const dark = shelf ? '#8a5a34' : '#b8892b';
+    D.rr(x + 8, y + h - 6, w - 4, 20, 10, 'rgba(0,0,0,0.15)');
+    for (const k of [0, 1]) D.rr(x + 18 + k * (w - 62), y + h - 12, 26, 22, 5, dark, '#2b2d42', 3); // 다리
+    D.rr(x, y, w, h - 6, 14, wood, '#2b2d42', 4);
+    D.rr(x - 8, y - 12, w + 16, 20, 8, dark, '#2b2d42', 3); // 윗판
+    const hintItem = this.foods.find((f) => !f.placed && f.wrong >= 2);
+    const over = this.drag && this.cells.find((c) => U.inRect({ x: this.drag.f.x + FOOD_SIZE / 2, y: this.drag.f.y + FOOD_SIZE / 2 }, c));
+    for (const c of cells) {
+      const b = (this.game.baskets || BASKETS)[c.cat];
+      const flash = hintItem && hintItem.cat === c.cat && Math.sin(this.t * 10) > -0.3;
+      D.rr(c.x, c.y, c.w, c.h, 10, flash ? '#ffe066' : over === c ? '#fff3bf' : shelf ? '#6b4226' : '#8d6b1f', flash ? '#f59f00' : '#2b2d42', flash ? 7 : 3);
+      // 넣은 물건은 칸 안에 그대로 보인다
+      this.foods.filter((f) => f.placed && f.cat === c.cat).forEach((f, i) => {
+        const fx = c.x + 50 + i * 84;
+        const fy = c.y + c.h - 104;
+        if (this.game.baskets) D.rr(fx - 36, fy - 46, 72, 100, 8, b.color, '#2b2d42', 3); // 책 표지
+        D.emoji(f.e, fx, fy, this.game.baskets ? 48 : 74);
+      });
+      if (shelf) {
+        D.rr(c.x - 4, c.y + c.h - 52, c.w + 8, 14, 4, wood, '#2b2d42', 3); // 선반 널
+        D.rr(c.x + 24, c.y + c.h - 42, c.w - 48, 46, 12, '#fffdf7', '#2b2d42', 3);
+      } else {
+        D.rr(c.x - 4, c.y + c.h - 66, c.w + 8, 70, 12, b.color, '#2b2d42', 4); // 서랍 앞판
+        D.rr(c.x + c.w / 2 - 96, c.y + c.h - 54, 192, 46, 12, '#fffdf7', '#2b2d42', 2);
+      }
+      D.text(`${b.icon} ${b.label}`, c.x + c.w / 2, c.y + c.h - (shelf ? 18 : 30), { size: 29 });
+    }
+    if (cells.length > 1) return;
+    const by = y + 262;
+    if (shelf) {
+      D.rr(x + 16, by, w - 32, 198, 10, '#6b4226', '#2b2d42', 3);
+      ['#ff8787', '#ffd43b', '#69db7c', '#74c0fc', '#b197fc', '#ffa94d', '#63e6be'].forEach((c, i) => {
+        const bh = 128 + ((i * 37) % 48);
+        D.rr(x + 30 + i * 34, by + 190 - bh, 30, bh, 4, c, '#2b2d42', 2.5);
+        D.rr(x + 35 + i * 34, by + 210 - bh, 20, 8, 3, 'rgba(255,255,255,0.8)');
+      });
+    } else for (const k of [0, 1]) {
+      D.rr(x + 16, by + k * 102, w - 32, 94, 12, ['#f4a261', '#90be6d'][k], '#2b2d42', 3);
+      D.rr(x + w / 2 - 34, by + 38 + k * 102, 68, 16, 8, '#fffdf7', '#2b2d42', 3); // 손잡이
+    }
   },
 
   // ───────── 돌봄 ─────────

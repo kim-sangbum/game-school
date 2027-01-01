@@ -1,6 +1,8 @@
 // 학원 세 곳: 상가까지 걷기, 종례에서 고르기, 피아노·미술·태권도. 저장 값과 시작 자리만 t.js로 넣고 나머지는 실제 입력.
-// 실행: ONLY=walk|menu|piano|art|tkd|belt (PHONE=1이면 휴대폰 터치, walk은 혼자 돌린다)
+// 실행: ONLY=walk|menu|piano|art|tkd|belt|forms|own|limit (PHONE=1이면 휴대폰 터치, walk은 혼자 돌린다)
 //   node ~/.claude/skills/dev-webgame-browser-test/scripts/tool.mjs run tests/academy.mjs --url http://localhost:3100 --out test-results/academy
+import { standOn } from './spot-helper.mjs';
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const { ONLY, PHONE } = process.env;
 const want = (n) => !ONLY || ONLY === n;
@@ -57,7 +59,7 @@ export default async (t) => {
 
   if (want('menu')) {
     await t.step('자료와 안내, 종례에서 학원 고르기', async () => {
-      await t.check('노래 12곡, 음성 있음', "SONGS.length === 12 && SONGS.every(s => Speech.has(s.name)) && PIANO_STEPS.every(s => Speech.has(s.ask)) && TKD_MOVES.every(m => Speech.has(m.say))");
+      await t.check('노래 13곡, 음성 있음', "SONGS.length === 13 && SONGS.every(s => Speech.has(s.name)) && PIANO_STEPS.every(s => Speech.has(s.ask)) && Object.values(TKD_MOVES).every(m => Speech.has(m + '!'))");
       await t.check('띠 기준 0·4·12·24·40', "BELTS.map(b => b.need).join() === '0,4,12,24,40'");
       for (const [id, scene] of [['piano', 'PIANO'], ['artroom', 'ART_ACADEMY'], ['tkd', 'TAEKWONDO']]) {
         await t.js(`(G.guide = null, goto('${scene}', {}), true)`);
@@ -94,10 +96,12 @@ export default async (t) => {
 
   if (want('walk')) {
     await t.step('걸어서 상가에', async () => {
+      const go = (dir, cond, ms) => walk(t, dir, cond, ms);
       await t.js("(goto('COMMUTE'), G.scene.endLeave(), Object.assign(G.scene.player, { x: 2150, y: 1185 }), G.scene.yaw = -Math.PI / 2, G.scene.followCamera(1), true)");
       await sleep(400);
       await t.shot(tag + 'plaza-morning', '아침 상가');
-      await walk(t, 'up', '(G.scene.buddySay || {}).text === LINES.academy.later', 6000);
+      await standOn(t, 'piano', go);
+      await t.waitFor('(G.scene.buddySay || {}).text === LINES.academy.later', { timeout: 4000 });
       await t.check('아침에는 안 들어감', "G.state === 'COMMUTE' && G.scene.mode === 'walk'");
       await t.js("(goto('COMMUTE', { home: true }), true)");
       await sleep(300);
@@ -113,7 +117,10 @@ export default async (t) => {
         await t.js('(G.scene.yaw = -Math.PI / 2, G.scene.followCamera(1), true)');
         await sleep(300);
         await t.shot(`${tag}door-${id}`, id + ' 문 앞');
-        await walk(t, 'up', `G.state === '${scene}'`, 6000);
+        await walk(t, 'up', `${P}.x >= 2160`);
+        await t.check(id + ' 문 가까이 가도 동그라미 밖이면 그대로', "G.state === 'COMMUTE'");
+        await standOn(t, id, go);
+        await t.waitFor(`G.state === '${scene}'`, { timeout: 4000 });
         await t.check(id + ' 문으로 들어감', 'true');
         await tap(t, 'academy-leave');
         await sleep(300);
@@ -127,7 +134,7 @@ export default async (t) => {
       await t.js('(G.scene.yaw = 0, G.scene.followCamera(1), true)');
       await walk(t, 'up', `${P}.y <= 1066`);
       await t.check('큰길로 나옴', "G.state === 'COMMUTE'");
-      await t.check('나무·친구가 상가 앞마당과 건물에 안 걸림', "(() => { for (let x = 2110; x <= 2200; x += 20) for (let y = 1110; y <= 1540; y += 20) if (G.scene.isBlocked(footBox(x, y))) return false; return true; })()");
+      await t.check('나무·친구가 상가 앞마당과 건물에 안 걸림', "(() => { for (let x = 2130; x <= 2200; x += 10) for (let y = 1110; y <= 1530; y += 20) if (G.scene.isBlocked(footBox(x, y))) return false; return true; })()");
     });
   }
 
@@ -233,6 +240,60 @@ export default async (t) => {
     });
   }
 
+  if (want('own')) await t.step('우리 집 노래', async () => {
+    await t.js("(goto('PIANO', { from: 'note' }), true)");
+    await sleep(200);
+    await t.shot(tag + 'own-menu', '노래 목록');
+    await tap(t, 'song-own');
+    await t.check('처음에는 넣는 화면', "G.scene.mode === 'record' && G.buttons.find(b => b.key === 'own-done').disabled");
+    for (const m of [64, 67, 72, 71, 69]) { const k = await key(m); await press(t, k.x, k.y); await sleep(40); }
+    await tap(t, 'own-len-2');
+    const b = await t.js('(() => { const k = G.scene.keys().find(k => k.m === 66); return { x: k.x + k.w / 2, y: k.y + 60 }; })()');
+    await press(t, b.x, b.y);
+    await t.check('검은건반은 넣지 않음', 'G.scene.draft.length === 5 && G.scene.msg === LINES.academy.ownWhite');
+    for (const m of [60, 62]) { const k = await key(m); await press(t, k.x, k.y); await sleep(40); }
+    await tap(t, 'own-back');
+    await t.check('길게, 하나 지우기', "JSON.stringify(G.scene.draft) === '[[64,1],[67,1],[72,1],[71,1],[69,2],[60,1]]'");
+    await sleep(150);
+    await t.shot(tag + 'own-record', '노래 넣기');
+    await tap(t, 'own-play');
+    await t.waitFor('G.scene.demo && G.scene.demo.i >= 3', { timeout: 5000 });
+    await tap(t, 'own-play');
+    await tap(t, 'own-done');
+    await t.check('저장되고 단계가 열림', `${SAVED}.mySong.length === 6 && G.scene.pick.id === 'own' && G.buttons.some(b => b.key === 'step-5')`);
+    await sleep(150);
+    await t.shot(tag + 'own-steps', '단계');
+    await tap(t, 'step-5');
+    await t.check('왼손 화음이 저절로 붙음', "G.scene.notes.map(n => n.ch || '-').join('') === 'C---F-'");
+    await tap(t, 'piano-back');
+    await tap(t, 'song-own');
+    await tap(t, 'step-3');
+    for (const m of [64, 67, 72, 71, 69, 60]) { const k = await key(m); await press(t, k.x, k.y); await sleep(40); }
+    await t.waitFor("G.scene.mode === 'result'", { timeout: 4000 });
+    await t.check('연습 기록', `${SAVED}.piano.own === 4`);
+    await t.check('틀린 값은 걸러 냄', "JSON.stringify(Store.clean({ ...G.save, mySong: [[61, 1], [60, 9], 'x', [60, 1]] }).mySong) === '[[60,1]]' && Store.clean(G.save).mySong.length === 6");
+    await t.js('(G.scene.start(SONGS.find(s => s.id === \'sunset\'), 1), true)');
+    await t.check('새로 지은 노래는 16마디', 'G.scene.notes.at(-1).at + G.scene.notes.at(-1).d === 64');
+  });
+
+  if (want('limit')) await t.step('학원은 하루 두 번까지', async () => {
+    await t.js("(G.save.todayDay = G.save.day, G.save.todayPeriod = 6, Academy.visit('piano'), goto('HOMEWORK_NOTE', { done: true }), true)");
+    await sleep(500);
+    await t.check('한 번 남음', "Academy.left('piano') === 1 && Academy.left('tkd') === 2");
+    await t.js("(goto('PIANO', {}), goto('HOMEWORK_NOTE', { done: true }), true)");
+    await sleep(400);
+    await t.check('두 번 가면 끝', `Academy.left('piano') === 0 && ${SAVED}.pianoIn === 2`);
+    await tap(t, 'academy');
+    await sleep(300);
+    await t.shot(tag + 'limit', '내일 또 가요');
+    await t.check('피아노만 못 누름', "G.buttons.some(b => /piano/.test(b.key) && b.disabled) && G.buttons.some(b => /tkd/.test(b.key) && !b.disabled)");
+    await t.js("(goto('COMMUTE', { home: true, at: 'piano' }), true)");
+    await sleep(300);
+    await t.check('길에서도 못 들어가고 이유를 말함', "G.scene.enterAcademy('piano') === false && G.state === 'COMMUTE' && G.scene.buddySay.text === LINES.academy.enough");
+    await t.js('(G.save.day++, true)');
+    await t.check('다음 날에는 다시 두 번', "Academy.left('piano') === 2");
+  });
+
   if (want('art')) {
     await t.step('미술 학원', async () => {
       await t.js("(goto('ART_ACADEMY', { from: 'note' }), G.save.points = 0, true)");
@@ -290,33 +351,35 @@ export default async (t) => {
     });
   }
 
-  if (want('tkd') || want('belt')) {
+  if (want('tkd') || want('belt') || want('forms')) {
+    /** 지금 차례부터 끝까지 맞게 누른다 */
     const form = async (shot) => {
       await t.waitFor("G.scene.mode === 'input'", { timeout: 20000 });
-      const n = await t.js('G.scene.form.length');
-      for (let i = 0; i < n; i++) {
-        await tap(t, 'move-' + (await t.js(`TKD_MOVES[G.scene.form[${i}]].id`)));
-        if (shot && !i) await t.shot(tag + 'input', '따라 하기');
+      const ids = await t.js('G.scene.form.slice(G.scene.i || 0).map(m => m.id)');
+      for (const [i, id] of ids.entries()) {
+        await tap(t, 'move-' + id);
+        if (shot && i === 1) await t.shot(tag + shot, '따라 하기');
       }
     };
-    if (want('tkd')) await t.step('태권도: 연습', async () => {
+    const miss = async () => tap(t, 'move-' + (await t.js('G.scene.moves.find(m => m !== G.scene.form[G.scene.i].id)')));
+    if (want('tkd')) await t.step('태권도: 토막 연습', async () => {
       await t.js("(goto('TAEKWONDO', { from: 'note' }), G.save.points = 0, true)");
       await sleep(500);
-      await t.check('처음은 흰띠, 심사 단추 없음', "G.save.tkdBelt === 0 && !G.buttons.some(b => b.key === 'tkd-test')");
+      await t.check('흰띠는 태극 1장만 열림, 심사 단추 없음', "G.save.tkdBelt === 0 && !G.buttons.some(b => b.key === 'tkd-test') && G.buttons.find(b => b.key === 'form-1').disabled");
       await t.shot(tag + 'tkd-menu', '띠 보기');
-      await tap(t, 'tkd-practice');
-      await t.waitFor('G.scene.demoI === 0', { timeout: 5000 });
-      await sleep(250);
+      await tap(t, 'part-0');
+      await t.waitFor('G.scene.demoI === 1', { timeout: 15000 });
+      await sleep(350);
       await t.shot(tag + 'demo', '사범님 시범');
       await t.waitFor("G.scene.mode === 'input'", { timeout: 15000 });
-      const bad = await t.js('TKD_MOVES[[0, 1, 2, 3].find(m => m !== G.scene.form[0])].id');
-      await tap(t, 'move-' + bad);
-      await t.check('틀리면 다시 보여 줌', "G.scene.wrong === 1");
+      await miss();
+      await t.check('틀리면 시범을 다시', 'G.scene.wrong === 1');
       await t.waitFor("G.scene.mode === 'demo'", { timeout: 3000 });
-      await form(true);
-      await t.waitFor('G.scene.round === 1', { timeout: 4000 });
-      await form();
-      await t.waitFor('G.scene.round === 2', { timeout: 4000 });
+      await form('input');
+      await t.waitFor("G.scene.round === 1 && G.scene.mode === 'input' && G.scene.blind", { timeout: 4000 });
+      await miss();
+      await miss();
+      await t.check('혼자 할 때는 틀려도 그 자리에서 이어 감', "G.scene.mode === 'input' && G.scene.i === 0 && G.scene.wrong === 2");
       await form();
       await t.waitFor("G.scene.mode === 'result'", { timeout: 4000 });
       await sleep(300);
@@ -325,7 +388,8 @@ export default async (t) => {
     });
     if (want('belt')) await t.step('하루 한 번만 셈 · 승급 심사', async () => {
       await t.js("(G.save.tkdDay = G.save.day, G.save.tkdCount = 1, G.save.points = 10, goto('TAEKWONDO', { from: 'note' }), true)");
-      await t.js('(G.scene.start(false), G.scene.round = 2, true)');
+      await tap(t, 'part-4');
+      await t.check('전체는 시범 없이 18품', "G.scene.mode === 'input' && G.scene.form.length === 20 && G.scene.form.at(-1).n === 18");
       await form();
       await t.waitFor("G.scene.mode === 'result'", { timeout: 4000 });
       await t.check('같은 날 두 번째는 안 셈', 'G.save.tkdCount === 1 && G.save.points === 10');
@@ -334,33 +398,40 @@ export default async (t) => {
       await sleep(200);
       await t.shot(tag + 'tkd-ready', '심사 볼 수 있음');
       await tap(t, 'tkd-test');
-      for (let k = 0; k < 3; k++) {
-        await t.waitFor("G.scene.mode === 'input'", { timeout: 20000 });
-        await tap(t, 'move-' + (await t.js('TKD_MOVES[[0, 1, 2, 3].find(m => m !== G.scene.form[0])].id')));
-      }
+      await t.check('심사는 시범 없이 바로', "G.scene.mode === 'input' && G.scene.test && G.scene.blind");
+      for (let k = 0; k < 3; k++) await miss();
       await t.waitFor("G.scene.mode === 'result'", { timeout: 4000 });
       await t.check('세 번 틀리면 다시 도전, 줄지 않음', 'G.scene.result.failed && G.save.tkdBelt === 0 && G.save.tkdCount === 4');
       await tap(t, 'tkd-again');
-      await form();
+      await miss();
+      await form('test');
       await t.waitFor("G.scene.mode === 'result'", { timeout: 4000 });
       await sleep(600);
-      await t.check('노란띠', `G.save.tkdBelt === 1 && ${SAVED}.tkdBelt === 1 && G.scene.msg === LINES.academy.belt.yellow`);
+      await t.check('태극 1장을 끝까지 → 노란띠', `G.save.tkdBelt === 1 && ${SAVED}.tkdBelt === 1 && G.scene.msg === LINES.academy.belt.yellow`);
       await t.shot(tag + 'belt', '노란띠가 됨');
     });
-    if (want('tkd')) await t.step('띠마다 · 동작마다', async () => {
+    if (want('forms')) await t.step('태극 1~4장의 동작', async () => {
       await t.js("(G.save.tkdBelt = 4, G.save.tkdCount = 41, goto('TAEKWONDO', {}), true)");
       await sleep(400);
-      await t.check('품띠 뒤에는 심사 없음', "!G.buttons.some(b => b.key === 'tkd-test')");
+      await t.check('품띠: 네 장 모두 열림, 심사 없음', "!G.buttons.some(b => b.key === 'tkd-test') && !G.buttons.some(b => b.key.startsWith('form-') && b.disabled)");
+      await t.check('동작 수 20·23·30·27, 토막을 합치면 전체', "[0,1,2,3].map(f => taegeuk(f).length).join() === '20,23,30,27' && [0,1,2,3].every(f => [0,1,2,3].flatMap(p => taegeuk(f, p)).length === taegeuk(f).length)");
       await t.shot(tag + 'poom', '품띠');
-      await t.js("(G.scene.start(false), G.scene.form = [0, 1], G.scene.mode = 'input', G.scene.i = 0, true)");
-      await sleep(100);
-      await t.check('동작 8개 단추', `G.buttons.filter(b => b.key.startsWith('move-')).length === 8 && ${FIT}`);
-      for (let m = 0; m < 8; m++) {
-        await t.js(`(G.scene.act(G.scene.kid, ${m}), G.scene.act(G.scene.master, ${m}), true)`);
-        await sleep(200);
-        await t.shot(`${tag}pose-${m}`, '동작 ' + m);
-        await sleep(700);
+      const seen = new Set();
+      for (let f = 0; f < 4; f++) {
+        await t.js(`(G.scene.menu(''), true)`);
+        await tap(t, 'form-' + f);
+        await tap(t, 'part-4');
+        await t.check(`태극 ${f + 1}장 단추가 화면 안에`, FIT);
+        const list = await t.js('G.scene.form.map(m => m.id)');
+        for (const [i, id] of list.entries()) {
+          if (seen.has(id)) continue;
+          seen.add(id);
+          await t.js(`(G.scene.act(G.scene.kid, G.scene.form[${i}]), G.scene.act(G.scene.master, G.scene.form[${i}]), true)`);
+          await sleep(230);
+          await t.shot(`${tag}pose-${id}`, id);
+        }
       }
+      await t.check('동작 15가지', String(seen.size === 15));
     });
   }
 };

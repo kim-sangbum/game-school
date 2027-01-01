@@ -3,6 +3,7 @@
  * PIANO (피아노 학원, 2D): 노래 고르기(menu) → 단계 고르기 → 치기(play) → 결과(result), 자유 연주(free).
  *  1 반짝이는 건반 → 2 계이름 → 3 오선 악보 → 4 박자(아무 건반이나 때맞춰) → 5 왼손 화음 + 오른손 가락
  * 건반과 화음은 버튼이 아니라 onDown에서 바로 소리 낸다(누르는 순간, 여러 손가락). 틀려도 벌칙은 없다.
+ * 「우리 집 노래」는 건반을 눌러 가락을 넣은 뒤(record, save.mySong) 다른 노래처럼 다섯 단계로 연습한다.
  * save.piano = { 노래 id: 마친 단계 비트 }
  */
 const KEYBOARD = { x: 20, y: 396, w: 1240, h: 314 };
@@ -44,6 +45,7 @@ Scenes.PIANO = {
   pausable: true,
   enter(arg = {}) {
     this.from = arg.from;
+    Academy.visit('piano');
     this.t = 0;
     this.held = new Map(); // 손가락 → 누르고 있는 건반
     this.lit = {}; // 건반 → 눌린 빛이 남은 시간
@@ -67,6 +69,48 @@ Scenes.PIANO = {
     this.demo = null;
   },
   stepsOf: (id) => G.save.piano[id] || 0,
+
+  /** 관리자 모드의 「넘기기」 */
+  adminSkip() {
+    if (this.mode === 'play') {
+      this.endT = 0;
+      this.hits = this.notes.length;
+      this.finish();
+    } else if (this.mode === 'record') this.menu(LINES.academy.pianoHello);
+    else Academy.leave('piano', this.from);
+  },
+
+  // ───────── 우리 집 노래 넣기 ─────────
+  record() {
+    Sfx.tap();
+    this.mode = 'record';
+    this.pick = null;
+    this.demo = null;
+    this.draft = (this.draft || G.save.mySong).map((n) => [...n]);
+    this.song = { beat: 0.5 };
+    this.say(LINES.academy.ownAsk);
+  },
+  recordKey(m, k) {
+    PianoSound.play(m);
+    this.glow(m);
+    if (!WHITES.includes(m % 12)) return this.say(LINES.academy.ownWhite);
+    if (this.draft.length >= OWN_MAX) return this.say(LINES.academy.ownFull);
+    this.draft.push([m, 1]);
+    this.sparks.push({ x: k.x + k.w / 2, t: 0, m });
+    return this.say(LINES.academy.ownAsk);
+  },
+  recordDone() {
+    const sv = G.save;
+    if (JSON.stringify(sv.mySong) !== JSON.stringify(this.draft)) {
+      sv.mySong = this.draft;
+      delete sv.piano.own; // 노래가 바뀌면 단계도 처음부터
+      Store.persist();
+    }
+    this.draft = null;
+    Sfx.good();
+    this.menu(LINES.academy.ownDone);
+    this.pick = ownSong(sv.mySong);
+  },
 
   // ───────── 시작과 끝 ─────────
   start(song, step) {
@@ -129,7 +173,7 @@ Scenes.PIANO = {
   },
   padRects: () => Object.entries(PADS).map(([id, P], i) => ({ id, P, x: 20, y: KEYBOARD.y + i * 106, w: 290, h: 98 })),
   onDown(p) {
-    if (this.mode !== 'play' && this.mode !== 'free') return;
+    if (!['play', 'free', 'record'].includes(this.mode)) return;
     if (this.mode === 'play' && this.step === 5) {
       const pad = this.padRects().find((r) => U.inRect(p, r));
       if (pad) {
@@ -158,6 +202,10 @@ Scenes.PIANO = {
   },
   press(m, k) {
     if (this.demo) this.demo = null;
+    if (this.mode === 'record') {
+      this.recordKey(m, k);
+      return;
+    }
     if (this.mode === 'free') {
       this.played++;
       this.last = m;
@@ -227,7 +275,7 @@ Scenes.PIANO = {
     for (const s of this.sparks) s.t += dt;
     this.sparks = this.sparks.filter((s) => s.t < 0.9);
     if (this.judge && (this.judge.t -= dt) <= 0) this.judge = null;
-    if (this.mode !== 'play') return;
+    if (this.mode !== 'play' && !(this.mode === 'record' && this.demo)) return;
     if (this.endT > 0) {
       this.endT -= dt;
       if (this.endT <= 0) this.finish();
@@ -270,16 +318,19 @@ Scenes.PIANO = {
     }
   },
   renderMenu() {
-    SONGS.forEach((s, i) => {
+    const own = ownSong(G.save.mySong);
+    [...SONGS, own || { id: 'own', name: '우리 집 노래', icon: '🏠', empty: true }].forEach((s, i) => {
       const done = this.stepsOf(s.id);
       D.button({
-        id: 'song-' + s.id, x: 20 + (i % 4) * 312, y: 108 + Math.floor(i / 4) * 126, w: 300, h: 116, fill: done === 31 ? '#fff3bf' : '#ffffff',
+        id: 'song-' + s.id, x: 20 + (i % 5) * 249, y: 108 + Math.floor(i / 5) * 126, w: 240, h: 116, fill: s.id === 'own' ? '#e5f9ee' : done === 31 ? '#fff3bf' : '#ffffff',
         draw: (x, y) => {
-          D.emoji(s.icon, x + 48, y + 58, 56);
-          D.text(s.name, x + 190, y + 40, { size: s.name.length > 6 ? 27 : 32 });
-          for (let k = 0; k < 5; k++) D.circle(x + 118 + k * 36, y + 84, 13, done & (1 << k) ? '#fcc419' : '#f1f3f5', done & (1 << k) ? '#e67700' : '#ced4da', 3);
+          D.emoji(s.icon, x + 38, y + 58, 50);
+          D.text(s.name, x + 150, y + 40, { size: s.name.length > 6 ? 23 : 28 });
+          if (s.empty) D.text('+ 노래 넣기', x + 150, y + 84, { size: 24, color: '#2b8a3e' });
+          else for (let k = 0; k < 5; k++) D.circle(x + 92 + k * 29, y + 84, 11, done & (1 << k) ? '#fcc419' : '#f1f3f5', done & (1 << k) ? '#e67700' : '#ced4da', 3);
         },
         onTap: () => {
+          if (s.empty) return this.record();
           Sfx.tap();
           this.pick = s;
           this.say(s.name);
@@ -317,12 +368,38 @@ Scenes.PIANO = {
         onTap: () => this.start(s, k + 1),
       });
     });
+    if (s.id === 'own') D.button({ id: 'own-edit', x: 820, y: 460, w: 280, h: 92, label: '노래 고치기', size: 34, fill: '#e5f9ee', onTap: () => this.record() });
     D.button({ id: 'step-close', x: 500, y: 460, w: 280, h: 92, label: '다른 노래', size: 36, onTap: () => { Sfx.tap(); this.pick = null; } });
+  },
+  renderRecord() {
+    const d = this.draft;
+    D.button({ id: 'own-done', x: 20, y: 250, w: 160, h: 132, fill: '#06d6a0', disabled: d.length < OWN_MIN, draw: (x, y) => { D.text('다', x + 80, y + 46, { size: 32, color: '#ffffff' }); D.text('넣었어요', x + 80, y + 88, { size: 32, color: '#ffffff' }); }, onTap: () => this.recordDone() });
+    D.text(this.msg, 700, 138, { size: 30, color: '#495057' });
+    D.text(`${d.length} / ${OWN_MAX}`, 1200, 138, { size: 26, color: '#868e96' });
+    // 마지막 음 열 개 (들어 볼 때는 울리는 음 둘레)
+    const end = this.demo ? U.clamp(this.demo.i + 4, Math.min(10, d.length), d.length) : d.length;
+    const from = Math.max(0, end - 10);
+    d.slice(from, end).forEach(([m, len], j) => {
+      const at = from + j;
+      const on = this.demo ? at === this.demo.i - 1 : at === d.length - 1;
+      const x = 262 + j * 104;
+      D.circle(x, 212, on ? 42 : 36, NOTE_COLORS[m % 12], on ? '#2b2d42' : '#ffffff', on ? 5 : 3);
+      D.text(NOTE_NAMES[m % 12], x, 214, { size: on ? 40 : 34, color: '#ffffff' });
+      if (m >= 72) D.circle(x, 212 - (on ? 52 : 46), 6, '#2b2d42');
+      D.rr(x - 20 * len, 264, 40 * len, 10, 5, NOTE_COLORS[m % 12]);
+    });
+    if (!d.length) D.emoji('🎵', 730, 214, 90);
+    const last = d[d.length - 1];
+    OWN_LENGTHS.forEach(([v, name, mark], k) => D.button({ id: 'own-len-' + k, x: 214 + k * 138, y: 290, w: 130, h: 80, fill: last && last[1] === v ? '#ffe066' : '#ffffff', disabled: !last, label: `${mark} ${name}`, size: 28, onTap: () => { Sfx.tap(); last[1] = v; } }));
+    D.button({ id: 'own-back', x: 646, y: 290, w: 190, h: 80, label: '하나 지우기', size: 28, disabled: !last, onTap: () => { Sfx.tap(); d.pop(); this.demo = null; } });
+    D.button({ id: 'own-clear', x: 844, y: 290, w: 190, h: 80, label: '처음부터', size: 28, disabled: !last, onTap: () => { Sfx.tap(); d.length = 0; this.demo = null; } });
+    D.button({ id: 'own-play', x: 1042, y: 290, w: 204, h: 80, label: '🎧 들어 보기', size: 28, disabled: !last, fill: this.demo ? '#ffe066' : '#ffffff', onTap: () => { this.notes = rawNotes(d); this.demo = this.demo ? null : { i: 0, t: -0.3 }; } });
   },
   renderScore() {
     const back = this.mode === 'free' ? '그만' : '노래';
     D.button({ id: 'piano-back', x: 20, y: 106, w: 160, h: 132, draw: (x, y) => { D.text('◀', x + 80, y + 48, { size: 44 }); D.text(back, x + 80, y + 100, { size: 30 }); }, onTap: () => this.menu(LINES.academy.pianoHello) });
     D.rr(SCORE.x, SCORE.y, SCORE.w, SCORE.h, 24, '#fffdf7', '#2b2d42', 3);
+    if (this.mode === 'record') return this.renderRecord();
     if (this.mode === 'free') {
       D.button({ id: 'piano-finish', x: 20, y: 250, w: 160, h: 132, fill: '#06d6a0', disabled: this.played < 8, draw: (x, y) => { D.text('다', x + 80, y + 46, { size: 32, color: '#ffffff' }); D.text('쳤어요!', x + 80, y + 88, { size: 32, color: '#ffffff' }); }, onTap: () => this.finish() });
       D.text(this.msg, 730, 146, { size: 30, color: '#495057' });

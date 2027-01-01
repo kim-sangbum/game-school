@@ -1,6 +1,7 @@
 // 편의점 뒤 큰 놀이터, 등교 시계, 우산, 눈 오는 날. 걷기 시험이라 단독으로 돌린다.
 // 실행: node ~/.claude/skills/dev-webgame-browser-test/scripts/tool.mjs run tests/park.mjs --url http://localhost:3100 --out test-results/park
 // ONLY=rides|friends|time|weather 하나만, PHONE=1이면 휴대폰(조이스틱을 터치로 민다).
+import { standOn } from './spot-helper.mjs';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const { ONLY, PHONE, PART } = process.env; // PART=1|2: rides를 반씩
 const P = 'G.scene.player';
@@ -42,22 +43,35 @@ export default async (t) => {
   if (want('rides')) {
     await t.step('큰 놀이터 들어가기', async () => {
       await open(1);
-      const bad = await t.js(`(() => { const s = G.scene, bad = []; for (const [id, R] of Object.entries(RIDES)) for (const k of ['exit', 'off']) { const e = R[k]; if (!e) continue; const b = footBox(e.x, e.y); if (s.isBlocked(b)) bad.push(id + k + ' 막힘'); for (const [o, Q] of Object.entries(RIDES)) if (o !== id && U.overlap(b, Q.zone)) bad.push(id + k + '→' + o); } return bad; })()`);
-      await t.check('내리는 자리가 막히지 않고 다른 기구와 겹치지 않음 ' + bad.join(), String(!bad.length));
+      const bad = await t.js(`(() => { const s = G.scene, bad = [], all = { ...Object.fromEntries(Object.keys(RIDES).map(id => [id, RIDES[id].spot])), store: STORE_SPOT }; const ids = Object.keys(all);
+        for (const id of ids) { const c = all[id]; if (s.isBlocked(footBox(c.x, c.y))) bad.push(id + ' 동그라미 막힘'); if (RIDES[id] && !PLAYGROUNDS.some(P => c.x - SPOT_R > P.x && c.x + SPOT_R < P.x + P.w && c.y - SPOT_R > P.y && c.y + SPOT_R < P.y + P.h)) bad.push(id + ' 놀이터 밖');
+          for (const o of ids) if (o > id && Math.hypot(c.x - all[o].x, c.y - all[o].y) < 90) bad.push(id + '~' + o + ' 가까움');
+          for (const k of ['exit', 'off']) { const e = (RIDES[id] || {})[k]; if (!e) continue; if (s.isBlocked(footBox(e.x, e.y))) bad.push(id + k + ' 막힘'); if (s.spotAt(e.x, e.y)) bad.push(id + k + '→' + s.spotAt(e.x, e.y)); } }
+        return bad; })()`);
+      await t.check('동그라미 사이가 넓고, 내리는 자리가 막히지 않음 ' + bad.join(), String(!bad.length));
       await at(1560, 1062);
       await t.shot(tag + 'enter', '큰길에서 들어가는 길');
-      await walk('down', `${P}.y > 1345`, 8000);
+      await walk('down', `${P}.y > 1390`, 8000);
       await t.check('큰 놀이터 안내', 'G.scene.invited.big && (G.scene.buddySay || {}).text === LINES.ride.inviteBig');
       await t.shot(tag + 'park', '큰 놀이터');
     });
-    const from = { slideBig: [60, 0, 'left'], slideTall: [60, 0, 'left'], slideSpiral: [60, 0, 'left'], swingA: [0, 62, 'up'], swingB: [0, 62, 'up'], seesawA: [0, 62, 'up'], seesawB: [0, 62, 'up'], spin: [0, -72, 'down'], gym: [0, 82, 'up'], sand: [0, 58, 'up'] };
-    for (const [n, [id, [dx, dy, dir]]] of Object.entries(from).entries()) {
+    const ids = ['slideBig', 'slideTall', 'slideSpiral', 'swingA', 'swingB', 'seesawA', 'seesawB', 'spin', 'gym', 'sand'];
+    for (const [n, id] of ids.entries()) {
       if (PART && (n < 4 ? '1' : '2') !== PART) continue;
       await t.step(id, async () => {
         const R = await t.js(`RIDES['${id}']`);
-        await at(R.kind === 'slide' ? R.zone.x + 30 + dx : R.x + dx, R.y + dy);
-        await walk(dir, "G.scene.mode === 'ride'");
-        await t.check(`${id}: 가까이 가면 탐`, `G.scene.ride.id === '${id}'`);
+        if (id === 'swingA' || id === 'sand') {
+          // 동그라미를 가로질러 지나가기만 한다
+          await at(R.spot.x + 90, R.spot.y + 4);
+          await walk('left', `${P}.x < ${R.spot.x - 60} || G.scene.mode === 'ride'`);
+          await t.check(`${id}: 지나가기만 하면 안 탐`, "G.scene.mode === 'walk'");
+          await at(R.spot.x + 42, R.spot.y + 4);
+          await sleep(900);
+          await t.check(`${id}: 동그라미 바로 옆에 서 있어도 안 탐`, "G.scene.mode === 'walk'");
+        }
+        await standOn(t, id, walk);
+        await t.waitFor("G.scene.mode === 'ride'", { timeout: 4000 });
+        await t.check(`${id}: 동그라미 안에 서면 탐`, `G.scene.ride.id === '${id}'`);
         const marks = R.kind === 'slide' ? [1, 1 + R.climb + R.go * 0.35, ...(R.spiral ? [1 + R.climb + R.go * 0.55, 1 + R.climb + R.go * 0.68] : []), 1 + R.climb + R.go * 0.8] : R.kind === 'gym' ? [1.2, 3.2] : [R.time * 0.55];
         if (R.spiral) {
           // 내려오는 내내 아이 바로 밑에 홈통이 있고, 얼굴은 나아가는 쪽을 본다
@@ -103,8 +117,8 @@ export default async (t) => {
       await t.js('(G.scene.clock = SCHOOL_TIME - HURRY_TIME - 0.3, true)');
       await t.waitFor('G.scene.hurried && (G.scene.buddySay || {}).text === LINES.clock.hurry', { timeout: 4000 });
       await t.shot(tag + 'hurry', '재촉');
-      await at(1890, 1452);
-      await walk('up', "G.scene.mode === 'ride'");
+      await standOn(t, 'swingA', walk);
+      await t.waitFor("G.scene.mode === 'ride'", { timeout: 4000 });
       await t.js('(G.scene.clock = SCHOOL_TIME - 0.5, true)');
       await t.waitFor("G.scene.mode === 'done'", { timeout: 4000 });
       await t.check('시간이 다 되면 놀다가도 학교로, 점수는 그대로', '!G.scene.ride && G.dayLog.onTime === false && (G.scene.buddySay || {}).text === LINES.clock.late && G.hits === 0');

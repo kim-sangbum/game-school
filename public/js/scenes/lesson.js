@@ -320,6 +320,10 @@ Scenes.LESSON = {
   },
   /** 다음 칸이 같은 장소면 쉬는 시간 카드, 아니면 학교로 나간다 */
   leave() {
+    if (G.admin && G.admin.single) {
+      goto('ADMIN');
+      return;
+    }
     if (G.replay) {
       goto('CALENDAR', { day: G.replay.day });
       return;
@@ -387,7 +391,7 @@ Scenes.LESSON = {
     }
     if (kind === 'tidy' || kind === 'lunch') {
       const f = this.foods.find((x) => !x.placed && x.wrong >= 2);
-      return f ? TeacherHint.sort(f.feast ? { ...f, cat: 'feast' } : f, this.cells.find((c) => c.cat === f.cat).label, this.game.unit || (kind === 'tidy' ? '바구니' : '칸')) : null;
+      return f ? TeacherHint.sort(f.feast ? { ...f, cat: 'feast' } : f, this.cells.find((c) => c.cat === f.cat).label, this.game.unit || '칸') : null;
     }
     if (kind === 'music' || kind === 'drama') {
       if (this.missN < 2 || this.seqMode === 'clear') return null;
@@ -648,7 +652,7 @@ Scenes.LESSON = {
     D.emoji(this.sticker || '👏', 640, 402, 90);
     if (this.artwork) Gallery.frame(this.artwork, 322, 340, 212);
     D.text(!this.sticker ? '다시 해 보기 성공!' : this.slot.special ? '기념 스티커를 받았어요!' : '스티커를 받았어요!', 640, 520, { size: 30, color: '#e76f51' });
-    D.button({ id: 'lesson-next', x: 1000, y: 610, w: 260, h: 96, label: G.replay ? '📅 달력' : '다음 →', fill: '#06d6a0', color: '#ffffff', size: 38, onTap: () => this.leave() });
+    D.button({ id: 'lesson-next', x: 1000, y: 610, w: 260, h: 96, label: G.admin && G.admin.single ? '☰ 목록' : G.replay ? '📅 달력' : '다음 →', fill: '#06d6a0', color: '#ffffff', size: 38, onTap: () => this.leave() });
   },
 
   renderBreak() {

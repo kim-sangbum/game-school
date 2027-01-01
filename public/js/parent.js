@@ -136,6 +136,7 @@ const ParentPage = {
       ...this.missed(),
       ...this.backup(message),
       ...this.install(),
+      ...this.admin(),
     );
   },
   results() {
@@ -155,7 +156,7 @@ const ParentPage = {
     if (rows.length) out.push(this.el('table', '', this.el('tbody', '', ...rows)));
     else out.push(this.el('p', 'parent-note', '아직 기록이 없어요. 지금부터 푸는 국어·수학·영어 문제가 여기에 모여요.'));
     if (play.length) out.push(this.el('p', 'parent-note', '마친 활동: ' + play.join(' · ')));
-    const songs = SONGS.filter((s) => G.save.piano[s.id]).map((s) => `${s.name} ${PIANO_STEPS.filter((_, k) => G.save.piano[s.id] & (1 << k)).length}/5`);
+    const songs = [...SONGS, { id: 'own', name: '우리 집 노래' }].filter((s) => G.save.piano[s.id]).map((s) => `${s.name} ${PIANO_STEPS.filter((_, k) => G.save.piano[s.id] & (1 << k)).length}/5`);
     const academy = [songs.length ? `피아노(${songs.join(', ')})` : '', Gallery.all('academy').length ? `미술 작품 ${Gallery.all('academy').length}점` : '', G.save.tkdCount ? `태권도 ${BELTS[G.save.tkdBelt].name}, 연습 ${G.save.tkdCount}번` : ''].filter(Boolean);
     if (academy.length) out.push(this.el('p', 'parent-note', '학원: ' + academy.join(' · ')));
     return out;
@@ -208,6 +209,39 @@ const ParentPage = {
         this.home('진도를 바꿨어요.');
       }, 'restore-ok'),
       this.button('아니요', '', () => this.home('진도는 그대로예요.'), 'restore-no')));
+  },
+  /** 관리자 모드: 번호를 아직 안 정했으면 먼저 정한다 */
+  admin() {
+    return [
+      this.el('h3', '', '관리자 모드'),
+      this.el('p', 'parent-note', '원하는 날짜의 수업이나 놀이를 바로 열어 볼 수 있어요. 연습장이라 아이의 진도와 점수는 바뀌지 않아요.'),
+      this.el('div', 'parent-row', this.button('🛠️ 관리자 모드', 'primary', () => this.askPin(!Admin.pin()), 'admin-open'),
+        ...(Admin.pin() ? [this.button('번호 다시 정하기', '', () => this.askPin(true), 'admin-reset')] : [])),
+    ];
+  },
+  askPin(isNew) {
+    const input = this.el('input', 'parent-pin');
+    Object.assign(input, { type: 'password', inputMode: 'numeric', maxLength: 4, autocomplete: 'off', id: 'admin-pin' });
+    input.setAttribute('aria-label', '숫자 4자리');
+    const note = this.el('p', 'parent-msg', '');
+    note.setAttribute('role', 'status');
+    const ok = () => {
+      const v = input.value.trim();
+      if (isNew ? /^\d{4}$/.test(v) : v === Admin.pin()) {
+        if (isNew) Admin.setPin(v);
+        this.close();
+        Admin.enter();
+        return;
+      }
+      note.textContent = isNew ? '숫자 4개를 눌러 주세요.' : '번호가 달라요. 잊었으면 뒤로 가서 「번호 다시 정하기」를 누르세요.';
+      input.value = '';
+      input.focus();
+    };
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
+    this.show(this.el('h2', '', isNew ? '쓸 번호 4자리를 정하세요' : '관리자 번호를 누르세요'), input,
+      this.el('div', 'parent-row', this.button('들어가기', 'primary', ok, 'admin-ok'), this.button('뒤로', '', () => this.home())), note,
+      this.el('p', 'parent-note', '번호는 이 기기에만 저장돼요. 다른 기기에서는 따로 정하세요.'));
+    input.focus();
   },
   install() {
     const out = [this.el('h3', '', '앱처럼 쓰기')];

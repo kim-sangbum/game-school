@@ -3,40 +3,50 @@
  * 동네 놀이터 두 곳 (등굣길·하굣길 COMMUTE에 섞어 쓴다: { ...Walk3D, ...Playground, ... }).
  *  - 집 앞 놀이터: 기본 미끄럼틀·그네·시소
  *  - 편의점 뒤 큰 놀이터: 미끄럼틀 3가지(기본·높은·빙글), 그네 2틀, 시소 2개, 뺑뺑이, 정글짐, 모래밭, 친구 8명
- * 놀이기구 앞(zone)에 닿으면 저절로 타고(mode 'ride'), 누르거나 조이스틱을 새로 밀면 내린다.
- * 좌표는 평면 px(1단위 = 20px). 미끄럼틀 d = -1이면 계단이 동쪽, 내려오는 쪽이 서쪽.
+ * 노란 동그라미(spot) 안에 잠깐 서 있으면 타고(mode 'ride'), 누르거나 조이스틱을 새로 밀면 내린다.
+ * 편의점과 학원 문도 같은 동그라미를 쓴다(checkSpots). 좌표는 평면 px(1단위 = 20px).
  */
 const SIT_H = 0.83; // 앉은 아이의 발바닥 기준점에서 엉덩이 아래까지 (단위)
 const PLAYGROUNDS = [
-  { id: 'home', x: 30, y: 1470, w: 320, h: 255, color: '#ffd6a5', invite: 'invite', label: ['놀이터', 120, 1500, 4.8, 7] },
-  { id: 'big', x: 1480, y: 1320, w: 660, h: 440, color: '#ffe0b5', invite: 'inviteBig', label: ['큰 놀이터', 1770, 1322, 6.5, 11] },
+  { id: 'home', x: 20, y: 1455, w: 345, h: 300, color: '#ffd6a5', invite: 'invite', label: ['놀이터', 215, 1470, 4.8, 7] },
+  { id: 'big', x: 1290, y: 1336, w: 880, h: 444, color: '#ffe0b5', invite: 'inviteBig', label: ['큰 놀이터', 1840, 1338, 6.5, 11] },
 ];
-const slideRide = (x, y, H, L, more) => {
+// 타거나 들어가는 자리(spot): 노란 동그라미 안에 가만히 서 있으면 동그라미가 차오르고, 다 차면 시작한다
+const SPOT_R = 34;
+const SPOT_TIME = 0.5;
+const SPIRAL = { ax: 1.1, r: 1.7, turns: 1.5 }; // 빙글 미끄럼틀: 기둥 자리(계단 기준), 반지름, 바퀴 수
+/** 미끄럼틀: (x, y)는 꼭대기 아래, (fx, fy)는 내려가는 쪽. 계단은 반대쪽 */
+const slideRide = (x, y, H, L, [dx, dy], more = {}) => {
+  const k = Math.hypot(dx, dy);
+  const fx = dx / k;
+  const fy = dy / k;
+  const at = (u, v = 0) => ({ x: x + u * fx - v * fy, y: y + u * fy + v * fx }); // u 앞(내려가는 쪽), v 옆 (px)
   const foot = (2.05 + H * 0.625) * 20;
   const climb = 0.75 * H;
   const go = 0.3 * L;
-  return { kind: 'slide', x, y, H, L, climb, go, time: 1.0 + climb + go + 0.5, zone: { x: x + foot - 10, y: y - 18, w: 30, h: 36 }, off: { x: x + foot + 46, y }, exit: { x: x - (L + 1.2) * 20, y }, walls: [{ x: x - (L - 0.6) * 20, y: y - 15, w: (L - 0.6) * 20 + foot - 10, h: 30 }], ...more };
+  const walls = [];
+  const block = (u, v, r) => walls.push({ x: at(u, v).x - r, y: at(u, v).y - r, w: r * 2, h: r * 2 });
+  for (let u = 14 - foot; u < (more.spiral ? 0 : (L - 0.6) * 20); u += 12) block(u, 0, 13);
+  if (more.spiral) block(SPIRAL.ax * 20, 0, 45);
+  return { kind: 'slide', x, y, fx, fy, H, L, climb, go, time: 1.0 + climb + go + 0.5, spot: at(-foot - 30), off: at(-foot - 74), exit: more.spiral ? at((SPIRAL.ax + SPIRAL.r) * 20, -72) : at((L + 1.2) * 20), walls, ...more };
 };
-const swingRide = (x, y, friend) => ({ kind: 'swing', x, y, friend, time: 6, zone: { x: x - 50, y: y + 17, w: 100, h: 26 }, exit: { x, y: y + 61 }, walls: [{ x: x - 50, y: y - 15, w: 100, h: 30 }] });
-const seesawRide = (x, y, friend) => ({ kind: 'seesaw', x, y, friend, time: 6, zone: { x: x - 54, y: y - 28, w: 108, h: 54 }, exit: { x, y: y - 46 }, walls: [{ x: x - 50, y: y - 8, w: 100, h: 16 }] });
-const SPIRAL = { ax: 1.1, r: 1.7, turns: 1.5 }; // 빙글 미끄럼틀: 기둥 자리(계단 기준), 반지름, 바퀴 수
+const swingRide = (x, y, friend) => ({ kind: 'swing', x, y, friend, time: 6, spot: { x, y: y + 50 }, exit: { x, y: y + 104 }, walls: [{ x: x - 50, y: y - 15, w: 100, h: 30 }] });
+const seesawRide = (x, y, friend) => ({ kind: 'seesaw', x, y, friend, time: 6, spot: { x: x + 84, y }, exit: { x: x - 10, y: y - 42 }, walls: [{ x: x - 50, y: y - 8, w: 100, h: 16 }] });
 const RIDES = {
-  slide: slideRide(150, 1612, 2, 3),
-  swing: swingRide(275, 1505),
-  seesaw: seesawRide(280, 1694),
-  slideBig: slideRide(1580, 1380, 2, 3, { colors: ['#51cf66', '#2b8a3e'] }),
-  slideTall: slideRide(1690, 1480, 4, 6, { say: 'tall', colors: ['#ffa94d', '#e8590c'] }),
-  slideSpiral: {
-    ...slideRide(1690, 1592, 4.2, 9, { say: 'spiral' }), spiral: true, exit: { x: 1634, y: 1662 },
-    walls: [{ x: 1622, y: 1546, w: 92, h: 92 }, { x: 1714, y: 1577, w: 60, h: 30 }],
-  },
+  slide: slideRide(298, 1596, 2, 3, [-0.26, 0.97]),
+  swing: swingRide(110, 1515),
+  seesaw: seesawRide(95, 1690),
+  // 미끄럼틀 세 개는 바깥에서 올라가 가운데로 내려온다 (각도가 모두 다르다)
+  slideBig: slideRide(1680, 1455, 2, 3, [-0.62, 0.78], { colors: ['#51cf66', '#2b8a3e'] }),
+  slideTall: slideRide(1447, 1611, 4, 6, [0.97, -0.24], { say: 'tall', colors: ['#ffa94d', '#e8590c'] }),
+  slideSpiral: slideRide(1769, 1606, 4.2, 9, [-0.17, -0.98], { say: 'spiral', spiral: true }),
   swingA: swingRide(1890, 1390, 0),
-  swingB: swingRide(2030, 1390),
-  seesawA: seesawRide(1890, 1540, 1),
-  seesawB: seesawRide(2030, 1540),
-  spin: { kind: 'spin', x: 1950, y: 1665, friend: 2, time: 6.5, zone: { x: 1904, y: 1630, w: 92, h: 70 }, exit: { x: 1950, y: 1606 }, walls: [{ x: 1916, y: 1642, w: 68, h: 46 }] },
-  gym: { kind: 'gym', x: 1800, y: 1660, friend: 3, time: 6.4, zone: { x: 1776, y: 1694, w: 48, h: 22 }, exit: { x: 1800, y: 1740 }, walls: [{ x: 1766, y: 1628, w: 68, h: 64 }] },
-  sand: { kind: 'sand', x: 2075, y: 1665, friend: 4, time: 6, zone: { x: 2034, y: 1634, w: 84, h: 62 }, exit: { x: 2075, y: 1722 }, walls: [] },
+  swingB: swingRide(2040, 1390),
+  seesawA: seesawRide(1890, 1555, 1),
+  seesawB: seesawRide(2050, 1555),
+  gym: { kind: 'gym', x: 1890, y: 1670, friend: 3, time: 6.4, spot: { x: 1890, y: 1724 }, exit: { x: 1950, y: 1740 }, walls: [{ x: 1856, y: 1638, w: 68, h: 64 }] },
+  spin: { kind: 'spin', x: 2000, y: 1665, friend: 2, time: 6.5, spot: { x: 2000, y: 1724 }, exit: { x: 2000, y: 1624 }, walls: [{ x: 1966, y: 1642, w: 68, h: 46 }] },
+  sand: { kind: 'sand', x: 2110, y: 1665, friend: 4, time: 6, spot: { x: 2110, y: 1724 }, exit: { x: 2110, y: 1612 }, walls: [] },
 };
 // 큰 놀이터 친구들. 앞의 5명은 놀이기구에 있고(RIDES의 friend), 뒤의 3명은 뛰어다니거나 서 있다
 const KID_LOOKS = [
@@ -49,7 +59,8 @@ const KID_LOOKS = [
   { hair: 'short', hairColor: '#3b2416', headwear: 'none', face: 'bandage', top: 'heart', topColor: '#ffd43b', bottom: 'jeans', shoes: 'high' },
   { hair: 'braids', hairColor: '#1b1b1b', headwear: 'ribbon', face: 'none', top: 'sailor', bottom: 'check', shoes: 'maryjane' },
 ];
-const KID_SPOTS = [[1870, 1390], [1850, 1540], [1974, 1665], [1784, 1646], [2057, 1656], [1560, 1660], [1560, 1660], [1835, 1452]];
+const KID_RUN = { x: 1635, y: 1690 }; // 술래잡기 하는 곳
+const KID_SPOTS = [[1870, 1390], [1850, 1555], [2024, 1665], [1874, 1656], [2092, 1656], [1620, 1690], [1650, 1690], [1800, 1452]];
 
 const Playground = {
   /** 충돌 상자 */
@@ -63,6 +74,8 @@ const Playground = {
     this.rideUp = 0; // 높은 곳에 있으면 카메라도 올린다
     this.invited = {}; // 놀이터에 들어왔다고 말했는지
     this.castle = 0.35; // 모래성 크기
+    this.spot = null; // 차오르는 동그라미 { id, t }
+    this.lastX = this.lastY = 0;
   },
 
   // ───────── 만들기 ─────────
@@ -73,14 +86,16 @@ const Playground = {
       obj.rotation.y = rot;
       scene.add(obj);
     };
+    this.parkNames = [];
     for (const P of PLAYGROUNDS) {
       flat(P.x, P.y, P.w, P.h, P.color, 0.034);
       const [text, x, y, h, w] = P.label;
-      label(text, x, y, h, w, { size: 64, color: '#7f5539' });
+      this.parkNames.push(label(text, x, y, h, w, { size: 64, color: '#7f5539' }));
     }
     flat(1480, 1250, 180, 72, '#ffe0b5', 0.03); // 큰길에서 내려가는 길
     flat(1480, 1040, 180, 212, '#ffe0b5', 0.03);
-    const dots = [];
+    const dots = Object.values(RIDES).map((R) => R.spot);
+    if (this.home) dots.push(STORE_SPOT, ...Object.values(ACADEMIES).map((A) => this.academySpot(A)));
     for (const [id, R] of Object.entries(RIDES)) {
       let o;
       if (R.kind === 'slide') o = { root: buildSlide(R.H, R.L, R.colors, R.spiral ? SPIRAL : null) };
@@ -89,24 +104,23 @@ const Playground = {
       else if (R.kind === 'spin') o = buildSpinner();
       else if (R.kind === 'gym') o = { root: buildJungleGym() };
       else o = buildSandpit();
-      put(o.root, R.x, R.y, R.kind === 'slide' ? Math.PI : 0);
+      put(o.root, R.x, R.y, R.kind === 'slide' ? Math.atan2(-R.fy, R.fx) : 0);
       this.rideObj[id] = o;
-      const z = R.zone;
-      if (R.kind === 'slide') dots.push([z.x + 20, R.y]);
-      else if (R.kind === 'seesaw') dots.push([R.x + 65, R.y]);
-      else if (R.kind === 'spin') dots.push([R.x, R.y - 46]);
-      else if (R.kind !== 'sand') dots.push([R.x, z.y + 18]);
     }
     this.swing = this.rideObj.swing;
     this.seesaw = this.rideObj.seesaw;
     // 타는 곳 표시: 바닥의 노란 동그라미
-    const geo = new THREE.CircleGeometry(0.75, 20);
+    const geo = new THREE.CircleGeometry(SPOT_R / U3, 28);
     geo.rotateX(-Math.PI / 2);
     const inst = new THREE.InstancedMesh(geo, World3D.basic('#ffd43b'), dots.length);
     const mtx = new THREE.Matrix4();
-    dots.forEach(([x, y], i) => inst.setMatrixAt(i, mtx.setPosition(w3(x, y, 0.05))));
+    dots.forEach((d, i) => inst.setMatrixAt(i, mtx.setPosition(w3(d.x, d.y, 0.05))));
     inst.frustumCulled = false;
     scene.add(inst);
+    // 서 있는 동안 차오르는 주황 동그라미
+    this.spotFill = new THREE.Mesh(geo, World3D.basic('#ff922b'));
+    this.spotFill.visible = false;
+    scene.add(this.spotFill);
     this.buildKids(scene, weather);
   },
 
@@ -195,33 +209,56 @@ const Playground = {
     this.kids.forEach((f, i) => {
       if (!f.run) return;
       const a = -this.t * 1.5 - i * 2.2;
-      f.x = 1560 + Math.cos(a) * 46;
-      f.y = 1660 + Math.sin(a) * 52;
+      f.x = KID_RUN.x + Math.cos(a) * 46;
+      f.y = KID_RUN.y + Math.sin(a) * 50;
       f.sprite.position.copy(w3(f.x, f.y, Math.abs(Math.sin(this.t * 9 + i)) * 0.22));
-      f.sprite.rotation.y = Math.atan2(Math.sin(a) * 46, -Math.cos(a) * 52);
+      f.sprite.rotation.y = Math.atan2(Math.sin(a) * 46, -Math.cos(a) * 50);
     });
   },
 
   // ───────── 타기 ─────────
-  /** 놀이기구 앞에 닿으면 저절로 탄다 */
-  checkRides() {
-    const box = footBox(this.player.x, this.player.y);
+  /** 지금 들어가 있는 동그라미: 놀이기구 이름, 'store', 학원 이름. 없으면 null */
+  spotAt(x, y) {
+    const near = (c) => Math.hypot(x - c.x, y - c.y) < SPOT_R;
+    return Object.keys(RIDES).find((id) => near(RIDES[id].spot)) || (near(STORE_SPOT) && 'store') || Object.keys(ACADEMIES).find((id) => near(this.academySpot(ACADEMIES[id]))) || null;
+  },
+  spotPos(id) {
+    return id === 'store' ? STORE_SPOT : RIDES[id] ? RIDES[id].spot : this.academySpot(ACADEMIES[id]);
+  },
+  /** 동그라미 안에 가만히 서 있으면 탄다·들어간다. 걸어서 지나가는 동안에는 차오르지 않는다. 장면이 바뀌었으면 true */
+  checkSpots(dt) {
+    const p = this.player;
     for (const P of PLAYGROUNDS) {
-      if (this.invited[P.id] || !U.overlap(box, P)) continue;
+      if (this.invited[P.id] || !U.overlap(footBox(p.x, p.y), P)) continue;
       this.invited[P.id] = true;
       this.speakBuddy(LINES.ride[P.invite]);
     }
-    if (this.rideLock) {
-      const z = RIDES[this.rideLock].zone;
-      if (!U.overlap(box, { x: z.x - 14, y: z.y - 14, w: z.w + 28, h: z.h + 28 })) this.rideLock = null;
+    const still = Math.hypot(p.x - this.lastX, p.y - this.lastY) < 0.5;
+    this.lastX = p.x;
+    this.lastY = p.y;
+    const id = this.spotAt(p.x, p.y);
+    if (id !== this.rideLock) this.rideLock = null; // 방금 나온 동그라미는 한 번 벗어나야 다시 쓴다
+    if (!id || id === this.rideLock || this.munch) this.spot = null;
+    else if (!this.spot || this.spot.id !== id) this.spot = { id, t: 0 };
+    else if (still) this.spot.t += dt;
+    const k = this.spot ? Math.min(1, this.spot.t / SPOT_TIME) : 0;
+    this.spotFill.visible = k > 0;
+    if (k > 0) {
+      const c = this.spotPos(id);
+      this.spotFill.position.copy(w3(c.x, c.y, 0.07));
+      this.spotFill.scale.set(k, 1, k);
     }
-    for (const id in RIDES) {
-      if (id === this.rideLock || !U.overlap(box, RIDES[id].zone)) continue;
-      this.mode = 'ride';
-      this.ride = { id, kind: RIDES[id].kind, t: 0, free: false, said: false, from: { x: this.player.x, y: this.player.y } };
-      this.camDrag = null;
-      return;
-    }
+    if (k < 1) return false;
+    this.spot = null;
+    this.spotFill.visible = false;
+    this.rideLock = id;
+    if (id === 'store') return this.enterStore();
+    if (ACADEMIES[id]) return this.enterAcademy(id);
+    this.rideLock = null;
+    this.mode = 'ride';
+    this.ride = { id, kind: RIDES[id].kind, t: 0, free: false, said: false, from: { x: p.x, y: p.y } };
+    this.camDrag = null;
+    return false;
   },
   updateRide(dt) {
     const r = this.ride;
@@ -339,12 +376,14 @@ const Playground = {
     if (puppyOn) this.buddy = { x: pu.position.x * U3, y: pu.position.z * U3 };
     r.puppyOn = puppyOn;
   },
-  /** u: 미끄럼틀 기준 앞(내려가는 쪽) 거리, v: 옆 거리. 계단은 동쪽, 내려오는 곳은 서쪽이다 */
+  /** u: 미끄럼틀 기준 앞(내려가는 쪽) 거리, v: 옆 거리. 방향은 R.fx, R.fy */
   poseSlide(dt, r, R, { av, cx, cz, ease, sit }) {
     const { H, L, climb, go } = R;
     const t1 = 0.3 + climb;
     const t2 = t1 + 0.7;
     const t3 = t2 + go;
+    const rx = r.from.x / U3 - cx;
+    const rz = r.from.y / U3 - cz;
     let u;
     let v = 0;
     let h = 0;
@@ -352,9 +391,9 @@ const Playground = {
     if (r.t < t1) {
       const k0 = ease(0, 0.3);
       const c = U.clamp((r.t - 0.3) / climb, 0, 1);
-      u = U.lerp(cx - r.from.x / U3, -2.05 - H * 0.625, k0) + c * H * 0.625;
+      u = U.lerp(rx * R.fx + rz * R.fy, -2.05 - H * 0.625, k0) + c * H * 0.625;
       h = c * (H + 0.08);
-      v = U.lerp(cz - r.from.y / U3, 0, k0);
+      v = U.lerp(-rx * R.fy + rz * R.fx, 0, k0);
       this.avatar.update(dt, true);
     } else if (r.t < t2) {
       u = U.lerp(-2.05, -0.75, ease(t1, t1 + 0.5));
@@ -372,7 +411,7 @@ const Playground = {
         u = SPIRAL.ax + Math.cos(a) * SPIRAL.r;
         v = -Math.sin(a) * SPIRAL.r;
         h = U.lerp(H + 0.1, 0.27, kk) - SIT_H;
-        // 진행 방향 (세계 좌표: x = cx - u, z = cz - v)
+        // 진행 방향
         face = a - Math.PI * 2;
         v -= up * 3.4;
       } else {
@@ -383,8 +422,8 @@ const Playground = {
       h = U.lerp(h, 0, up);
       sit((R.spiral ? -1.25 : -1.57 + Math.atan2(H - 0.2, L)) * (1 - up), -2.6 * (1 - up)); // 두 팔 번쩍
     }
-    av.position.set(cx - u, h, cz - v);
-    av.rotation.set(0, face, 0);
+    av.position.set(cx + u * R.fx - v * R.fy, h, cz + u * R.fy + v * R.fx);
+    av.rotation.set(0, face + Math.atan2(-R.fy, R.fx) - Math.PI, 0);
   },
 };
 

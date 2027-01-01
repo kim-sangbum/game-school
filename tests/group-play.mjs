@@ -209,7 +209,12 @@ async function doRecess(t, io, { checks, tag }) {
       else await sleep(30);
     },
     rope: async () => {
-      if (await t.js('G.scene.ropeSoon()')) await io.clickL(t, 640, 400);
+      const s = await t.js("(() => { const r = G.scene.rope; return { soon: G.scene.ropeSoon(), can: r.jump < 0 && r.stop <= 0 && !r.trick && !r.did && r.a < 2.6, n: r.bonus }; })()");
+      if (s.can) {
+        await io.clickL(t, 966 + (s.n % 2) * 196, 660); // 빙글 돌기 · 땅 짚기
+        if (s.n < 2) { await new Promise((r) => setTimeout(r, 130)); await t.shot(`${tag}-trick${s.n}`, '줄넘기 동작'); }
+      }
+      if (s.soon) await io.clickL(t, 640, 400);
       else await sleep(25);
     },
     statue: async () => {
@@ -246,7 +251,7 @@ async function doRecess(t, io, { checks, tag }) {
   }
   const n = await t.js('G.scene.count');
   const min = { ball: 6, rope: 6, statue: 3, hop: 15, bubble: 12, bag: 6 }[kind];
-  await t.check(`${tag}: ${n}번 성공 (${min}번 이상), 정한 횟수마다 점수 +1 (최대 5)`, `G.scene.count >= ${min} && G.hits - ${stars0} === Math.min(5, Math.floor(G.scene.count / G.scene.game.per))`);
+  await t.check(`${tag}: ${n}번 성공 (${min}번 이상), 정한 횟수마다 점수 +1 (최대 5)${kind === 'rope' ? ', 동작 점수 따로 (최대 5)' : ''}`, `G.scene.count >= ${min} && ${kind === 'rope' ? 'G.scene.rope.bonus >= 2 && G.scene.rope.bonus <= 5 && G.hits - G.scene.rope.bonus' : 'G.hits'} - ${stars0} === Math.min(5, Math.floor(G.scene.count / G.scene.game.per))`);
   return t.js(`G.hits - ${stars0}`);
 }
 
