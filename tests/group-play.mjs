@@ -204,7 +204,7 @@ async function doRecess(t, io, { checks, tag }) {
   const kind = await t.js('G.scene.game.kind');
   const step = {
     ball: async () => {
-      const b = await t.js('(() => { const b = G.scene.air.filter(b => !b.out && b.vy > 0 && b.y > 300).sort((a, c) => c.y - a.y)[0]; return b ? { x: b.x + b.vx * 0.05, y: b.y + b.vy * 0.05 } : null; })()');
+      const b = await t.js('(() => { const b = G.scene.air.filter(b => !b.out && b.vy > 0 && b.y > G.scene.ballTop() + 12).sort((a, c) => c.y - a.y)[0]; return b ? { x: b.x + b.vx * 0.05, y: b.y + b.vy * 0.05 } : null; })()');
       if (b) await io.clickL(t, b.x, b.y);
       else await sleep(30);
     },

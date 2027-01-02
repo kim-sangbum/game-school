@@ -52,7 +52,7 @@ const Walk3D = {
     const p = this.player;
     p.moving = true;
     p.face = Math.atan2(mx, my);
-    const d = this.speed * dt;
+    const d = this.speed * (this.walkPace ? this.walkPace() : 1) * dt;
     if (mx) this.tryMove(mx * d, 0);
     if (my && this.mode === 'walk') this.tryMove(0, my * d);
   },

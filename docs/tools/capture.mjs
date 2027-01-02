@@ -74,7 +74,7 @@ export default async (t) => {
   await shot('greet', '집을 나서며 인사. 단추를 누르면 아이가 꾸벅 인사해요');
 
   // 5) 횡단보도에서 기다리기 (도착한 자리에 서서 본다)
-  await js("G.scene.mode === 'leave' && G.scene.endLeave(); const c = G.scene.crosswalks[0], p = G.scene.player; Object.assign(p, { x: c.x + c.w / 2, y: 1016, face: Math.PI }); G.scene.buddy = { x: p.x - 50, y: p.y + 20 }; G.scene.yaw = 0; G.scene.followCamera(1);");
+  await js("G.scene.mode === 'leave' && G.scene.endLeave(); const c = G.scene.crosswalks[0], p = G.scene.player; Object.assign(p, { x: c.x + c.w / 2 + 40, y: 1046, face: Math.PI }); G.scene.buddy = { x: p.x - 50, y: p.y + 20 }; G.scene.yaw = 0; G.scene.followCamera(1);");
   await t.sleep(1700);
   await js('G.scene.buddySay = null; G.scene.dragTipT = 0;');
   await shot('crosswalk', '횡단보도. 초록불이 될 때까지 멈춰서 기다려요');

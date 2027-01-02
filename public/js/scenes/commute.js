@@ -15,6 +15,10 @@ const SPEED = 220;
 const SIGNAL_RED = 3;
 const SIGNAL_CYCLE = 8; // 빨강 3초 + 초록 5초
 const SIGNAL_WAIT = 5; // 처음 도착한 횡단보도에서 기다리는 빨간불 (초)
+const SAFE_LINES = [1004, 834]; // 횡단보도 앞 노란 안전선의 위쪽 끝 (남쪽 인도, 북쪽 인도)
+const SAFE_H = 22;
+const CROSS_SPEED = 0.5; // 횡단보도에서는 뛰지 않고 천천히 걷는다
+const RIGHT_SHARE = 0.7; // 횡단보도를 이만큼 오른쪽으로 걸어야 점수를 준다
 const WAIT_NEAR = 80; // 횡단보도에서 이만큼 안쪽 인도에 서면 도착
 const CAR_STOP_FROM = 1.7; // 보행 초록 1.3초 전부터 차는 정지선에서 선다
 const SIDE_GATE_ZONE = { x: 1490, y: 540, w: 40, h: 100 };
@@ -144,11 +148,20 @@ Scenes.COMMUTE = {
       { icon: '🐈', x: 1040, y: 1610, text: LINES.walk.cat, sayT: 0 },
       { icon: '🌸', x: 870, y: 1190, text: LINES.walk.flower, sayT: 0 },
     ];
-    this.routeShared = [[400, 1280], [400, 1062], [980, 1062]];
-    this.routeA = [[980, 1062], [980, 820], [980, 700], [1060, 560], [1250, 590], [1480, 590]];
-    this.routeB = [[980, 1062], [1980, 1062], [1980, 830]];
+    // 횡단보도는 가는 방향의 오른쪽으로 건넌다 (우측통행)
+    const right = this.home ? -40 : 40;
+    this.routeShared = [[400, 1280], [400, 1062], [980 + right, 1062]];
+    this.routeA = [[980 + right, 820], [980, 700], [1060, 560], [1250, 590], [1480, 590]];
+    this.routeB = [[980 + right, 1062], [1980 + right, 1062]]; // 횡단보도 위는 초록 길이 안내한다
     this.routeTrail = [[400, 1330], [400, 1640], [960, 1640], [960, 1090]];
     if (this.home) for (const r of [this.routeShared, this.routeA, this.routeB, this.routeTrail]) r.reverse();
+    this.crossK = 0; // 손 들고 좌우 살피기 (0~1)
+    this.crossT = 0;
+    this.justCrossed = false; // 막 건너와 아직 안전선 위
+    this.lineCd = 0;
+    this.rightCd = 0;
+    this.laneT = 0; // 이번에 건너며 걸은 시간과 그중 오른쪽으로 걸은 시간
+    this.laneR = 0;
     this.helloT = 0; // 아이가 인사하는 말풍선
     this.helloText = LINES.hello;
     this.clock = this.home ? 0 : SchoolClock.leave(); // 일어난 뒤 쓴 시간 (초, 집에서 쓴 시간부터 이어진다)
@@ -224,7 +237,7 @@ Scenes.COMMUTE = {
 
   /** 하교: 고른 문 앞에 남쪽(집 쪽)을 보고 선다 */
   placeAtGate(gate) {
-    const [x, y] = gate === 'main' ? [1980, 838] : [1440, 590];
+    const [x, y] = gate === 'main' ? [1940, 818] : [1440, 590];
     Object.assign(this.player, { x, y, face: 0 });
     this.buddy = { x: x - 50, y: y - 10 };
     this.yaw = Math.PI;
@@ -238,6 +251,101 @@ Scenes.COMMUTE = {
     this.speakBuddy(LINES.home.start);
   },
   guideId: () => 'commute',
+
+  // ───────── 횡단보도: 노란 안전선, 우측통행 화살표, 손 들고 좌우 살피기 ─────────
+  /** 바닥 그림은 흰 줄과 한 덩어리로 굽는다. 반짝이는 판 하나만 따로 두고 평소에는 숨긴다 */
+  paintCrossings(lines, scene) {
+    const shape = (pts, color, lift) => { // pts: 평면 px
+      const s = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x / U3, -y / U3)));
+      const m = new THREE.Mesh(new THREE.ShapeGeometry(s), World3D.mat(color));
+      m.rotation.x = -Math.PI / 2;
+      m.position.y = lift;
+      lines.add(m);
+    };
+    const oval = (x, y, rx, ry, color) => shape(Array.from({ length: 12 }, (_, i) => [x + Math.cos(i * Math.PI / 6) * rx, y + Math.sin(i * Math.PI / 6) * ry]), color, 0.08);
+    const up = this.home ? -1 : 1; // 1: 북쪽(학교)으로 건넌다
+    for (const cw of this.crosswalks) {
+      for (const y of SAFE_LINES) {
+        shape([[cw.x, y], [cw.x + cw.w, y], [cw.x + cw.w, y + SAFE_H], [cw.x, y + SAFE_H]], '#ffd43b', 0.06);
+        for (let x = cw.x + 2; x + 18 <= cw.x + cw.w; x += 20) shape([[x + 10, y], [x + 18, y], [x + 8, y + SAFE_H], [x, y + SAFE_H]], '#f08c00', 0.08);
+      }
+      const x = cw.x + cw.w / 2 + up * 40;
+      // 여기 서서 기다려요: 안전선 바로 뒤의 두 발자국
+      const fy = up > 0 ? 1044 : 818;
+      for (const s of [-1, 1]) {
+        oval(x + s * 9, fy - up * 4, 6, 8, '#1971c2');
+        oval(x + s * 8, fy + up * 9, 4.5, 4.5, '#1971c2');
+      }
+      // 우측통행 길: 가는 방향의 오른쪽 절반을 옅은 초록으로 칠하고 진한 화살표를 그린다
+      shape([[x - 40, cw.y + 5], [x + 40, cw.y + 5], [x + 40, cw.y + cw.h - 1], [x - 40, cw.y + cw.h - 1]], '#4f8f63', 0.06);
+      for (let y = cw.y + 8; y < cw.y + cw.h - 6; y += 22) shape([[x - 40, y], [x + 40, y], [x + 40, y + 12], [x - 40, y + 12]], '#b2f2bb', 0.07); // 흰 줄이 초록 아래로 비쳐 보이는 색
+      for (const ay of [974, 930, 886]) {
+        const p = (dx, dy) => [x + dx, ay - up * dy];
+        shape([p(0, 15), p(20, -3), p(8, -3), p(8, -14), p(-8, -14), p(-8, -3), p(-20, -3)], '#087f3a', 0.085);
+      }
+    }
+    this.lineGlow = World3D.mesh(new THREE.PlaneGeometry(160 / U3, SAFE_H / U3), World3D.basic('#fff3bf'), { cast: false });
+    this.lineGlow.rotation.x = -Math.PI / 2;
+    this.lineGlow.visible = false;
+    scene.add(this.lineGlow);
+  },
+  /** 아이가 밟고 있는 안전선 { cw, y } */
+  safeLineAt() {
+    const p = this.player;
+    for (const cw of this.crosswalks) {
+      if (p.x < cw.x || p.x > cw.x + cw.w) continue;
+      for (const y of SAFE_LINES) if (p.y > y - 4 && p.y < y + SAFE_H + 4) return { cw, y };
+    }
+    return null;
+  },
+  updateCrossing(dt) {
+    const p = this.player;
+    this.lineCd = Math.max(0, this.lineCd - dt);
+    this.rightCd = Math.max(0, this.rightCd - dt);
+    const on = this.mode === 'walk' ? this.safeLineAt() : null;
+    if (p.crossing) this.justCrossed = true;
+    else if (!on) this.justCrossed = false;
+    // 빨간불에 안전선을 밟으면 선이 반짝이고 짝꿍이 글로 알려 준다
+    const warn = !!on && !p.crossing && !this.justCrossed && !this.isGreen(on.cw);
+    if (warn && this.lineCd <= 0) {
+      this.lineCd = 4;
+      this.speakBuddy(LINES.signal.line);
+    }
+    if (on && this.isGreen(on.cw) && this.buddySay && this.buddySay.text === LINES.signal.line) this.buddySay = null;
+    this.lineGlow.visible = warn && Math.sin(this.t * 12) > 0;
+    if (warn) this.lineGlow.position.copy(w3(on.cw.x + on.cw.w / 2, on.y + SAFE_H / 2, 0.1));
+    // 우측통행: 왼쪽으로 건너면 알려 준다 (막지 않는다)
+    if (p.crossing && this.mode === 'walk') {
+      const mid = p.crossing.x + p.crossing.w / 2;
+      const side = (p.x - mid) * (p.from === 'S' ? 1 : -1);
+      if (p.moving) {
+        this.laneT += dt;
+        if (side >= -14) this.laneR += dt;
+      }
+      if (side < -14 && this.rightCd <= 0) {
+        this.rightCd = 5;
+        this.speakBuddy(LINES.signal.right);
+      }
+    }
+    // 초록불에 안전선을 밟을 때부터 다 건널 때까지 손을 들고 왼쪽·오른쪽을 살핀다
+    const act = this.mode === 'walk' && (!!p.crossing || (!!on && !this.justCrossed && this.isGreen(on.cw)));
+    if (act && this.crossK < 0.02) this.crossT = 0;
+    this.crossT += dt;
+    this.crossK = U.lerp(this.crossK, act ? 1 : 0, Math.min(1, dt * 9));
+    if (!act && this.crossK < 0.01) this.crossK = 0;
+  },
+  walkPace() {
+    return this.player.crossing ? CROSS_SPEED : 1;
+  },
+  poseCrossing() {
+    const k = this.crossK;
+    if (!k && !this.crossPosed) return;
+    this.crossPosed = k > 0;
+    const arm = this.avatar.arms[0];
+    arm.rotation.z = U.lerp(-0.14, -2.65, k);
+    arm.rotation.x *= 1 - k;
+    this.avatar.head.rotation.y = Math.sin(this.crossT * 4) * 0.95 * k; // 왼쪽부터
+  },
 
   // ───────── 3D 월드 만들기 ─────────
   build3D() {
@@ -326,6 +434,7 @@ Scenes.COMMUTE = {
       for (let y = cw.y + 8; y < cw.y + cw.h - 6; y += 22) lines.add(flat(cw.x, y, cw.w, 12, '#ffffff', 0.04));
       lines.add(flat(cw.x - 30, 932, 6, 68, '#ffffff', 0.04), flat(cw.x + cw.w + 24, 860, 6, 66, '#ffffff', 0.04));
     }
+    this.paintCrossings(lines, scene);
     const lineMesh = World3D.bake(lines);
     lineMesh.castShadow = false;
     lineMesh.receiveShadow = true;
@@ -628,6 +737,7 @@ Scenes.COMMUTE = {
         if (this.checkSpots(dt)) return; // 가게로 들어가 3D 자원이 정리됨
       } else this.spotFill.visible = false;
     }
+    this.updateCrossing(dt);
     if (!this.ride) this.rideUp = U.lerp(this.rideUp, 0, Math.min(1, dt * 3));
     this.rideK = U.lerp(this.rideK, this.ride ? 1 : 0, Math.min(1, dt * 3));
     if (this.mode === 'done') {
@@ -756,6 +866,8 @@ Scenes.COMMUTE = {
       if (on && p.crossing !== cw) {
         p.crossing = cw;
         p.from = side;
+        this.laneT = 0;
+        this.laneR = 0;
       } else if (!on && p.crossing === cw) {
         p.crossing = null;
         if (side !== p.from) this.crossed(cw);
@@ -822,6 +934,10 @@ Scenes.COMMUTE = {
   crossed(cw) {
     cw.violations = 0;
     G.dayLog.crossings++;
+    if (this.laneR < this.laneT * RIGHT_SHARE) {
+      this.teacherSay(cw, LINES.signal.left, false); // 점수는 오른쪽으로 건넜을 때만
+      return;
+    }
     const sp = this.hudOf(this.player.x, this.player.y, 3) || { x: 640, y: 300 };
     addPoint(sp.x, sp.y);
     this.teacherSay(cw, '안전하게 잘 건넜어요!', true);
@@ -891,6 +1007,7 @@ Scenes.COMMUTE = {
     if (this.buddyFace !== undefined) pu.rotation.y = this.buddyFace;
     this.puppy.update(dt, this.buddyMoving);
     pu.rotation.x = 0;
+    this.poseCrossing();
     Greet.pose(this.avatar);
     // 부모님: 가까이 있으면 아이를 보며 손을 흔든다
     const pr = this.parent;

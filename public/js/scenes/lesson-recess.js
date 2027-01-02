@@ -1,7 +1,7 @@
 'use strict';
 /*
  * LESSON의 중간놀이 6가지 (LESSON에 섞어 쓴다, plan.md v1.9). 어느 날 무엇을 하는지는 Day.RECESS.
- *  - ball(공 띄우기): 선생님이 띄운 공을 바닥에 닿기 전에 눌러 다시 올린다.
+ *  - ball(공 띄우기): 선생님이 띄운 공을 아이 머리 위 점선 띠까지 내려왔을 때 눌러 다시 올린다.
  *  - rope(줄넘기): 줄이 발밑에 올 때 화면을 눌러 뛴다.
  *  - statue(무궁화 꽃이 피었습니다): 누르고 있으면 걷고, 술래가 돌아보기 전에 뗀다.
  *  - hop(사방치기): 돌이 있는 칸을 건너뛰고 숫자 차례로 누른다.
@@ -39,6 +39,11 @@ const RC_BALLS = {
   basket: { r: 46, g: 720, up: 660 },
   bouncy: { r: 34, g: 640, up: 750 },
 };
+const RC_ZONE_TOP = [290, 300, 310, 320, 330]; // 칠 수 있는 띠의 위쪽 끝 (단계가 오를수록 좁다)
+const RC_ZONE_BOTTOM = 500;
+const RC_SWEET = { y: 410, h: 30 }; // 딱 맞는 높이
+const RC_WHIFF = 0.5; // 너무 일찍 눌러 헛손질하면 이만큼 다시 칠 수 없다 (초)
+const RC_JUMP = 0.36; // 뛰어올라 치는 시간
 const RC_MORPH = 4; // 이만큼 올릴 때마다 다른 공으로 변신
 
 /** 사방치기 칸: 1·2·3 / 4·5 / 6 / 7·8 */
@@ -93,6 +98,13 @@ const LessonRecess = {
     this.tossT = [0.6]; // 선생님이 다음 공을 띄울 때까지 남은 시간 (공 하나에 하나씩)
     this.lastBall = null;
     this.teachT = 9;
+    this.kidX = 640;
+    this.kidAct = null; // { t, miss } 뛰어올라 치기 / 헛손질
+    this.whiffT = 0;
+  },
+  /** 공을 칠 수 있는 높이 (공 가운데 y) */
+  ballTop() {
+    return RC_ZONE_TOP[Day.level(G.save.day) - 1];
   },
   /** 한꺼번에 떠 있는 공 수: 학기가 지날수록 는다 */
   ballCount() {
@@ -116,6 +128,10 @@ const LessonRecess = {
   updateBall(dt) {
     if (this.tickRecess(dt)) return;
     this.teachT += dt;
+    this.whiffT = Math.max(0, this.whiffT - dt);
+    if (this.kidAct && (this.kidAct.t += dt) > RC_JUMP) this.kidAct = null;
+    const low = this.lowBall();
+    if (!this.kidAct) this.kidX = U.lerp(this.kidX, low ? U.clamp(low.x, 230, 1200) : 640, Math.min(1, dt * 9));
     this.tossT = this.tossT.map((t) => t - dt);
     if (this.tossT.some((t) => t <= 0)) {
       this.tossT = this.tossT.filter((t) => t > 0);
@@ -151,26 +167,48 @@ const LessonRecess = {
     }
     this.air = this.air.filter((b) => b.x > -80 && b.x < W + 80);
   },
+  lowBall() {
+    return this.air.filter((b) => !b.out && b.vy > 0).sort((a, b) => b.y - a.y)[0];
+  },
   hitBall(p) {
+    if (this.whiffT > 0) {
+      this.whiffT = Math.max(this.whiffT, RC_WHIFF * 0.7); // 마구 누르면 계속 못 친다
+      return;
+    }
     let best = null;
     let bestD = Infinity;
+    let early = null;
     for (const b of this.air) {
       const d = Math.hypot(p.x - b.x, p.y - b.y) - RC_BALLS[b.kind].r;
+      if (b.out || d > 45) continue;
+      if (b.y < this.ballTop()) early = b;
       // 막 올라가는 공을 연달아 누르는 것은 세지 않는다
-      if (!b.out && d < 30 && d < bestD && b.vy > -RC_BALLS[b.kind].up * 0.45) {
+      else if (d < bestD && b.vy > -RC_BALLS[b.kind].up * 0.45) {
         best = b;
         bestD = d;
       }
     }
-    if (!best) return;
+    if (!best) {
+      if (!early) return;
+      // 아직 높다: 헛손질하고 잠깐 기다린다 (감점 없음)
+      this.whiffT = RC_WHIFF;
+      this.kidAct = { t: 0, miss: true };
+      this.recessMiss(LINES.recess.early);
+      this.recessPop('휙~', this.kidX, 400, '#868e96');
+      Sfx.tone(260, 0.1, 'sine', 0.06);
+      return;
+    }
+    const sweet = Math.abs(best.y - RC_SWEET.y) <= RC_SWEET.h;
+    this.kidX = U.clamp(best.x, 90, 1200);
+    this.kidAct = { t: 0, miss: false };
     best.hits++;
-    let word = '톡!';
+    let word = sweet ? '딱 맞았어!' : '톡!';
     if (best.hits % RC_MORPH === 0) {
       best.kind = this.newBallKind();
       word = '변신!';
     }
     const { up, r } = RC_BALLS[best.kind];
-    best.vy = -up * U.rand(0.92, 1.08);
+    best.vy = -up * (sweet ? 1.15 : U.rand(0.92, 1.03));
     best.y = Math.min(best.y, RC_FLOOR - r - 2);
     best.vx = U.clamp((best.x - p.x) * 3 + U.rand(-90, 90) + (W / 2 - best.x) * 0.12, -240, 240);
     best.squash = 0.12;
@@ -180,8 +218,19 @@ const LessonRecess = {
   renderBall() {
     const toss = this.teachT < 0.5;
     drawTeacher2D(110, RC_FLOOR, toss ? 'hop' : null, toss ? 0.17 : this.t);
-    const low = this.air.filter((b) => !b.out && b.vy > 0).sort((a, b) => b.y - a.y)[0];
-    drawPlayKid(low ? U.clamp(low.x, 230, 1200) : 640, RC_FLOOR, 0.8, { arms: 2.7, t: this.t, walk: !!low });
+    const low = this.lowBall();
+    // 칠 수 있는 띠: 공이 들어오면 진해진다
+    const top = this.ballTop();
+    const ready = this.air.some((b) => !b.out && b.vy > 0 && b.y >= top);
+    D.rr(24, top, W - 48, RC_ZONE_BOTTOM - top, 24, ready ? 'rgba(255,224,102,0.42)' : 'rgba(255,255,255,0.28)');
+    D.rr(24, RC_SWEET.y - RC_SWEET.h, W - 48, RC_SWEET.h * 2, 16, 'rgba(255,255,255,0.3)');
+    ctx.save();
+    ctx.setLineDash([22, 16]);
+    D.rr(24, top, W - 48, RC_ZONE_BOTTOM - top, 24, null, ready ? '#f08c00' : '#ffffff', 5);
+    ctx.restore();
+    const act = this.kidAct;
+    const jump = act ? Math.sin(Math.min(1, act.t / RC_JUMP) * Math.PI) * (act.miss ? 22 : 44) : 0;
+    drawPlayKid(this.kidX, RC_FLOOR - jump, 0.8, { arms: act ? (act.miss ? 1.6 + act.t * 4 : 3) : 2.2, t: this.t, walk: !act && !!low, sad: !!act && act.miss, shadowY: jump });
     for (const b of this.air) {
       const { r } = RC_BALLS[b.kind];
       ctx.fillStyle = 'rgba(0,0,0,0.14)';
@@ -189,6 +238,7 @@ const LessonRecess = {
       ctx.ellipse(b.x, RC_FLOOR + 4, r * U.clamp(b.y / RC_FLOOR, 0.35, 1), 8, 0, 0, Math.PI * 2);
       ctx.fill();
       drawPlayBall(b, r);
+      if (!b.out && b.vy > 0 && b.y >= top) D.circle(b.x, b.y, r + 8 + Math.sin(this.t * 16) * 3, null, '#f76707', 6); // 지금 쳐요
     }
     this.renderRecessHud();
   },

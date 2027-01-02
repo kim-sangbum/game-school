@@ -105,7 +105,7 @@ export default async (t) => {
   });
 
   await t.step('나온 문제 기억하기', async () => {
-    await t.js("(G.save.used = {}, G.save.day = 1, G.save.todayDay = 0, G.hits = 0, goto('LESSON', { index: Day.schedule(G.save.day).findIndex(s => s.id === 'math') }), true)");
+    await t.js("(G.save.used = {}, G.save.day = 1, G.save.todayDay = 0, G.hits = 0, G.save.greetDay = 1, G.save.greetBits = 127, goto('LESSON', { index: Day.schedule(G.save.day).findIndex(s => s.id === 'math') }), true)");
     await tap(t, 'lesson-start');
     await t.js("(goto('TITLE'), true)");
     await t.check('도중에 나가면 기억하지 않음', "!G.save.used.calc");

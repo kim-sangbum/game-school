@@ -13,20 +13,20 @@ const ELDER = { headwear: 'none', hairColor: '#ced4da', bottom: 'track' };
  */
 const WALK_GROUPS = {
   school: [
-    { pts: [[-30, 1056], [930, 1056], [930, 1012], [930, 848], [1000, 690], [1130, 625], [1250, 590], [1490, 590]], speed: 92, at: 250, who: [{ id: 'kidA', scale: 0.95, look: { hair: 'short', hairColor: '#1b1b1b', top: 'hoodie', topColor: '#51cf66', bottom: 'jeans', shoes: 'sneakers', bag: 'sky' } }] },
-    { pts: [[2430, 1056], [2030, 1056], [2030, 1012], [2030, 850], [1985, 838]], speed: 88, at: 60, who: [{ id: 'kidB', scale: 0.95, look: { hair: 'ponytail', hairColor: '#3b2416', top: 'heart', bottom: 'skirt', shoes: 'maryjane', bag: 'yellow' } }] },
-    { pts: [[-30, 1066], [1930, 1066], [1930, 1012], [1930, 854], [1980, 853]], speed: 78, at: 820, who: [
+    { pts: [[-30, 1056], [1020, 1056], [1020, 1042], [1020, 848], [1000, 690], [1130, 625], [1250, 590], [1490, 590]], speed: 92, at: 250, who: [{ id: 'kidA', scale: 0.95, look: { hair: 'short', hairColor: '#1b1b1b', top: 'hoodie', topColor: '#51cf66', bottom: 'jeans', shoes: 'sneakers', bag: 'sky' } }] },
+    { pts: [[2430, 1056], [2040, 1056], [2040, 1042], [2040, 850], [1985, 838]], speed: 88, at: 60, who: [{ id: 'kidB', scale: 0.95, look: { hair: 'ponytail', hairColor: '#3b2416', top: 'heart', bottom: 'skirt', shoes: 'maryjane', bag: 'yellow' } }] },
+    { pts: [[-30, 1066], [2002, 1066], [2002, 1042], [2002, 854], [1980, 853]], speed: 78, at: 820, who: [
       { id: 'mom', adult: true, scale: 1.3, side: -14, hold: { 1: [0, 0.75] }, look: { hair: 'bob', hairColor: '#4a2f20', top: 'cardigan', topColor: '#b197fc', bottom: 'jeans', shoes: 'sandals' } },
       { id: 'tot', scale: 0.78, side: 18, hold: { 0: [0, -1.9] }, look: { hair: 'buns', hairColor: '#4a2f20', top: 'dress', bottom: 'skirt', shoes: 'maryjane' } },
     ] },
-    { pts: [[1250, 590], [1130, 625], [1000, 690], [1030, 848], [1030, 1012], [1030, 1070], [2430, 1070]], speed: 104, at: 0, who: [{ id: 'uncle', adult: true, scale: 1.34, item: 'case', look: { hair: 'short', hairColor: '#1b1b1b', top: 'cardigan', topColor: '#495057', bottom: 'jeans', shoes: 'sneakers' } }] },
+    { pts: [[1250, 590], [1130, 625], [1000, 690], [935, 820], [935, 1042], [935, 1070], [2430, 1070]], speed: 104, at: 0, who: [{ id: 'uncle', adult: true, scale: 1.34, item: 'case', look: { hair: 'short', hairColor: '#1b1b1b', top: 'cardigan', topColor: '#495057', bottom: 'jeans', shoes: 'sneakers' } }] },
     { pts: [[430, 1640], [960, 1640], [960, 1130]], speed: 52, at: 120, turn: true, who: [{ id: 'grandma', adult: true, scale: 1.18, item: 'cane', look: { ...ELDER, hair: 'bob', face: 'round', top: 'cardigan', topColor: '#f783ac', shoes: 'sandals' } }] },
   ],
   home: [
-    { pts: [[1470, 590], [1250, 590], [1130, 625], [1000, 690], [930, 848], [930, 1012], [930, 1056], [-30, 1056]], speed: 88, at: 90, who: [{ id: 'kidA', scale: 0.95, look: { hair: 'short', hairColor: '#1b1b1b', top: 'hoodie', topColor: '#51cf66', bottom: 'jeans', shoes: 'sneakers', bag: 'sky' } }] },
-    { pts: [[1985, 838], [2030, 850], [2030, 1012], [2030, 1056], [2430, 1056]], speed: 84, at: 0, who: [{ id: 'kidB', scale: 0.95, look: { hair: 'ponytail', hairColor: '#3b2416', top: 'heart', bottom: 'skirt', shoes: 'maryjane', bag: 'yellow' } }] },
-    { pts: [[2430, 1070], [1030, 1070], [1030, 1012], [1030, 848], [1030, 838], [-30, 838]], speed: 80, at: 500, who: [{ id: 'aunt', adult: true, scale: 1.28, item: 'bag', look: { hair: 'curly', hairColor: '#4a2f20', top: 'heart', topColor: '#ffa94d', bottom: 'leggings', shoes: 'sandals' } }] },
-    { pts: [[800, 420], [990, 520], [985, 690], [985, 835]], speed: 70, at: 60, turn: true, who: [
+    { pts: [[1470, 590], [1250, 590], [1130, 625], [1000, 690], [935, 820], [935, 1042], [935, 1056], [-30, 1056]], speed: 88, at: 90, who: [{ id: 'kidA', scale: 0.95, look: { hair: 'short', hairColor: '#1b1b1b', top: 'hoodie', topColor: '#51cf66', bottom: 'jeans', shoes: 'sneakers', bag: 'sky' } }] },
+    { pts: [[1965, 818], [1935, 820], [1935, 1042], [1935, 1056], [2430, 1056]], speed: 84, at: 0, who: [{ id: 'kidB', scale: 0.95, look: { hair: 'ponytail', hairColor: '#3b2416', top: 'heart', bottom: 'skirt', shoes: 'maryjane', bag: 'yellow' } }] },
+    { pts: [[2430, 1070], [1025, 1070], [1025, 1042], [1025, 848], [1025, 820], [-30, 820]], speed: 80, at: 500, who: [{ id: 'aunt', adult: true, scale: 1.28, item: 'bag', look: { hair: 'curly', hairColor: '#4a2f20', top: 'heart', topColor: '#ffa94d', bottom: 'leggings', shoes: 'sandals' } }] },
+    { pts: [[800, 420], [990, 520], [985, 690], [985, 815]], speed: 70, at: 60, turn: true, who: [
       { id: 'dogMan', adult: true, scale: 1.34, side: 12, hold: { 0: [-0.5, -0.3] }, look: { hair: 'short', hairColor: '#3b2416', headwear: 'cap', top: 'sport', topColor: '#4dabf7', bottom: 'track', shoes: 'sneakers' } },
       { id: 'dog', dog: true, scale: 0.9, side: -20 },
     ] },
@@ -160,7 +160,8 @@ const Walkers = {
         const k = m.morphTargetInfluences;
         k[0] = Math.max(0, s);
         k[1] = Math.max(0, -s);
-        k[2] += ((hi ? 0.85 + Math.sin(this.t * 12) * 0.15 : 0) - k[2]) * Math.min(1, dt * 10);
+        const hand = g.moving && f.id.startsWith('kid') && this.legCrossing(g); // 아이들은 손을 들고 건넌다
+        k[2] += ((hand ? 0.9 : hi ? 0.85 + Math.sin(this.t * 12) * 0.15 : 0) - k[2]) * Math.min(1, dt * 10);
         m.position.copy(w3(f.x, f.y, g.moving ? Math.abs(s) * 0.06 : 0));
         m.rotation.y = hi ? Math.atan2(p.x - f.x, p.y - f.y) : g.face;
         this.walkShade.setMatrixAt(n++, mtx.setPosition(w3(f.x, f.y, 0.065)));

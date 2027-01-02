@@ -50,7 +50,7 @@ const GUIDES = {
   'math-shape': [{ text: '모양을 잘 보고 답을 눌러요', demo: 'tap', icons: ['○', '△', '□'], at: 1 }],
   // 중간놀이 6가지
   'rc-ball': [
-    { text: '떨어지는 공을 톡 눌러 올려요', demo: 'keepup', icons: ['🎈'] },
+    { text: '공이 점선 안에 내려오면 톡 쳐요', demo: 'keepup', icons: ['🎈'] },
     { text: '세 번 올리면 1점!', demo: 'look', icons: ['🎈', '⚽', '🏀', '🪙'] },
   ],
   'rc-rope': [{ text: '줄이 내려오면 눌러서 뛰어요', demo: 'rope' }, { text: '빙글 돌거나 땅 짚으면 점수 더!', demo: 'tap', icons: ['🌀', '✋'] }],

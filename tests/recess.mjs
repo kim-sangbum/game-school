@@ -112,6 +112,28 @@ export default async (t) => {
         if (from === 1) await t.shot(`${tag}-result`, `${game} 결과`);
       }
     });
+    if (game === 'rc-ball' && !(DIFF > 1)) {
+      await t.step('너무 일찍 누르면 헛손질, 마구 눌러도 소용없음', async () => {
+        await t.js("(G.save.day = 1, goto('LESSON', { index: 2 }), true)");
+        await tapButton(t, 'lesson-start');
+        const find = (cond) => t.js(`(() => { const b = G.scene.air.find(b => !b.out && ${cond}); return b ? { x: b.x + b.vx * 0.04, y: b.y + b.vy * 0.04 } : null; })()`);
+        const until = async (cond) => { for (let i = 0; i < 500; i++) { const b = await find(cond); if (b) return b; await sleep(15); } throw new Error('공 없음'); };
+        let b = await until('b.y < 240 && Math.abs(b.vy) < 90');
+        await clickL(t, b.x, b.y);
+        await t.check('높은 공은 안 맞고 기다리라고 함', 'G.scene.count === 0 && G.scene.msg === LINES.recess.early && G.scene.whiffT > 0');
+        await t.shot('rc-ball-early', '너무 일찍');
+        b = await until('b.vy > 0 && b.y > G.scene.ballTop() + 20 && G.scene.whiffT === 0');
+        await t.shot('rc-ball-ready', '칠 때');
+        // 공이 내려오는 내내 마구 누르면 거의 못 맞힌다
+        await t.js("(goto('LESSON', { index: 2 }), true)");
+        await tapButton(t, 'lesson-start');
+        const end = Date.now() + 9000;
+        let taps = 0;
+        while (Date.now() < end) { const c = await find('true'); if (c) { await clickL(t, c.x, c.y); taps++; } await sleep(40); }
+        const mash = await t.js('G.scene.count');
+        await t.check(`9초 동안 ${taps}번 마구 눌러 ${mash}번 맞음`, String(taps > 15 && mash <= 1));
+      });
+    }
     if (game === 'rc-ball' && !PHONE && !(DIFF > 1)) {
       await t.step('공을 놓쳐도 벌칙 없음', async () => {
         await t.js("(G.save.day = 1, goto('LESSON', { index: 2 }), true)");

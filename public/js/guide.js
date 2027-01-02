@@ -174,6 +174,10 @@ const GUIDE_DEMOS = {
   /** 떨어지는 공을 눌러 다시 올린다 */
   keepup(p, t) {
     const c = (t % 1.6) / 1.6; // 0에서 톡, 올라갔다가 1에서 다시 손끝으로
+    ctx.save();
+    ctx.setLineDash([16, 12]);
+    D.rr(620, 270, 370, 120, 20, c < 0.12 || c > 0.85 ? '#ffec99' : null, '#f08c00', 5);
+    ctx.restore();
     D.emoji(p.icons[0], 805, 330 - 4 * c * (1 - c) * 130, 100);
     if (c < 0.2) D.text('톡!', 930, 300, { size: 56, color: '#e8590c' });
     guideHand(815, 365, c < 0.12 || c > 0.92 ? 1 : 0);
