@@ -7,7 +7,7 @@
 
 아침에 일어나 밥을 먹고, 길을 안전하게 건너 학교에 가고, 수업과 급식을 마친 뒤 집에 돌아와요. 한 학기 100일 분량이고, 날마다 수업 순서와 문제, 급식, 날씨가 달라져요. 설치하지 않아도 브라우저에서 바로 할 수 있어요.
 
-[바로 해 보기](https://kim-sangbum.github.io/game-school/) · [GitHub](https://github.com/kim-sangbum/game-school)
+[▶ 게임하기](https://kim-sangbum.github.io/game-school/) · [🎮 게임 모음으로](https://kim-sangbum.github.io/game-enjoy-together/) · [GitHub](https://github.com/kim-sangbum/game-school)
 
 ## 주요 기능
 
