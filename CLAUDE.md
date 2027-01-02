@@ -33,6 +33,10 @@ npm start          # node server.js → http://localhost:3100 (PORT env override
 - `design/changes.md` holds change requests from Antigravity (Gemini); `design/maps/*.jpg` are reference maps only (not loaded by the game).
 - Work handoff: read `.handoff/to-claude.md` first if it exists; after implementing + browser verification, write `.handoff/to-antigravity.md`.
 
+## README and intro page
+
+`docs/doc.json` (text) and `docs/screenshots/` are the source of `docs/index.html` (served at `/docs/`) and of the part of `README.md` between the `docs:start`/`docs:end` comments; rebuild with the `dev-webgame-documentation` skill (`capture` → `build` → `check --browser`). The rest of `README.md` (schedule, points, parents, FAQ, developers) is written by hand. Captures use the default name 「친구」.
+
 ## Browser test
 
 ```bash

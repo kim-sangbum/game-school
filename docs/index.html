@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="초등학교에 들어갈 아이가 1학년의 하루를 미리 살아 보는 게임">
+  <meta name="color-scheme" content="light dark">
+  <title>두근두근 1학년</title>
+  <!-- 문서화 스킬(dev-webgame-documentation)이 docs/doc.json과 실제 스크린샷으로 만든 파일. 직접 고치지 말고 doc.json을 고친 뒤 다시 만든다. -->
+  <style>
+    :root {
+      --bg: #f6f5f1; --panel: #ffffff; --panel-2: #f0eee8; --text: #1b1a17; --muted: #5f5c55;
+      --accent: #2f62d8; --accent-text: #ffffff; --line: #e2dfd6; --shadow: 0 18px 50px rgba(30, 25, 10, .10);
+      --radius: 18px; --max: 1120px; color-scheme: light;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1018; --panel: #151a26; --panel-2: #1b2232; --text: #eef1f7; --muted: #a5adbd;
+        --accent: #7aa5ff; --accent-text: #0c1222; --line: rgba(255, 255, 255, .12); --shadow: 0 24px 70px rgba(0, 0, 0, .35);
+        color-scheme: dark;
+      }
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.65 system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; word-break: keep-all; }
+    a { color: var(--accent); }
+    .wrap { width: min(var(--max), calc(100% - 32px)); margin: 0 auto; }
+    header { padding: 56px 0 24px; }
+    .eyebrow { color: var(--accent); font-size: .8rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 8px 0 10px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.035em; }
+    .lead { max-width: 760px; margin: 0; color: var(--muted); font-size: 1.12rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+    .btn { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 18px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-weight: 700; text-decoration: none; }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; padding: 0; list-style: none; }
+    .chip { border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; background: var(--panel); color: var(--muted); font-size: .85rem; }
+    .hero { margin: 10px 0 40px; overflow: hidden; border: 1px solid var(--line); border-radius: 22px; background: var(--panel); box-shadow: var(--shadow); }
+    .hero img { display: block; width: 100%; height: auto; }
+    figcaption { padding: 12px 16px; color: var(--muted); font-size: .9rem; }
+    section { padding: 22px 0 30px; }
+    h2 { margin: 0 0 16px; font-size: clamp(1.45rem, 3.2vw, 2rem); letter-spacing: -.02em; }
+    h3 { margin: 0 0 6px; font-size: 1.05rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+    .card { border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; background: var(--panel); }
+    .card p { margin: 0; color: var(--muted); font-size: .95rem; }
+    .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 16px; align-items: start; }
+    .gallery.phones { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+    .shot { margin: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+    .shot a { display: block; background: #000; }
+    .shot img { display: block; width: 100%; height: auto; }
+    table { width: 100%; border-collapse: collapse; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+    th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { background: var(--panel-2); font-size: .9rem; }
+    td { color: var(--muted); }
+    kbd { display: inline-block; padding: 1px 7px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; background: var(--panel-2); color: var(--text); font: 600 .85rem/1.5 ui-monospace, monospace; }
+    ol.rules, ul.plain { margin: 0; padding-left: 1.3em; color: var(--muted); }
+    ol.rules li, ul.plain li { margin: 4px 0; }
+    pre { margin: 0; padding: 14px 16px; overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); font: .9rem/1.6 ui-monospace, Consolas, monospace; }
+    code { font-family: ui-monospace, Consolas, monospace; }
+    .tree td:first-child { white-space: nowrap; color: var(--text); font-family: ui-monospace, Consolas, monospace; font-size: .88rem; }
+    footer { margin-top: 30px; padding: 24px 0 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: .88rem; }
+    @media (max-width: 640px) {
+      header { padding-top: 36px; }
+      th, td { padding: 9px 10px; }
+      .tree td:first-child { white-space: normal; word-break: break-all; }
+    }
+  </style>
+</head>
+<body>
+<header class="wrap">
+  <div class="eyebrow">입학 준비 게임</div>
+  <h1>두근두근 1학년</h1>
+  <p class="lead">초등학교에 들어갈 아이가 1학년의 하루를 미리 살아 보는 게임</p>
+  <div class="actions"><a class="btn primary" href="https://kim-sangbum.github.io/game-school/">바로 해 보기</a><a class="btn" href="https://github.com/kim-sangbum/game-school">GitHub</a></div>
+  <ul class="chips"><li class="chip">한 학기 100일</li><li class="chip">컴퓨터·태블릿·휴대폰</li><li class="chip">설치 없이 바로</li><li class="chip">틀려도 벌칙 없음</li></ul>
+</header>
+<main class="wrap">
+  <figure class="hero"><img src="screenshots/01-title-1280x720.png" alt="첫 화면. 「학교 가기」를 누르면 하루가 시작돼요."><figcaption>첫 화면. 「학교 가기」를 누르면 하루가 시작돼요.</figcaption></figure>
+  <section id="about"><p class="lead">아침에 일어나 밥을 먹고, 길을 안전하게 건너 학교에 가고, 수업과 급식을 마친 뒤 집에 돌아와요. 한 학기 100일 분량이고, 날마다 수업 순서와 문제, 급식, 날씨가 달라져요. 설치하지 않아도 브라우저에서 바로 할 수 있어요.</p></section>
+  <section id="features">
+    <h2>주요 기능</h2>
+    <div class="grid">
+      <article class="card"><h3>혼자서 해 보는 등교 준비</h3><p>알람을 끄고, 이불을 펴고, 아침을 먹고, 씻고, 이를 닦아요. 알림장을 보고 준비물을 가방에 챙겨요. 아침 일은 하나씩 또는 모두 건너뛸 수 있어요.</p></article>
+      <article class="card"><h3>안전하게 길 건너기</h3><p>그날 처음 만나는 신호등 앞에서는 늘 멈춰서 기다려요. 주차장 쪽문으로 들어갈 때는 왼쪽과 오른쪽을 살펴요.</p></article>
+      <article class="card"><h3>손으로 쓰는 국어와 수학</h3><p>국어와 수학은 한 번에 다섯 문제이고, 그중 둘은 글자나 숫자를 직접 써요. 같은 문제를 두 번 틀리면 선생님이 말풍선으로 힌트를 줘요.</p></article>
+      <article class="card"><h3>예의 바른 인사</h3><p>「잘 먹겠습니다!」, 「다녀오겠습니다!」처럼 하루 일곱 순간에 인사말 단추가 나와요. 누르면 아이가 꾸벅 인사하고 어른이 대답해요.</p></article>
+      <article class="card"><h3>그리고, 걸고, 버리기</h3><p>미술 시간과 미술 학원에서 그린 그림, 꾸민 스티커 도화지를 방·부엌·학교·미술학원에 걸어요. 싫어진 작품은 휴지통에 버려요.</p></article>
+      <article class="card"><h3>학교 끝나고 놀기</h3><p>피아노·미술·태권도 학원, 놀이터, 편의점에 들를 수 있어요. 모은 점수로 스티커와 옷, 간식을 사요.</p></article>
+      <article class="card"><h3>특별한 날 10번</h3><p>입학식, 생일잔치, 소풍, 운동회, 여름방학식 같은 날에는 그날만의 활동이 나와요.</p></article>
+      <article class="card"><h3>부모님 화면</h3><p>과목별로 한 번에 맞힌 비율과 틀린 문제를 보고, 진도를 파일로 저장하거나 불러와요.</p></article>
+    </div>
+  </section>
+  <section id="how-to-play">
+    <h2>게임 방법</h2>
+    <ol class="rules"><li>아침에 일어나 준비해요. 7시 50분부터 시계가 흐르고, 일찍 나서면 놀이터에서 더 놀 수 있어요.</li><li>학교까지 걸어가요. 큰길과 나무 산책길 가운데 고르고, 횡단보도에서는 초록불을 기다려요.</li><li>학교에서는 바닥의 발자국을 따라 교실, 운동장, 식당을 찾아가요.</li><li>수업과 중간놀이, 급식을 마치고 종례 시간에 내일 준비물을 알림장에 적어요.</li><li>방과후 영어나 학원에 가거나, 걸어서 또는 바로 집에 돌아와요.</li><li>다음 날에는 어제 적은 준비물을 챙겨요. 지나간 날은 달력에서 다시 할 수 있어요.</li></ol>
+  </section>
+  <section id="controls">
+    <h2>조작</h2>
+    <table><thead><tr><th>입력</th><th>동작</th></tr></thead><tbody><tr><td>누르기 · 끌기</td><td>단추 누르기, 물건 옮기기, 그림 그리기, 글자 쓰기</td></tr><tr><td>왼쪽 조이스틱</td><td>걷기 (태블릿·휴대폰·마우스)</td></tr><tr><td><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> 또는 <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>걷기 (키보드)</td></tr><tr><td>빈 화면 끌기</td><td>걸을 때 주위 둘러보기</td></tr><tr><td>노란 동그라미 안에 서 있기</td><td>놀이기구 타기, 편의점·학원 들어가기</td></tr><tr><td>⏸ 단추</td><td>쉬기, 방법 다시 보기, 음악과 음성 끄기</td></tr><tr><td>🔊 단추</td><td>안내를 소리로 듣기</td></tr></tbody></table>
+  </section>
+  <section id="screenshots">
+    <h2>스크린샷</h2>
+    <div class="gallery">
+      <figure class="shot"><a href="screenshots/02-breakfast-1280x720.png"><img src="screenshots/02-breakfast-1280x720.png" alt="아침밥. 일곱 가지 가운데 골라 먹고, 빵에는 잼을 직접 발라요." loading="lazy"></a><figcaption>아침밥. 일곱 가지 가운데 골라 먹고, 빵에는 잼을 직접 발라요.</figcaption></figure>
+      <figure class="shot"><a href="screenshots/03-prep-1280x720.png"><img src="screenshots/03-prep-1280x720.png" alt="등교 준비. 날씨에 맞는 옷을 고르고 가방을 챙겨요." loading="lazy"></a><figcaption>등교 준비. 날씨에 맞는 옷을 고르고 가방을 챙겨요.</figcaption></figure>
+      <figure class="shot"><a href="screenshots/04-greet-1280x720.png"><img src="screenshots/04-greet-1280x720.png" alt="집을 나서며 인사하면 부모님이 대답해 줘요." loading="lazy"></a><figcaption>집을 나서며 인사하면 부모님이 대답해 줘요.</figcaption></figure>
+      <figure class="shot"><a href="screenshots/05-crosswalk-1280x720.png"><img src="screenshots/05-crosswalk-1280x720.png" alt="횡단보도에서는 초록불이 될 때까지 멈춰서 기다려요." loading="lazy"></a><figcaption>횡단보도에서는 초록불이 될 때까지 멈춰서 기다려요.</figcaption></figure>
+      <figure class="shot"><a href="screenshots/06-playground-1280x720.png"><img src="screenshots/06-playground-1280x720.png" alt="편의점 뒤 큰 놀이터에서 친구와 그네를 타요." loading="lazy"></a><figcaption>편의점 뒤 큰 놀이터에서 친구와 그네를 타요.</figcaption></figure>
+      <figure class="shot"><a href="screenshots/07-write-1280x720.png"><img src="screenshots/07-write-1280x720.png" alt="수학 시간에는 답을 손으로 써요. 벽에는 내가 그린 그림이 걸려요." loading="lazy"></a><figcaption>수학 시간에는 답을 손으로 써요. 벽에는 내가 그린 그림이 걸려요.</figcaption></figure>
+      <figure class="shot"><a href="screenshots/08-tidy-1280x720.png"><img src="screenshots/08-tidy-1280x720.png" alt="바른 생활 시간에는 학용품과 책을 제자리에 정리해요." loading="lazy"></a><figcaption>바른 생활 시간에는 학용품과 책을 제자리에 정리해요.</figcaption></figure>
+      <figure class="shot"><a href="screenshots/09-lunch-1280x720.png"><img src="screenshots/09-lunch-1280x720.png" alt="급식. 식판에 음식을 담고 골고루 먹어요. 식단은 100일 동안 달라요." loading="lazy"></a><figcaption>급식. 식판에 음식을 담고 골고루 먹어요. 식단은 100일 동안 달라요.</figcaption></figure>
+      <figure class="shot"><a href="screenshots/10-academy-1280x720.png"><img src="screenshots/10-academy-1280x720.png" alt="태권도 학원. 동작을 외워서 띠를 따요." loading="lazy"></a><figcaption>태권도 학원. 동작을 외워서 띠를 따요.</figcaption></figure>
+      <figure class="shot"><a href="screenshots/11-my-art-1280x720.png"><img src="screenshots/11-my-art-1280x720.png" alt="내 작품. 어디에 걸지 고르고, 휴지통에 버릴 수도 있어요." loading="lazy"></a><figcaption>내 작품. 어디에 걸지 고르고, 휴지통에 버릴 수도 있어요.</figcaption></figure>
+      <figure class="shot"><a href="screenshots/12-walk-phone-custom.png"><img src="screenshots/12-walk-phone-custom.png" alt="휴대폰 화면. 왼쪽 조이스틱으로 걸어요." loading="lazy"></a><figcaption>휴대폰 화면. 왼쪽 조이스틱으로 걸어요.</figcaption></figure>
+    </div>
+  </section>
+  <section id="limitations">
+    <h2>알려진 한계</h2>
+    <ul class="plain"><li>한 학기(1일째~100일째) 분량이에요. 2학기는 아직 없어요.</li><li>휴대폰과 태블릿은 가로로 돌려서 해요.</li><li>진도는 기기마다 따로 저장돼요. 다른 기기로 옮기려면 부모님 화면에서 파일로 저장한 뒤 불러와요.</li><li>게임에 나오는 동네, 학교, 길 이름은 모두 지어낸 이름이에요.</li></ul>
+  </section>
+</main>
+<footer class="wrap">화면은 모두 실제 게임을 실행해서 찍었어요. 그림과 점수는 설명을 위해 채운 예시예요.</footer>
+</body>
+</html>

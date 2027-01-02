@@ -1,0 +1,74 @@
+[
+  {
+    "file": "01-title-1280x720.png",
+    "name": "title",
+    "caption": "첫 화면. 「학교 가기」를 누르면 하루가 시작돼요",
+    "device": "1280x720"
+  },
+  {
+    "file": "02-breakfast-1280x720.png",
+    "name": "breakfast",
+    "caption": "아침밥. 빵에 잼을 직접 발라 먹어요",
+    "device": "1280x720"
+  },
+  {
+    "file": "03-prep-1280x720.png",
+    "name": "prep",
+    "caption": "등교 준비. 날씨에 맞는 옷을 고르고 가방을 챙겨요",
+    "device": "1280x720"
+  },
+  {
+    "file": "04-greet-1280x720.png",
+    "name": "greet",
+    "caption": "집을 나서며 인사. 단추를 누르면 아이가 꾸벅 인사해요",
+    "device": "1280x720"
+  },
+  {
+    "file": "05-crosswalk-1280x720.png",
+    "name": "crosswalk",
+    "caption": "횡단보도. 초록불이 될 때까지 멈춰서 기다려요",
+    "device": "1280x720"
+  },
+  {
+    "file": "06-playground-1280x720.png",
+    "name": "playground",
+    "caption": "편의점 뒤 큰 놀이터. 친구들과 그네와 미끄럼틀을 타요",
+    "device": "1280x720"
+  },
+  {
+    "file": "07-write-1280x720.png",
+    "name": "write",
+    "caption": "수학 시간. 답을 손으로 써요. 벽에는 내가 그린 그림이 걸려요",
+    "device": "1280x720"
+  },
+  {
+    "file": "08-tidy-1280x720.png",
+    "name": "tidy",
+    "caption": "바른 생활 시간. 학용품과 책을 제자리에 정리해요",
+    "device": "1280x720"
+  },
+  {
+    "file": "09-lunch-1280x720.png",
+    "name": "lunch",
+    "caption": "급식 시간. 식판에 담고 골고루 먹어요",
+    "device": "1280x720"
+  },
+  {
+    "file": "10-academy-1280x720.png",
+    "name": "academy",
+    "caption": "태권도 학원. 피아노와 미술 학원도 있어요",
+    "device": "1280x720"
+  },
+  {
+    "file": "11-my-art-1280x720.png",
+    "name": "my-art",
+    "caption": "내 작품. 그림을 어디에 걸지 고르고, 휴지통에 버릴 수도 있어요",
+    "device": "1280x720"
+  },
+  {
+    "file": "12-walk-phone-custom.png",
+    "name": "walk-phone",
+    "caption": "휴대폰 화면. 왼쪽 조이스틱으로 걸어요",
+    "device": "custom"
+  }
+]
