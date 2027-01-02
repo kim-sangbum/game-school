@@ -67,7 +67,10 @@ Scenes.HOMEWORK_NOTE = {
     if (this.doneT) {
       this.doneT -= dt;
       // 음성 파일이 늦게 열려도 우산·옷 안내는 끝까지 듣게 기다린다 (길어도 5초 더)
-      if (this.tip && this.doneT <= 0 && this.doneT > -5 && Speech.waiting(this.tip.say)) return;
+      if (this.tip && this.doneT <= 0 && this.doneT > -5 && Speech.waiting(this.tip.say)) {
+        this.doneT = this.doneT || -0.001; // 딱 0이면 위의 if (this.doneT)에 걸려 영영 멈춘다
+        return;
+      }
       if (this.doneT <= 0) {
         this.doneT = 0;
         // 종례 끝: 방과후 영어 / 집에 가기
