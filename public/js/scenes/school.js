@@ -234,6 +234,9 @@ Scenes.SCHOOL = {
       scene.add(m);
       this.fadeMeshes.push(m);
     }
+    // 내 작품 4점: 우리 반 문 둘레 복도 벽
+    const mine = this.rooms.find((r) => r.id === 'class');
+    Show.hang3D(this, 'school', [-6.6, -2.9, 2.9, 6.6].map((dx) => ({ x: (mine.x + mine.w / 2) / U3 + dx, y: 1.95, z: (mine.y + mine.h) / U3 + 0.16, w: 2.5 })), scene);
     // 체육관 계단 문
     const gd = this.spots.gym.door;
     const gdoor = World3D.mesh(new THREE.BoxGeometry(0.2, 2.6, 2.4), M('#4dabf7'));
@@ -389,7 +392,7 @@ Scenes.SCHOOL = {
         id: 'gallery', x: 1172, y: 228, w: 96, h: 96, fill: '#ffffff',
         draw: (x, y) => {
           D.emoji('🖼️', x + 48, y + 40, 46);
-          D.text('우리 작품', x + 48, y + 78, { size: 20 });
+          D.text('내 작품', x + 48, y + 78, { size: 20 });
         },
         onTap: () => this.openBook('GALLERY'),
       });

@@ -48,23 +48,22 @@ export default async (t) => {
   await t.step('우리 작품 게시판', async () => {
     await t.js("(Paint.close(), G.save.day = 50, G.save.todayDay = 0, goto('SCHOOL'), true)");
     await tap(t, 'gallery');
-    await t.check('빈 게시판', "G.state === 'GALLERY' && G.scene.items.length === 0");
+    await t.check('작품 없음', "G.state === 'GALLERY' && G.scene.items.length === 0");
     await t.shot('gallery-empty', '빈 게시판');
     await tap(t, 'gallery-close');
     await t.waitFor("G.state === 'SCHOOL'");
     await t.js(`((() => { for (let i = 0; i < 26; i++) { Paint.open(ART_PAGES[i % 12], false); G.save.day = i + 1;
       for (let k = 0; k < 30; k++) Paint.fill({ x: 20 + Math.random() * 960, y: 20 + Math.random() * 540 }, PAINT_COLORS[4 + k % 11]);
       Gallery.add(ART_PAGES[i % 12].name, Paint.toImage()); } Paint.close(); G.save.day = 50; })(), true)`);
-    await t.check('24점까지, 오래된 것부터 빠짐', 'Gallery.all().length === 24 && Gallery.all()[0].day === 3');
+    await t.check('24점까지, 벽에 걸린 처음 4점은 남고 오래된 것부터 빠짐', "Gallery.all().length === 24 && Gallery.all().slice(0, 5).map(a => a.day).join() === '1,2,3,4,7'");
     console.error('저장 크기 KB', await t.js("Math.round(localStorage.getItem(ART_KEY).length / 1024)"));
     await t.waitFor("G.state === 'SCHOOL'");
     await t.shot('school', '학교의 우리 작품 단추');
     await tap(t, 'gallery');
     await sleep(400);
     await t.shot('gallery', '게시판');
-    await tap(t, 'art-0');
-    await sleep(200);
-    await t.check('가장 최근 그림이 크게', 'G.scene.big.day === 26');
+    for (let i = 0; i < 2; i++) { const c = await t.js('(({ x, y }) => ({ x: view.ox + (x + 70) * view.scale, y: view.oy + (y + 40) * view.scale }))(G.scene.cards()[0])'); await (PHONE ? t.tapAt(c.x, c.y) : t.clickAt(c.x, c.y)); await sleep(200); }
+    await t.check('가장 최근 그림이 크게', 'Show.get(G.scene.big).day === 26');
     await t.shot('gallery-big', '크게 보기');
     await tap(t, 'art-small');
     await tap(t, 'gallery-next');

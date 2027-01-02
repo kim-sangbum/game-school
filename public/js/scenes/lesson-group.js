@@ -12,6 +12,87 @@ const SEQ_LEAD = 2.2; // 안내 말이 끝날 때까지 시범을 기다리는 �
 const CARE_NEED = 3;
 const CARE_ANIM = 0.8;
 // 교실 정리: 왼쪽 정리함, 오른쪽 책장 (도서관의 날에는 둘 다 책장). 가운데 매트에 물건이 널려 있다
+/** 이모지가 없는 학용품: 가로세로 100 칸 안에, 가운데가 (0, 0) */
+const TOOL_ART = {
+  colors() {
+    ['#fa5252', '#fab005', '#40c057', '#228be6'].forEach((c, i) => {
+      const x = -42 + i * 22;
+      D.rr(x, -14, 18, 56, 3, c, '#2b2d42', 2.5);
+      toolTip(x, x + 18, -14, -42, '#ffe8cc', c);
+    });
+  },
+  pen() {
+    ctx.rotate(0.7);
+    D.rr(-10, -46, 20, 10, 4, '#1c7ed6', '#2b2d42', 2.5); // 누르는 꼭지
+    D.rr(-13, -38, 26, 62, 7, '#e7f5ff', '#2b2d42', 2.5);
+    D.rr(-13, 2, 26, 22, 5, '#1c7ed6', '#2b2d42', 2.5);
+    D.rr(9, -34, 7, 32, 3, '#adb5bd', '#2b2d42', 2);
+    toolTip(-11, 11, 24, 46, '#ced4da', '#1c7ed6');
+  },
+  marker() {
+    ctx.rotate(0.7);
+    D.rr(-15, -46, 30, 58, 8, '#f06595', '#2b2d42', 2.5);
+    D.rr(-15, -12, 30, 12, 0, '#ffffff');
+    D.rr(-11, 12, 22, 16, 4, '#f8f9fa', '#2b2d42', 2.5);
+    D.rr(-5, 28, 10, 16, 5, '#f06595', '#2b2d42', 2.5);
+  },
+  eraser() {
+    ctx.rotate(-0.25);
+    D.rr(-42, -22, 84, 46, 9, '#ffffff', '#2b2d42', 3);
+    D.rr(-42, -22, 54, 46, 9, '#4dabf7', '#2b2d42', 3);
+    D.rr(-34, -5, 38, 11, 5, '#ffffff');
+  },
+  glue() {
+    D.rr(-14, -46, 28, 28, 8, '#fffdf0', '#2b2d42', 2.5); // 올라온 풀
+    D.rr(-20, -24, 40, 62, 6, '#ffd43b', '#2b2d42', 3);
+    D.rr(-20, -6, 40, 22, 0, '#e03131');
+    D.text('풀', 0, 6, { size: 20, color: '#ffffff' });
+    D.rr(-23, 32, 46, 14, 5, '#e03131', '#2b2d42', 3);
+  },
+  wglue() {
+    D.rr(-11, -46, 22, 20, 8, '#ff922b', '#2b2d42', 2.5);
+    D.rr(-24, -28, 48, 74, 14, '#d3f9d8', '#2b2d42', 3);
+    D.rr(-24, -2, 48, 26, 0, '#37b24d');
+    D.text('물풀', 0, 12, { size: 19, color: '#ffffff' });
+  },
+  tape() {
+    D.rr(10, 24, 36, 15, 2, '#ffe8a3', '#2b2d42', 2.5); // 풀려 나온 끝
+    D.circle(-4, 0, 39, '#ffe8a3', '#2b2d42', 3);
+    D.circle(-4, 0, 23, '#4dabf7', '#2b2d42', 3);
+    D.circle(-4, 0, 14, '#ffffff', '#2b2d42', 2.5);
+  },
+};
+/** 뾰족한 심: 밑변 (x0~x1, y0)에서 꼭짓점 y1까지, 끝은 심 색 */
+function toolTip(x0, x1, y0, y1, wood, lead) {
+  const m = (x0 + x1) / 2;
+  const cone = (k, color, line) => {
+    ctx.beginPath();
+    ctx.moveTo(U.lerp(m, x0, k), U.lerp(y1, y0, k));
+    ctx.lineTo(U.lerp(m, x1, k), U.lerp(y1, y0, k));
+    ctx.lineTo(m, y1);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    if (!line) return;
+    ctx.strokeStyle = '#2b2d42';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  };
+  cone(1, wood, true);
+  cone(0.4, lead);
+}
+function drawTidyItem(e, x, y, size) {
+  if (e[0] !== '#') {
+    D.emoji(e, x, y, size);
+    return;
+  }
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size / 100, size / 100);
+  ctx.lineJoin = 'round';
+  TOOL_ART[e.slice(1)]();
+  ctx.restore();
+}
 const TIDY_BOX = { left: 24, right: 956, y: 116, w: 300, h: 484 };
 
 const LessonGroup = {
@@ -47,8 +128,7 @@ const LessonGroup = {
       return;
     }
     PaintDesk.stop();
-    Gallery.add(this.game.page.name, Paint.toImage());
-    this.artwork = Gallery.all()[Gallery.all().length - 1];
+    this.artwork = Gallery.add(this.game.page.name, Paint.toImage());
     Paint.close();
     for (let i = 0; i < 5; i++) addPoint(440 + i * 100, 330);
     this.finish(LINES.art.done);
@@ -220,10 +300,11 @@ const LessonGroup = {
       return { cat, right, x: (right ? TIDY_BOX.right : TIDY_BOX.left) + 16, y: TIDY_BOX.y + 16 + (right ? 0 : i) * 232, w: TIDY_BOX.w - 32, h: 220, label: (this.game.baskets || BASKETS)[cat].label, count: 0 };
     });
     const items = U.shuffle(chosen);
-    const perRow = Math.ceil(items.length / 2);
+    const rows = items.length > 8 ? 3 : 2;
+    const perRow = Math.ceil(items.length / rows);
     this.foods = items.map((f, i) => {
       const hx = 640 + ((i % perRow) - (perRow - 1) / 2) * (perRow > 3 ? 142 : 176) - FOOD_SIZE / 2;
-      const hy = 196 + Math.floor(i / perRow) * 176 + (i % 2) * 22;
+      const hy = rows > 2 ? 150 + Math.floor(i / perRow) * 142 + (i % 2) * 10 : 196 + Math.floor(i / perRow) * 176 + (i % 2) * 22;
       return { ...f, x: hx, y: hy, hx, hy, placed: false, wrong: 0, shake: 0 };
     });
     this.drag = null;
@@ -257,11 +338,11 @@ const LessonGroup = {
       const flash = hintItem && hintItem.cat === c.cat && Math.sin(this.t * 10) > -0.3;
       D.rr(c.x, c.y, c.w, c.h, 10, flash ? '#ffe066' : over === c ? '#fff3bf' : shelf ? '#6b4226' : '#8d6b1f', flash ? '#f59f00' : '#2b2d42', flash ? 7 : 3);
       // 넣은 물건은 칸 안에 그대로 보인다
-      this.foods.filter((f) => f.placed && f.cat === c.cat).forEach((f, i) => {
-        const fx = c.x + 50 + i * 84;
+      this.foods.filter((f) => f.placed && f.cat === c.cat).forEach((f, i, all) => {
+        const fx = c.x + 50 + i * (all.length > 3 ? 56 : 84);
         const fy = c.y + c.h - 104;
         if (this.game.baskets) D.rr(fx - 36, fy - 46, 72, 100, 8, b.color, '#2b2d42', 3); // 책 표지
-        D.emoji(f.e, fx, fy, this.game.baskets ? 48 : 74);
+        drawTidyItem(f.e, fx, fy, this.game.baskets ? 48 : all.length > 3 ? 56 : 74);
       });
       if (shelf) {
         D.rr(c.x - 4, c.y + c.h - 52, c.w + 8, 14, 4, wood, '#2b2d42', 3); // 선반 널
@@ -270,7 +351,7 @@ const LessonGroup = {
         D.rr(c.x - 4, c.y + c.h - 66, c.w + 8, 70, 12, b.color, '#2b2d42', 4); // 서랍 앞판
         D.rr(c.x + c.w / 2 - 96, c.y + c.h - 54, 192, 46, 12, '#fffdf7', '#2b2d42', 2);
       }
-      D.text(`${b.icon} ${b.label}`, c.x + c.w / 2, c.y + c.h - (shelf ? 18 : 30), { size: 29 });
+      D.text(`${b.icon} ${b.label}`, c.x + c.w / 2, c.y + c.h - (shelf ? 18 : 30), { size: b.label.length > 5 ? 24 : 29 });
     }
     if (cells.length > 1) return;
     const by = y + 262;

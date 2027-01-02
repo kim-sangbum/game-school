@@ -1,16 +1,17 @@
 'use strict';
 /*
- * MORNING (아침에 일어나기, plan.md v1.18): 일어나기 → 이불 정리 → 화장실 → 세수 → 이 닦기 → PREP.
- * 앞의 둘은 PREP의 3D 내 방을 같이 쓰고, 화장실부터는 2D로 크게 그린다. 어느 단계에서나 하나 또는 모두를 넘길 수 있다.
+ * MORNING (아침에 일어나기, plan.md v1.18): 일어나기 → 이불 정리 → 아침밥(js/breakfast.js) → 화장실 → 세수 → 이 닦기 → PREP.
+ * 앞의 둘은 PREP의 3D 내 방을 같이 쓰고, 아침밥부터는 2D로 크게 그린다. 어느 단계에서나 하나 또는 모두를 넘길 수 있다.
  *  - this.i: 지금 하는 일(MORNING_TASKS 차례), this.ph: 그 안의 작은 단계, this.rest: 다 하고 칭찬받는 시간
  *  - 문지르기는 this.spots(자리마다 v 0→1), 끌기는 this.pull(k 0→1)
  */
 const MORNING_TASKS = [
-  { id: 'wake', icon: '⏰' },
-  { id: 'bed', icon: '🛏️' },
-  { id: 'toilet', icon: '🚽' },
-  { id: 'face', icon: '🧼' },
-  { id: 'teeth', icon: '🦷' },
+  { id: 'wake', icon: '⏰', bit: 1 },
+  { id: 'bed', icon: '🛏️', bit: 2 },
+  { id: 'meal', icon: '🥣', bit: 256 }, // 보너스(다섯 가지)에는 들지 않는다
+  { id: 'toilet', icon: '🚽', bit: 4 },
+  { id: 'face', icon: '🧼', bit: 8 },
+  { id: 'teeth', icon: '🦷', bit: 16 },
 ];
 const MORNING_POINT = 2;
 const MORNING_ALL = 5;
@@ -47,20 +48,22 @@ const Morning = {
     goto(G.save.morningAt < MORNING_TASKS.length ? 'MORNING' : 'PREP');
   },
 };
-// 등교준비의 점수 자리 (앞의 다섯 비트는 MORNING_TASKS)
+// 등교준비의 점수 자리 (나머지 비트는 MORNING_TASKS)
 const MORNING_BIT = { note: 32, dress: 64, bag: 128 };
 
 Scenes.MORNING = {
   pausable: true,
   guideLive: true,
+  morningClock: true,
+  ...BreakfastTime,
   buildRoom: Scenes.PREP.buildRoom,
   buildBag: Scenes.PREP.buildBag,
-  hangArt: Scenes.PREP.hangArt,
   poseBlanket: Scenes.PREP.poseBlanket,
 
   enter() {
     Morning.sync();
     this.day = G.save.day;
+    this.kidPic = null;
     this.t = 0;
     this.rest = 0;
     this.idle = 0; // 아무것도 안 한 시간 (손가락 그림으로 알려 준다)
@@ -72,10 +75,15 @@ Scenes.MORNING = {
     if (this.i < 2) this.openRoom();
     this.begin();
     Guide.first('morning', () => {
-      if (this.i === 0) showToast(`${Mood.face()} ${Mood.reason(this.day)}`);
+      Guide.first('clock', () => {
+        if (this.i === 0) showToast(`${Mood.face()} ${Mood.reason(this.day)}`);
+        if (this.task === 'meal') Guide.first('breakfast', () => {});
+      });
     });
   },
-  guideId: () => 'morning',
+  guideId() {
+    return this.task === 'meal' ? 'breakfast' : 'morning';
+  },
   get task() {
     return MORNING_TASKS[this.i].id;
   },
@@ -89,11 +97,12 @@ Scenes.MORNING = {
     this.hold = null;
     this.spots = null;
     this.pull = null;
-    const first = { wake: 'alarm', bed: 'blanket', toilet: 'door', face: 'foam', teeth: 'brush' }[this.task];
+    const first = { wake: 'alarm', bed: 'blanket', meal: 'table', toilet: 'door', face: 'foam', teeth: 'brush' }[this.task];
     if (this.task === 'bed') this.standUp();
     if (this.i >= 2 && this.three) this.closeRoom();
     if (this.task === 'face') this.takeFace(0.5);
     this.phase(first);
+    if (this.task === 'meal' && !G.guide && Guide.seen('clock')) Guide.first('breakfast', () => {});
   },
   phase(ph) {
     this.ph = ph;
@@ -106,7 +115,12 @@ Scenes.MORNING = {
     const hands = [[530, 330], [600, 400], [680, 400], [750, 330], [640, 320]];
     const face = [[552, 345], [728, 345], [566, 432], [714, 432], [640, 370], [640, 462]];
     if (ph === 'rub') rows([[0, 0], [0, 0]], 260, 78);
-    else if (ph === 'blanket' || ph === 'pillow' || ph === 'stretch') this.pull = { k: 0 };
+    else if (['blanket', 'pillow', 'stretch', 'pour', 'dip', 'peel'].includes(ph)) this.pull = { k: 0 };
+    else if (ph === 'eat') {
+      this.repaint();
+      Greet.start('eat', () => { this.idle = 0; });
+    }
+    else if (ph === 'spread') rows(SPREAD_SPOTS, 230, 80);
     else if (ph === 'soap') rows(hands, 200, 74);
     else if (ph === 'handrinse') rows(hands, 130, 80);
     else if (ph === 'foam') rows(face, 200, 74);
@@ -116,12 +130,12 @@ Scenes.MORNING = {
       for (const y of [270, 450]) for (const x of [450, 576, 704, 830]) list.push([x, y]);
       rows(list, 190, 72);
     }
-    const line = { pee: 'pee', alarm: 'alarm', rub: 'rub', stretch: 'stretch', blanket: 'blanket', pillow: 'pillow', door: 'door', flush: 'flush', soap: 'soap', handrinse: 'rinse', foam: 'foam', facerinse: 'rinseFace', brush: 'brush', gargle: 'gargle' }[ph];
+    const line = { pee: 'pee', alarm: 'alarm', rub: 'rub', stretch: 'stretch', blanket: 'blanket', pillow: 'pillow', door: 'door', flush: 'flush', soap: 'soap', handrinse: 'rinse', foam: 'foam', facerinse: 'rinseFace', brush: 'brush', gargle: 'gargle', table: 'table', jam: 'jam', spread: 'spread', pour: 'pour', dip: 'dip', peel: 'peel', blow: 'blow', eat: 'eat' }[ph];
     if (line) this.say(line);
   },
   /** 작은 단계를 마쳤다 */
   next() {
-    const to = { alarm: 'rub', rub: 'stretch', stretch: 'rise', blanket: 'pillow', door: 'pee', pee: 'flush', flush: 'flow', flow: 'soap', soap: 'handrinse', foam: 'facerinse', brush: 'gargle', gargle: 'spit' }[this.ph];
+    const to = { alarm: 'rub', rub: 'stretch', stretch: 'rise', blanket: 'pillow', door: 'pee', pee: 'flush', flush: 'flow', flow: 'soap', soap: 'handrinse', foam: 'facerinse', brush: 'gargle', gargle: 'spit', spread: 'eat', pour: 'pouring', pouring: 'eat', dip: 'eat', peel: 'eat', blow: 'eat' }[this.ph];
     if (to) {
       Sfx.good();
       this.phase(to);
@@ -133,7 +147,7 @@ Scenes.MORNING = {
     this.rest = 1.9;
     this.say(this.task);
     if (this.task === 'face') this.takeFace(1);
-    Morning.reward(1 << this.i, 640, 250);
+    Morning.reward(MORNING_TASKS[this.i].bit, 640, 250);
     G.save.morningAt = this.i + 1;
     Store.persist();
     this.sparkle();
@@ -144,7 +158,29 @@ Scenes.MORNING = {
       this.bonus = 1.6;
     }
   },
-  /** 다음 일로. skip이면 점수 없이 넘긴다 */
+  /** 한 가지를 마치면 인사하고 다음으로 (일어난 뒤, 아침을 먹은 뒤) */
+  greetOn() {
+    const id = { wake: 'wake', meal: 'ate' }[this.task];
+    if (!id || !Greet.start(id, () => this.advance())) {
+      this.advance();
+      return;
+    }
+    this.react = null;
+    this.say(this.task);
+  },
+  /** 넘기기: 점수가 없고, 아침밥이 아니면 시계가 조금 간다 */
+  skipOne() {
+    if (this.ph === 'eat' && this.left < MEAL_BITES) {
+      this.ph = 'done'; // 먹다가 그만둬도 인사는 한다
+      this.hold = null;
+      this.greetOn();
+      return;
+    }
+    if (this.task === 'meal') showToast(LINES.morning.noMeal);
+    else SchoolClock.skip(1);
+    this.advance();
+  },
+  /** 다음 일로 */
   advance() {
     G.save.morningAt = Math.max(G.save.morningAt, this.i + 1);
     Store.persist();
@@ -156,6 +192,7 @@ Scenes.MORNING = {
     this.begin();
   },
   skipAll() {
+    SchoolClock.skip(MORNING_TASKS.slice(this.i).filter((m) => m.id !== 'meal').length);
     G.save.morningAt = MORNING_TASKS.length;
     Store.persist();
     goto('PREP');
@@ -224,6 +261,7 @@ Scenes.MORNING = {
   /** 끌기: 시작 → 끝 (HUD 좌표) */
   track() {
     if (this.ph === 'stretch') return [{ x: 900, y: 480 }, { x: 900, y: 250 }];
+    if (MEAL_TRACK[this.ph]) return MEAL_TRACK[this.ph];
     if (this.ph === 'blanket') return [this.hud(-4.7, 1.3, -0.5), this.hud(-4.7, 1.3, -3.2)];
     return [this.hud(-3.1, 0.4, 0.6), this.hud(BED_X, 1.3, -4.1)];
   },
@@ -237,6 +275,9 @@ Scenes.MORNING = {
     this.t += dt;
     this.pt += dt;
     this.idle += dt;
+    Greet.update(dt);
+    if (this.rest <= 0 && !Greet.cur) SchoolClock.tick(dt);
+    if (this.task === 'meal') this.updateMeal(dt);
     for (const s of this.stars) s.t += dt;
     this.stars = this.stars.filter((s) => s.t < 1);
     if (this.three) this.updateRoom(dt);
@@ -250,7 +291,7 @@ Scenes.MORNING = {
     }
     if (this.rest > 0) {
       this.rest -= dt;
-      if (this.rest <= 0) this.advance();
+      if (this.rest <= 0) this.greetOn();
       return;
     }
     if (this.ph === 'alarm' && dt > 0) {
@@ -291,7 +332,8 @@ Scenes.MORNING = {
       this.poseBlanket(1 - e, 1 - e);
     } else if (this.ph === 'blanket') this.poseBlanket(this.pull.k);
     else if (this.ph === 'pillow') this.posePillow(this.pull.k);
-    if (this.ph === 'done') root.position.y = Math.abs(Math.sin(this.t * 7)) * 0.25;
+    if (this.ph === 'done') root.position.y = Greet.cur ? 0 : Math.abs(Math.sin(this.t * 7)) * 0.25;
+    Greet.pose(this.avatar);
     if (this.ph === 'rub') {
       const c = this.avatar.head.getWorldPosition(new THREE.Vector3());
       this.spots.forEach((s, i) => Object.assign(s, this.hud(c.x + (i ? 0.27 : -0.27), c.y + 0.45, c.z)));
@@ -300,7 +342,11 @@ Scenes.MORNING = {
 
   // ───────── 입력 ─────────
   onDown(p) {
-    if (this.rest > 0 || this.hold) return;
+    if (this.rest > 0 || this.hold || Greet.cur) return;
+    if (this.ph === 'eat') {
+      this.mealDown(p);
+      return;
+    }
     if (this.pull) {
       const h = this.handle();
       if (Math.hypot(p.x - h.x, p.y - h.y) > 130) return;
@@ -308,12 +354,17 @@ Scenes.MORNING = {
       Sfx.tap();
     } else if (this.spots) {
       this.hold = { id: p.id, x: p.x, y: p.y };
+      if (this.ph === 'spread') this.smear(p, p);
       this.scrub(p, 70); // 톡톡 눌러도 된다
     }
   },
   onMove(p) {
     const h = this.hold;
     if (!h || h.id !== p.id) return;
+    if (this.ph === 'eat') {
+      this.mealMove(p);
+      return;
+    }
     if (this.pull) {
       const [a, b] = this.track();
       const dx = b.x - a.x;
@@ -330,12 +381,15 @@ Scenes.MORNING = {
     }
     if (!this.spots) return;
     const d = Math.hypot(p.x - h.x, p.y - h.y);
+    if (this.ph === 'spread') this.smear(h, p);
     h.x = p.x;
     h.y = p.y;
     this.scrub(p, Math.min(d, 120));
   },
   onUp(p) {
-    if (this.hold && this.hold.id === p.id) this.hold = null;
+    if (!this.hold || this.hold.id !== p.id) return;
+    if (this.ph === 'eat') this.mealUp();
+    this.hold = null;
   },
   onPause() {
     this.hold = null;
@@ -360,7 +414,8 @@ Scenes.MORNING = {
 
   // ───────── 그리기 ─────────
   render() {
-    if (this.i >= 2) {
+    if (this.task === 'meal') this.drawMeal();
+    else if (this.i >= 2) {
       this.drawBath();
       if (this.task === 'toilet') this.drawToilet();
       else if (this.task === 'face') this.drawFace();
@@ -369,15 +424,21 @@ Scenes.MORNING = {
     for (const s of this.stars) if (s.t > 0) D.emoji('✨', s.x, s.y - s.t * 30, 64 * Math.sin(s.t * Math.PI) + 4);
     this.drawSteps();
     D.msgBar(this.msg, 20, 650);
-    if (this.rest <= 0 && !G.guide) {
-      D.button({ id: 'skip-one', x: 800, y: 622, w: 220, h: 80, label: '이것만 넘기기', size: 28, onTap: () => this.advance() });
+    if (this.task === 'meal') Greet.draw({ kid: this.mouth && { x: this.mouth.x + 190, y: this.mouth.y + 6 }, who: { x: 330, y: 400 }, icon: '👩🏻' });
+    else if (this.three && Greet.cur) {
+      const { x, z } = this.avatar.root.position;
+      const head = this.hud(x, 3.3, z);
+      Greet.draw({ kid: head, who: { x: head.x + 330, y: head.y + 110 }, icon: '👩🏻' });
+    }
+    if (this.rest <= 0 && !G.guide && !Greet.cur) {
+      D.button({ id: 'skip-one', x: 800, y: 622, w: 220, h: 80, label: this.task !== 'meal' ? '이것만 넘기기' : this.ph === 'eat' ? '그만 먹을래요' : '안 먹을래요', size: 28, onTap: () => this.skipOne() });
       D.button({ id: 'skip-all', x: 1036, y: 622, w: 228, h: 80, label: '모두 넘기기 ⏭️', size: 28, onTap: () => this.skipAll() });
     }
   },
   drawSteps() {
     MORNING_TASKS.forEach((m, i) => {
-      const x = 606 + i * 104;
-      const done = Morning.has(1 << i);
+      const x = 582 + i * 98;
+      const done = Morning.has(m.bit);
       const cur = i === this.i;
       D.circle(x, 52, 38, cur ? '#ffe066' : done ? '#95d5b2' : '#ffffff', '#2b2d42', cur ? 5 : 3);
       D.emoji(m.icon, x, 54, 42);

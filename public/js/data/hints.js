@@ -17,7 +17,7 @@ const WORD_KO = {
 const SHAPE_HINT = { circle: '뾰족한 곳이 없고 둥글둥글해요', triangle: '뾰족한 곳이 세 군데 있어요', square: '뾰족한 곳이 네 군데 있어요' };
 const MIX_HINT = { '주황': '귤', '초록': '나뭇잎', '보라': '포도', '분홍': '벚꽃', '회색': '비구름' };
 const SORT_HINT = {
-  book: '읽거나 쓰는 책', toy: '가지고 노는 것', trash: '다 써서 버리는 것', clothes: '몸에 입거나 쓰는 것', draw: '그리고 만들 때 쓰는 것', ball: '운동할 때 쓰는 것',
+  book: '읽거나 쓰는 책', toy: '가지고 노는 것', trash: '다 써서 버리는 것', clothes: '몸에 입거나 쓰는 것', draw: '그림을 그릴 때 쓰는 것', tool: '필통에 넣는 학용품', write: '글씨나 그림을 쓰는 것', cut: '오리거나 붙이는 것', ball: '운동할 때 쓰는 것',
   animal: '동물이 나오는 책', space: '우주가 나오는 책', tale: '옛이야기 책', rice: '밥으로 만든 것', feast: '수요일에 나오는 특별한 음식', soup: '국물이 있는 국', side: '밥과 함께 먹는 반찬', dessert: '밥을 다 먹고 먹는 후식',
 };
 

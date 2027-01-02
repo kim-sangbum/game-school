@@ -10,7 +10,7 @@ const UNDO_ART = ART_KEY + '.before-restore';
 
 const Backup = {
   text: () => JSON.stringify({ app: BACKUP_APP, version: 1, savedAt: new Date().toISOString(), save: G.save, ...Backup.arts() }),
-  arts: () => ({ art: Gallery.all(), academyArt: Gallery.all('academy'), wallArt: Gallery.wall() }),
+  arts: () => ({ art: Gallery.all(), academyArt: Gallery.all('academy') }), // 걸어 둔 자리는 save.show에 있다
   fileName() {
     const d = new Date();
     const two = (n) => String(n).padStart(2, '0');
@@ -68,9 +68,9 @@ const Backup = {
     if (art) {
       Gallery.replace(art.art);
       Gallery.replace(art.academyArt, 'academy');
-      Gallery.setWall(art.wallArt);
     }
     G.save = save;
+    if (art) Show.adoptWall(art.wallArt); // v1.21까지의 파일: 내 방에 건 한 점
     G.hits = 0;
     Store.persist();
     goto('TITLE');

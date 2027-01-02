@@ -10,7 +10,7 @@ export default async (t) => {
   await t.goto();
   const ready = "G.state === 'TITLE' && World3D.ok && !!G.scene.three && Speech.has(LINES.morning.alarm)";
   await t.waitFor(ready, { timeout: 15000 });
-  await t.js("(Object.keys(GUIDES).forEach(id => { G.save.guides[id] = true; }), Object.assign(G.save, { day: 3, points: 50, moodDay: 3, mood: 50 }), Store.persist(), true)");
+  await t.js("(Object.keys(GUIDES).forEach(id => { G.save.guides[id] = true; }), Object.assign(G.save, { day: 3, points: 50, moodDay: 3, mood: 50, greetDay: 3, greetBits: 127 }), Store.persist(), true)");
   const press = async (key) => {
     await t.waitFor(`G.buttons.some(b => b.key === '${key}' && !b.disabled)`, { timeout: 5000 });
     const b = await t.js(`(() => { const b = G.buttons.find(b => b.key === '${key}'); return { x: view.ox + (b.x + b.w / 2) * view.scale, y: view.oy + (b.y + b.h / 2) * view.scale }; })()`);
@@ -76,7 +76,7 @@ export default async (t) => {
   if (on('bath')) {
     await t.step('③ 화장실', async () => {
       // 앞의 둘을 마친 상태에서 시작
-      await t.js("(Object.assign(G.save, { points: 54, mood: 54, morningDay: 3, morningAt: 2, morningBits: 3 }), goto('TITLE'), true)");
+      await t.js("(Object.assign(G.save, { points: 54, mood: 54, morningDay: 3, morningAt: 3, morningBits: 3 }), goto('TITLE'), true)");
       await press('go');
       await phase('door');
       await t.check('3D 방은 치움', '!G.scene.three');
@@ -157,7 +157,7 @@ export default async (t) => {
       await t.waitFor(ready, { timeout: 15000 });
       await press('go');
       await t.check('새로고침 뒤 이불 정리부터', "G.state === 'MORNING' && G.scene.task === 'bed'");
-      for (const k of ['toilet', 'face', 'teeth']) {
+      for (const k of ['meal', 'toilet', 'face', 'teeth']) {
         await press('skip-one');
         await t.check('다음은 ' + k, `G.scene.task === '${k}'`);
       }
@@ -172,7 +172,7 @@ export default async (t) => {
       await t.check('멈추고 계속하기', 'G.paused === true');
       await press('resume');
       await press('skip-all');
-      await t.check('모두 넘기기', "G.state === 'PREP' && G.save.morningAt === 5");
+      await t.check('모두 넘기기', "G.state === 'PREP' && G.save.morningAt === 6");
       await t.js("(startFrom(4), true)");
       await t.check('그날부터 다시 하면 아침도 다시', "G.state === 'MORNING' && G.scene.i === 0");
       await t.check('옛 저장 값도 열림', "(() => { const s = JSON.parse(JSON.stringify(G.save)); for (const k of ['morningDay', 'morningAt', 'morningBits']) delete s[k]; const c = Store.clean(s); return c.morningDay === 0 && c.morningAt === 0 && c.morningBits === 0; })()");

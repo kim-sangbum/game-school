@@ -124,7 +124,7 @@ const LessonLunch = {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#fff4e6'); // 식당 벽과 같은 색
     World3D.addLights(scene, { sun: [1, 2.6, 10], intensity: 1.9 }).castShadow = false;
-    const av = buildAvatar(G.save.avatar.look);
+    const av = buildAvatar(G.save.avatar.look, this.kidWear); // 아침밥은 잠옷 차림
     av.root.traverse((o) => {
       if (o.name === 'mouth') o.visible = false;
     });

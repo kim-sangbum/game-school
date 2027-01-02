@@ -145,7 +145,7 @@ export default async (t) => {
   if (want('time')) {
     await t.step('등교 시계', async () => {
       await open(1);
-      await t.check('8시 20분에서 시작', 'G.scene.clock < 2');
+      await t.check('아침을 거치지 않고 오면 8시 20분에서 시작', 'G.scene.clock >= 180 && G.scene.clock < 182');
       await t.js('(G.scene.clock = SCHOOL_TIME - HURRY_TIME - 0.3, true)');
       await t.waitFor('G.scene.hurried && (G.scene.buddySay || {}).text === LINES.clock.hurry', { timeout: 4000 });
       await t.shot(tag + 'hurry', '재촉');

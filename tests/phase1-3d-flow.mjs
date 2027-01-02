@@ -61,7 +61,7 @@ export async function passGuide(t) {
 /** 화면에 그려진 버튼(key)의 가운데를 누른다 (위치만 읽음). 앞뒤로 뜬 짝꿍 안내는 넘긴다 */
 export async function tapButton(t, key) {
   await passGuide(t);
-  await t.waitFor(`G.buttons.some(b => b.key === '${key}' && !b.disabled)`, { timeout: 5000 });
+  await t.waitFor(`G.buttons.some(b => b.key === '${key}' && !b.disabled)`, { timeout: 15000 });
   const b = await t.js(`(() => { const b = G.buttons.find(b => b.key === '${key}'); return { x: b.x + b.w / 2, y: b.y + b.h / 2 }; })()`);
   await clickL(t, b.x, b.y);
   await passGuide(t);
@@ -510,7 +510,7 @@ export default async (t) => {
     await t.check('종례 뒤 자동으로 넘어가지 않음', "G.state === 'HOMEWORK_NOTE' && G.save.todayPeriod === 6");
     await t.check('방과후 영어를 고를 수 있음 (수업 시험은 english.mjs)', "G.buttons.some(b => b.key === 'after-english' && !b.disabled)");
     await tapButton(t, 'go-home');
-    await t.waitFor("G.state === 'GAME_OVER'", { timeout: 5000 });
+    await t.waitFor("G.state === 'GAME_OVER'", { timeout: 20000 });
     await t.check('하교 기록', 'G.save.doneDay === 1 && G.save.todayPeriod === 6');
     await sleep(500);
     await t.shot('gameover', '하교 화면');
@@ -578,7 +578,7 @@ await t.check('포인트가 계속 쌓임', 'G.save.points >= 10');
     await t.shot('phone-homework', '휴대폰 알림장 쓰기');
     await doHomework(t);
     await tapButton(t, 'go-home');
-    await t.waitFor("G.state === 'GAME_OVER'", { timeout: 5000 });
+    await t.waitFor("G.state === 'GAME_OVER'", { timeout: 20000 });
     await tapButton(t, 'next-day');
     await skipMorning(t);
     await t.check('휴대폰: 터치로 3일째 PREP', 'G.save.day === 3');

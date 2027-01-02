@@ -74,9 +74,10 @@ function drawPlaceBg(place) {
     ctx.fillStyle = '#e9c46a';
     ctx.fillRect(-2000, 600, 5000, 400);
     D.rr(200, 70, 880, 330, 18, '#2d6a4f', '#8d5524', 12);
-    D.rr(1100, 120, 150, 200, 12, '#a5d8ff', '#ffffff', 8);
-    const art = place === 'class' && Gallery.all().slice(-1)[0];
-    if (art) Gallery.frame(art, 22, 130, 142); // 가장 최근에 그린 그림
+    // 학교에 걸어 둔 작품 4점: 칠판 왼쪽 셋, 오른쪽 하나(위쪽은 🔊·다시 단추 자리). 오른쪽이 비었으면 창문
+    const wall = place === 'class' ? Show.list('school') : [];
+    if (!wall[3]) D.rr(1100, 120, 150, 200, 12, '#a5d8ff', '#ffffff', 8);
+    wall.forEach((a, i) => a && Gallery.frame(a, i < 3 ? 24 : 1104, i < 3 ? 122 + i * 98 : 224, 142, SHOW_COLORS[i]));
     D.text(place === 'after' ? '방과후 교실' : `1학년 ${window.NEIGHBORHOOD.myClass}반`, 1175, 350, { size: 24, color: '#7f5539' });
   } else if (place === 'playground' || place === 'gym') {
     const gym = place === 'gym';
@@ -178,6 +179,8 @@ Scenes.LESSON = {
     this.missN = 0; // 지금 문제를 틀린 횟수 (2번부터 선생님 힌트)
     this.shake = -1;
     this.pad = null; // 손으로 쓰는 문제의 칸 (js/write.js)
+    this.hiPics = null;
+    if (this.index != null && this.slot.place === 'class') Greet.start('teacher'); // 그날 처음 교실에 들어왔다
     this.phase = 'intro'; // intro → play → result → (break)
     this.msg = LINES.intro(this.slot);
     if (this.game.kind === 'quiz') {
@@ -190,6 +193,7 @@ Scenes.LESSON = {
 
   update(dt) {
     this.t += dt;
+    Greet.update(dt);
     if (this.shake >= 0) this.shake = Math.max(-1, this.shake - dt);
     this.act('update', dt);
   },
@@ -435,7 +439,18 @@ Scenes.LESSON = {
     D.rr(x, y, w, h, 30, '#fffdf7', '#2b2d42', 4);
   },
 
+  /** 수업 전에 선생님께 인사 */
+  renderHello() {
+    if (!this.hiPics) this.hiPics = Greet.shoot(660, 420, '#fffdf7');
+    this.card(290, 110, 700, 480);
+    ctx.drawImage(this.hiPics[Math.round(Greet.bow * 4)], 310, 140, 660, 420);
+    Greet.draw({ kid: { x: 800, y: 205 }, who: { x: 480, y: 205 } });
+  },
   renderIntro() {
+    if (Greet.cur) {
+      this.renderHello();
+      return;
+    }
     this.card(290, 130, 700, 440);
     D.emoji(this.slot.icon || LESSON_ICONS[this.slot.game] || '👩‍🏫', 640, 240, 120);
     D.text(this.game.title, 640, 360, { size: 44 });

@@ -70,13 +70,18 @@ function defaultSave() {
     bonusDay: 0, // 추천 코디 보너스를 받은 날 (하루 한 번)
     avatar: { name: '친구', buddy: '토토', look: { ...Wardrobe.DEFAULT_LOOK } },
     owned: [], // 편의점에서 산 꾸미기 아이템 '갈래:이름' (wardrobe.js)
+    show: {}, // 걸어 둔 작품 { 자리: 'a:그림' 또는 'b:도화지 번호' } (show.js). null이면 옛 저장이라 처음 볼 때 채운다
     stickers: [], // { id, x, y, page, size, rot } (sticker-book.js), x가 null이면 상자 안
     bookPage: 0, // 스티커북에서 마지막으로 본 도화지
     plantStage: 0, // 돌봄 화분: 0 씨앗 → 1 새싹 → 2 잎 → 3 꽃봉오리 → 4 꽃
     englishDay: 0, // 방과후 영어를 마친 날 (하루 한 번)
     mood: 60, // 오늘의 기분 0~100 (mood.js)
     morningDay: 0, // 아래 둘이 가리키는 날 (scenes/morning.js)
-    morningAt: 0, // 아침에 일어나기에서 마치거나 넘긴 일의 수 (5면 등교준비로)
+    greetDay: 0, // greetBits가 가리키는 날 (greet.js)
+    greetBits: 0, // 오늘 나온 인사
+    clockDay: 0, // clockT가 가리키는 날
+    clockT: 0, // 아침 시계: 일어난 뒤 쓴 시간 (초, school-clock.js)
+    morningAt: 0, // 아침에 일어나기에서 마치거나 넘긴 일의 수 (6이면 등교준비로)
     morningBits: 0, // 오늘 점수를 받은 아침 일 (비트)
     moodDay: 0, // mood가 가리키는 날
     happyDay: 0, // 좋은 기분으로 집에 온 포인트를 받은 날
@@ -126,6 +131,7 @@ const Store = {
     d.plantStage = Math.min(d.plantStage, 4);
     d.tkdBelt = Math.min(d.tkdBelt, BELTS.length - 1);
     d.mood = Math.min(d.mood, MOOD.max);
+    d.clockT = Number.isFinite(s.clockT) ? U.clamp(Math.floor(s.clockT), 0, SCHOOL_TIME) : 0;
     d.snacks = list(s.snacks).filter((x) => snackOf(x)).slice(0, SNACK_BAG);
     for (const [k, v] of Object.entries(obj(s.piano))) if (k === 'own' || SONGS.some((x) => x.id === k)) d.piano[k] = count(v, 31);
     d.mySong = list(s.mySong).filter((n) => Array.isArray(n) && n[0] >= 60 && n[0] <= 84 && [0, 2, 4, 5, 7, 9, 11].includes(n[0] % 12) && OWN_LENGTHS.some(([v]) => v === n[1])).slice(0, OWN_MAX).map(([m, v]) => [m, v]);
@@ -140,6 +146,7 @@ const Store = {
       d.points += count(s.totalStars);
       d.owned = Wardrobe.ownedFromOld(count(s.totalStars), list(s.unlockedItems), d.avatar.look);
     }
+    d.show = s.show === undefined ? null : Show.clean(obj(s.show));
     d.stickers = list(s.stickers).filter((x) => x && text(x.id, 99) && x.id.length <= 16).map((x) => {
       const out = { id: x.id, x: null, y: null };
       if (Number.isFinite(x.x) && Number.isFinite(x.y)) Object.assign(out, { x: x.x, y: x.y });
@@ -446,6 +453,8 @@ const D = {
 function goto(name, arg) {
   if (G.replay && name !== 'LESSON') Replay.end(); // 다시 하기는 수업 화면 안에서만
   if (G.admin) name = Admin.route(name);
+  Greet.cur = null;
+  Show.sheets = {}; // 스티커북이 바뀌었을 수 있으니 도화지 그림을 새로 만든다
   const prev = G.scene;
   if (prev && prev.three) {
     World3D.dispose(prev.three);
@@ -589,9 +598,12 @@ function drawHud() {
   D.text(pts, 116, 54, { size: pts.length > 4 ? 25 : pts.length > 3 ? 31 : 38, color: '#2b2d42' });
   Mood.drawHud();
   const day = G.save.day;
-  D.rr(330, 12, 196, 80, 22, 'rgba(255,255,255,0.92)', '#2b2d42', 3);
-  D.text(`${day}일째`, 428, 35, { size: 29 });
-  D.text(`${Day.weekdayName(day)} ${Day.weatherInfo(day).icon}`, 428, 69, { size: 26, color: '#495057' });
+  if (G.scene.morningClock) SchoolClock.drawHud();
+  else {
+    D.rr(330, 12, 196, 80, 22, 'rgba(255,255,255,0.92)', '#2b2d42', 3);
+    D.text(`${day}일째`, 428, 35, { size: 29 });
+    D.text(`${Day.weekdayName(day)} ${Day.weatherInfo(day).icon}`, 428, 69, { size: 26, color: '#495057' });
+  }
   if (!G.paused && !G.guide) {
     D.button({
       id: 'pause', x: 1172, y: 12, w: 96, h: 96, fill: '#ffffff',

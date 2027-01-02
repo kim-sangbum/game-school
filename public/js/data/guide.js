@@ -10,6 +10,12 @@ const GUIDES = {
     { text: '아침에 할 일을 하나씩 해요', demo: 'order', icons: ['⏰', '🛏️', '🚽'] },
     { text: '넘기기를 누르면 건너뛰어요', demo: 'tap', icons: ['⏭️'] },
   ],
+  clock: [{ text: '빨리 준비하면 더 놀 수 있어요', demo: 'look', icons: ['⏰', '🎠'] }],
+  breakfast: [{ text: '먹고 싶은 것을 눌러요', demo: 'tap', icons: ['🥣', '🍞', '🍌'], at: 1 }],
+  show: [
+    { text: '작품을 끌어서 액자에 걸어요', demo: 'drag', icons: ['🖼️', '🏠'] },
+    { text: '휴지통에 버리면 사라져요', demo: 'drag', icons: ['🖼️', '🗑️'] },
+  ],
   note: [
     { text: '알림장을 눌러 펼쳐요', demo: 'tap', icons: ['📒'] },
     { text: '오늘 준비물을 잘 봐요', demo: 'look', icons: ['📒', '✏️'] },

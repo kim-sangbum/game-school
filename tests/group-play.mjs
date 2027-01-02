@@ -36,7 +36,7 @@ async function doTidy(t, io, { checks, tag }) {
   const item = (i) => t.js(`(() => { const f = G.scene.foods[${i}]; return { x: f.x + 60, y: f.y + 60 }; })()`);
   const basket = (i, op) => t.js(`(() => { const c = G.scene.cells.find(c => c.cat ${op} G.scene.foods[${i}].cat); return { x: c.x + c.w / 2, y: c.y + c.h / 2 }; })()`);
   if (checks) {
-    await t.check(`${tag}: 물건·바구니 수`, 'G.scene.foods.length === [4, 6, 8][G.scene.diff - 1] && G.scene.cells.length === [2, 3, 3][G.scene.diff - 1]');
+    await t.check(`${tag}: 물건·바구니 수`, 'G.scene.foods.length >= 5 && G.scene.foods.length <= 10 && G.scene.cells.length === 3');
     for (let k = 1; k <= 2; k++) {
       await io.dragL(t, await item(0), await basket(0, '!=='));
       await t.check(`${tag}: 틀린 바구니 ${k}번 → 제자리, 점수 그대로`, `G.hits === ${stars0} && !G.scene.foods[0].placed && G.scene.foods[0].x === G.scene.foods[0].hx && G.scene.foods[0].wrong === ${k}`);

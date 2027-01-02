@@ -174,7 +174,7 @@ const LessonPlay = {
     const sx = f.shake > 0 ? Math.sin(f.shake * 50) * 10 : 0;
     if (!f.placed) D.rr(f.x + sx, f.y + 6, FOOD_SIZE, FOOD_SIZE, 22, 'rgba(0,0,0,0.15)');
     D.rr(f.x + sx, f.y, FOOD_SIZE, FOOD_SIZE, 22, f.placed ? 'rgba(255,255,255,0)' : '#ffffff', f.shake > 0 ? '#e63946' : f.placed ? null : '#2b2d42', 3);
-    D.emoji(f.e, f.x + sx + FOOD_SIZE / 2, f.y + 50, 62);
+    drawTidyItem(f.e, f.x + sx + FOOD_SIZE / 2, f.y + 50, 62);
     D.text(f.name, f.x + sx + FOOD_SIZE / 2, f.y + 100, { size: f.name.length > 3 ? 18 : 22 });
   },
 };

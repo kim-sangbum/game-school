@@ -72,10 +72,15 @@ Scenes.HOMEWORK_NOTE = {
         this.doneT = 0;
         // 종례 끝: 방과후 영어 / 집에 가기
         if (this.index != null) School.complete(this.index);
-        this.choose = true;
-        this.msg = LINES.afterNote;
+        const open = () => {
+          this.choose = true;
+          this.msg = LINES.afterNote;
+        };
+        if (!Greet.start('bye', open)) open();
       }
     }
+    Greet.update(dt);
+    Greet.pose(this.three.avatar);
   },
   render() {
     // 알림장
@@ -116,7 +121,14 @@ Scenes.HOMEWORK_NOTE = {
         onTap: () => this.pick(c),
       });
     }
-    if (Voice.ok) D.button({ id: 'teacher-speak', x: 1080, y: 130, w: 180, h: 110, label: '🔊 다시', size: 34, onTap: () => this.speakTeacher(true) });
+    if (Voice.ok && !Greet.cur) D.button({ id: 'teacher-speak', x: 1080, y: 130, w: 180, h: 110, label: '🔊 다시', size: 34, onTap: () => this.speakTeacher(true) });
+    if (Greet.cur) {
+      const at = (av) => {
+        const sp = World3D.toHud(av.root.position.clone().setY(av === this.teacher ? 3.9 : 3.3), this.three.camera);
+        return sp && { x: sp.x, y: Math.max(sp.y, 192) }; // 위쪽 점수판을 가리지 않게
+      };
+      Greet.draw({ kid: at(this.three.avatar), who: at(this.teacher) });
+    }
     if (this.choose) this.renderChoose();
     D.msgBar(this.msg, 20, 740);
   },
@@ -190,6 +202,7 @@ Scenes.GAME_OVER = {
     }
     this.praise = this.pickPraise();
     this.three = buildStage('sky', sv.avatar.look);
+    if (!this.already && !arg.seen) Greet.start('home'); // 바로 집에 왔을 때 (걸어왔으면 벌써 인사했다)
   },
   pickPraise() {
     const log = G.dayLog || {};
@@ -208,6 +221,8 @@ Scenes.GAME_OVER = {
     const st = this.three;
     st.avatar.root.rotation.y = Math.sin(this.t) * 0.3;
     st.avatar.update(dt, false);
+    Greet.update(dt);
+    Greet.pose(st.avatar);
     st.puppy.update(dt, false);
     aimStage(st, 330, 9);
   },
@@ -250,8 +265,10 @@ Scenes.GAME_OVER = {
         },
       });
     }
-    D.button({ id: 'over-title', x: 720, y: 590, w: 237, h: 96, label: '처음으로', size: 34, onTap: () => goto('TITLE') });
-    D.button({ id: 'sticker-book', x: 973, y: 590, w: 237, h: 96, label: '📖 스티커북', size: 32, onTap: () => goto('STICKER_BOOK', { back: 'GAME_OVER', arg: { already: this.already, seen: true } }) });
+    Greet.draw({ kid: { x: 330, y: 200 }, who: { x: 590, y: 330 }, icon: '👩🏻', x: 90, y: 486, maxX: 672 });
+    D.button({ id: 'over-title', x: 720, y: 590, w: 158, h: 96, label: '처음으로', size: 30, onTap: () => goto('TITLE') });
+    D.button({ id: 'my-art', x: 886, y: 590, w: 158, h: 96, label: '🖼️ 내 작품', size: 27, onTap: () => goto('GALLERY', { back: 'GAME_OVER', arg: { already: this.already, seen: true } }) });
+    D.button({ id: 'sticker-book', x: 1052, y: 590, w: 158, h: 96, label: '📖 스티커북', size: 25, onTap: () => goto('STICKER_BOOK', { back: 'GAME_OVER', arg: { already: this.already, seen: true } }) });
   },
 };
 
@@ -262,7 +279,7 @@ function restartTerm() {
 }
 /** 「그날 했음」 기록을 모두 지운다 */
 function resetDay(sv) {
-  Object.assign(sv, { arrivedDay: 0, doneDay: 0, todayDay: 0, todayPeriod: 0, bonusDay: 0, englishDay: 0, plantDay: 0, onTimeDay: 0, moodDay: 0, morningDay: 0, happyDay: 0, snackDay: 0, pianoDay: 0, artDay: 0, tkdDay: 0, academyDay: 0 });
+  Object.assign(sv, { arrivedDay: 0, doneDay: 0, todayDay: 0, todayPeriod: 0, bonusDay: 0, englishDay: 0, plantDay: 0, onTimeDay: 0, moodDay: 0, morningDay: 0, clockDay: 0, clockT: 0, happyDay: 0, snackDay: 0, greetDay: 0, pianoDay: 0, artDay: 0, tkdDay: 0, academyDay: 0 });
 }
 /** 고른 날부터 다시: 날짜와 「그날 했음」 기록만 바꾼다. 나온 문제는 기억하므로 안 나온 것, 오래된 것부터 나온다 */
 function startFrom(day) {

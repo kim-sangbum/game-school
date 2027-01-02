@@ -298,7 +298,7 @@ export default async (t) => {
     await t.step('미술 학원', async () => {
       await t.js("(goto('ART_ACADEMY', { from: 'note' }), G.save.points = 0, true)");
       await sleep(600);
-      await t.check('빈 종이 + 밑그림 12장 + 전시실', `G.buttons.filter(b => b.key.startsWith('page-')).length === 13 && ${FIT}`);
+      await t.check('빈 종이 + 밑그림 12장 + 내 작품', `G.buttons.filter(b => b.key.startsWith('page-')).length === 13 && ${FIT}`);
       await t.shot(tag + 'menu', '종이 고르기');
       await tap(t, 'page-' + (await t.js('ART_PAGES[0].id')));
       await tap(t, 'paint-done');
@@ -313,9 +313,10 @@ export default async (t) => {
       await t.check('그만하기 전에 물음', "G.scene.mode === 'paint' && G.scene.sure && G.scene.msg === LINES.academy.artQuit");
       await tap(t, 'paint-done');
       await sleep(400);
-      await t.check('전시실에 걸림, 포인트 10, 학교 작품과 따로', "Gallery.all('academy').length === 1 && Gallery.all().length === 0 && G.save.points === 10 && G.save.artDay === G.save.day");
+      await t.check('학원 벽에 저절로 걸림', "Show.slotOf('a:' + Gallery.all('academy')[0].id) === 'academy-0'");
+      await t.check('내 작품에 모임, 포인트 10, 학교 작품과 따로', "Gallery.all('academy').length === 1 && Gallery.all().length === 0 && G.save.points === 10 && G.save.artDay === G.save.day");
       await tap(t, 'art-wall');
-      await t.check('내 방에 걸림', "Gallery.wall().img === Gallery.all('academy')[0].img");
+      await t.check('내 방에 걸림', "Show.slotOf('a:' + Gallery.all('academy')[0].id) === 'room-0'");
       await t.shot(tag + 'done', '다 그림');
       await tap(t, 'art-more');
       await tap(t, 'page-free');
@@ -329,12 +330,7 @@ export default async (t) => {
       await tap(t, 'art-show');
       await sleep(300);
       await t.check('전시실', "G.state === 'GALLERY' && G.scene.items.length === 2");
-      await tap(t, 'art-0');
-      await sleep(150);
-      await t.shot(tag + 'show', '전시실에서 크게');
-      await tap(t, 'art-wall');
-      await t.check('다른 그림으로 바꿔 걺', "Gallery.wall().img === Gallery.all('academy')[1].img");
-      await tap(t, 'art-small');
+      await t.shot(tag + 'show', '내 작품');
       await tap(t, 'gallery-close');
       await t.check('학원으로', "G.state === 'ART_ACADEMY' && G.scene.from === 'note'");
       const file = await t.js('Backup.text()');
@@ -344,10 +340,10 @@ export default async (t) => {
       await t.waitFor('!!G.scene.wallArt', { timeout: 8000 });
       await sleep(500);
       await t.shot(tag + 'room', '내 방 벽');
-      await t.js(`(window.f = ${JSON.stringify(file)}, Gallery.replace([], 'academy'), Gallery.setWall(null), goto('TITLE'), Backup.apply(Backup.parse(f), true, Backup.parseArt(f)), true)`);
-      await t.check('진도 파일로 전시실과 벽 그림이 돌아옴', "Gallery.all('academy').length === 2 && !!Gallery.wall()");
+      await t.js(`(window.f = ${JSON.stringify(file)}, Gallery.replace([], 'academy'), G.save.show = {}, goto('TITLE'), Backup.apply(Backup.parse(f), true, Backup.parseArt(f)), true)`);
+      await t.check('진도 파일로 전시실과 벽 그림이 돌아옴', "Gallery.all('academy').length === 2 && !!Show.list('room')[0]");
       await t.js('(window.u = Backup.undo(), window.ua = Backup.undoArt(), Backup.apply(u, false, ua), true)');
-      await t.check('되돌리기', "Gallery.all('academy').length === 0 && Gallery.wall() === null");
+      await t.check('되돌리기', "Gallery.all('academy').length === 0 && !Show.list('room')[0]");
     });
   }
 

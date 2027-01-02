@@ -22,7 +22,6 @@ const MAIN_GATE_ZONE = { x: 1900, y: 790, w: 160, h: 32 };
 const HOME_ZONE = { x: 300, y: 1260, w: 80, h: 80 }; // 하교: 101동 현관 앞
 const LEAVE_TIME = 3.8; // 출발 장면: 문에서 나와 걷는 시점이 되기까지 (초)
 const PARENT_AT = { x: 336, y: 1338 }; // 집 앞에서 배웅·마중하는 부모님
-const SCHOOL_TIME = 180; // 등교 제한 시간 (초). 시계는 8시 20분 → 8시 50분
 const HURRY_TIME = 60; // 이만큼 남으면 짝꿍이 재촉한다
 const STORE_DOOR = { x: 1840, y: 1110 }; // 편의점 문 (북쪽 벽, 정문에서 집에 가는 길 쪽)
 const STORE_SPOT = { x: 1840, y: 1096 }; // 문 바로 앞 동그라미. 큰길(y 1062)을 지나갈 때는 닿지 않는다
@@ -44,6 +43,7 @@ Scenes.COMMUTE = {
     this.home = !!arg.home; // 하굣길
     this.mode = this.home ? 'gate' : 'leave'; // (등교: leave 집에서 나오는 장면, 하교: gate 나갈 문 고르기 →) walk → check(쪽문 좌우 살피기) → done
     this.leaveT = 0;
+    this.bade = 0; // 배웅 인사: 1 단추로 인사, 2 오늘 벌써 했음
     this.dragTipT = 0;
     this.speed = SPEED;
     this.route = null;
@@ -151,7 +151,7 @@ Scenes.COMMUTE = {
     if (this.home) for (const r of [this.routeShared, this.routeA, this.routeB, this.routeTrail]) r.reverse();
     this.helloT = 0; // 아이가 인사하는 말풍선
     this.helloText = LINES.hello;
-    this.clock = 0; // 등교에 쓴 시간 (초)
+    this.clock = this.home ? 0 : SchoolClock.leave(); // 일어난 뒤 쓴 시간 (초, 집에서 쓴 시간부터 이어진다)
     this.hurried = false;
 
     this.build3D();
@@ -171,6 +171,9 @@ Scenes.COMMUTE = {
       return;
     }
     this.leaveT += dt;
+    if (!this.bade && this.leaveT >= 1.6) this.bade = Greet.start('leave') ? 1 : 2;
+    Greet.update(dt);
+    if (Greet.cur) this.leaveT = Math.min(this.leaveT, 2.2); // 인사가 끝날 때까지 문 앞에 선다
     const p = this.player;
     const k = U.clamp((this.leaveT - 0.5) / 1.7, 0, 1);
     p.x = U.lerp(312, START.x, k);
@@ -180,6 +183,7 @@ Scenes.COMMUTE = {
   },
   endLeave() {
     this.mode = 'walk';
+    Greet.cur = null;
     Object.assign(this.player, { x: START.x, y: START.y, face: Math.PI, moving: false });
     this.buddy = { x: START.x - 50, y: START.y + 40 };
     this.dragTipT = 6;
@@ -600,7 +604,7 @@ Scenes.COMMUTE = {
     this.dragTipT = Math.max(0, this.dragTipT - dt);
     if (this.tipT > 0 && this.mode !== 'leave') {
       this.tipT -= dt;
-      if (this.tipT <= 0 && this.mode === 'walk') this.speakBuddy('발자국을 따라가 봐!');
+      if (this.tipT <= 0 && this.mode === 'walk') this.speakBuddy(!this.home && SCHOOL_TIME - this.clock > 190 ? LINES.clock.early : '발자국을 따라가 봐!');
     }
     for (const cw of this.crosswalks) {
       cw.cd = Math.max(0, cw.cd - dt);
@@ -627,7 +631,8 @@ Scenes.COMMUTE = {
     if (!this.ride) this.rideUp = U.lerp(this.rideUp, 0, Math.min(1, dt * 3));
     this.rideK = U.lerp(this.rideK, this.ride ? 1 : 0, Math.min(1, dt * 3));
     if (this.mode === 'done') {
-      this.doneT -= dt;
+      Greet.update(dt);
+      if (!Greet.cur) this.doneT -= dt;
       if (this.doneT <= 0) {
         if (this.home) goto('GAME_OVER');
         else goto('SCHOOL', { route: this.route });
@@ -660,6 +665,7 @@ Scenes.COMMUTE = {
   updateClock(dt) {
     if (this.home || (this.mode !== 'walk' && this.mode !== 'ride')) return;
     this.clock += dt;
+    SchoolClock.keep(this.clock);
     const left = SCHOOL_TIME - this.clock;
     if (!this.hurried && left <= HURRY_TIME) {
       this.hurried = true;
@@ -760,6 +766,7 @@ Scenes.COMMUTE = {
       if (U.overlap(box, HOME_ZONE)) {
         this.finish(LINES.home.done, LINES.home.parent);
         p.face = Math.atan2(PARENT_AT.x - p.x, PARENT_AT.y - p.y); // 부모님을 본다
+        Greet.start('home', (said) => { this.doneT = said ? 0.4 : 2.1; }); // 대답을 들었으면 바로, 아니면 부모님이 먼저 말한다
       }
       return;
     }
@@ -884,6 +891,7 @@ Scenes.COMMUTE = {
     if (this.buddyFace !== undefined) pu.rotation.y = this.buddyFace;
     this.puppy.update(dt, this.buddyMoving);
     pu.rotation.x = 0;
+    Greet.pose(this.avatar);
     // 부모님: 가까이 있으면 아이를 보며 손을 흔든다
     const pr = this.parent;
     const near = Math.hypot(this.player.x - PARENT_AT.x, this.player.y - PARENT_AT.y) < 260;
@@ -988,15 +996,22 @@ Scenes.COMMUTE = {
   /** 집 앞 인사 말풍선: 출발(부모님 → 아이), 도착(부모님) */
   drawHomeTalk() {
     const leave = this.mode === 'leave';
-    const back = this.home && this.mode === 'done' && this.doneT < 2.1;
+    const back = this.home && this.mode === 'done' && this.doneT < 2.1 && this.doneT > 0.4;
     const say = (x, y, h, text) => {
       const sp = this.hudOf(x, y, h);
       if (sp) D.bubble(sp.x, Math.max(sp.y, 196), text, { size: 38, minX: 10, maxX: 1270 });
     };
+    if (Greet.cur) {
+      const at = (x, y, h) => {
+        const sp = this.hudOf(x, y, h);
+        return sp && { x: sp.x, y: Math.max(sp.y, 196) };
+      };
+      Greet.draw({ kid: Greet.cur.said < 1.1 && at(this.player.x, this.player.y, 3), who: at(PARENT_AT.x, PARENT_AT.y, 3.9) });
+    }
     if (back) say(PARENT_AT.x, PARENT_AT.y, 3.9, LINES.home.parent);
     if (!leave) return;
     if (this.leaveT < 1.6) say(PARENT_AT.x, PARENT_AT.y, 3.9, LINES.leave.parent);
-    else if (this.leaveT < 3.4) say(this.player.x, this.player.y, 3, LINES.leave.child);
+    else if (this.leaveT < 3.4 && this.bade === 2) say(this.player.x, this.player.y, 3, LINES.leave.child);
     D.text('누르면 바로 출발해요', 640, 682, { size: 28, color: '#ffffff', outline: '#2b2d42' });
   },
   /** 하교: 나갈 문 고르기 */
@@ -1024,13 +1039,13 @@ Scenes.COMMUTE = {
     }
   },
 
-  /** 등교 시계: 8시 20분에서 8시 50분까지 */
+  /** 등교 시계: 8시 50분까지 (school-clock.js) */
   drawClock() {
     const k = U.clamp(this.clock / SCHOOL_TIME, 0, 1);
     const hurry = SCHOOL_TIME - this.clock <= HURRY_TIME;
     const color = hurry ? '#e63946' : '#2b9348';
     D.rr(876, 12, 284, 96, 24, 'rgba(255,255,255,0.95)', hurry && Math.sin(this.t * 6) > 0 ? '#ff6b6b' : '#2b2d42', hurry ? 6 : 3);
-    D.text(`⏰ 8시 ${20 + Math.floor(k * 30)}분`, 1018, 44, { size: 34, color: hurry ? '#e63946' : '#2b2d42' });
+    D.text('⏰ ' + SchoolClock.label(this.clock), 1018, 44, { size: 34, color: hurry ? '#e63946' : '#2b2d42' });
     D.rr(896, 74, 210, 18, 9, '#e9ecef');
     D.rr(896, 74, Math.max(18, 210 * (1 - k)), 18, 9, color);
     D.emoji('🏫', 1132, 82, 30);

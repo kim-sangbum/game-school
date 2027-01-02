@@ -23,7 +23,7 @@ const Admin = {
     try { localStorage.setItem(ADMIN_KEY, v); } catch (e) { /* 이번에는 그냥 들어간다 */ }
   },
   enter() {
-    G.admin = { save: G.save, dayLog: G.dayLog, hits: G.hits, art: Gallery.lists, hung: Gallery.hung, single: null };
+    G.admin = { save: G.save, dayLog: G.dayLog, hits: G.hits, art: Gallery.lists, single: null };
     G.save = JSON.parse(JSON.stringify(G.save));
     Gallery.lists = Object.fromEntries(Object.keys(ART_KEYS).map((k) => [k, Gallery.all(k).slice()]));
     for (const id in GUIDES) G.save.guides[id] = true;
@@ -37,7 +37,6 @@ const Admin = {
     G.dayLog = a.dayLog;
     G.hits = a.hits;
     Gallery.lists = a.art;
-    Gallery.hung = a.hung;
     goto('TITLE');
   },
   /** 그날 아침의 모습으로 맞춘다 */

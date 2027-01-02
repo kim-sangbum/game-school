@@ -7,12 +7,18 @@ const PREP_ITEM = 120; // 준비물 카드 크기
 const DRESS_X = 540; // 코디 HUD 시작 x
 const AVATAR_POS = [-1.6, 0, 0.6];
 const BAG_POS = [3.4, 0, -0.6];
+// 내 작품을 거는 벽 자리 (show.js): 책상 쪽 벽 셋, 침대 쪽 벽 둘. ry는 벽이 보는 방향
+const ROOM_FRAMES = [
+  { x: 1.35, y: 4.15, z: -5, w: 2.1 }, { x: 3.75, y: 4.15, z: -5, w: 2.1 }, { x: 6.15, y: 4.15, z: -5, w: 2.1 },
+  { x: -6.82, y: 3.7, z: -3.5, w: 2.1, ry: Math.PI / 2 }, { x: -6.82, y: 3.7, z: -1.1, w: 2.1, ry: Math.PI / 2 },
+];
 // 코디 카드 그림: 어디를(y, 높이) 어느 방향에서 찍는지
 const CLOSET_PAGE = 15; // 옷장 한 쪽에 보이는 카드 수 (5열 3줄)
 
 Scenes.PREP = {
   pausable: true,
   guideLive: true, // 안내 중에도 카메라가 다음 자리로 움직인다
+  morningClock: true,
 
   enter() {
     this.day = G.save.day;
@@ -103,7 +109,7 @@ Scenes.PREP = {
     add(new THREE.BoxGeometry(1.2, 1.2, 0.15), '#e76f51', 2.2, 1.5, -1.85);
     // 책꽂이 책
     ['#ff6b6b', '#4dabf7', '#51cf66', '#ffd43b'].forEach((c, i) => add(new THREE.BoxGeometry(0.2, 0.7, 0.55), c, 3.6 + i * 0.22, 1.95, -4.5));
-    this.hangArt(scene);
+    Show.hang3D(this, 'room', ROOM_FRAMES, scene);
     // 알림장 (반짝임)
     this.note = new THREE.Group();
     this.note.position.set(1.9, 1.62, -3.7);
@@ -145,23 +151,6 @@ Scenes.PREP = {
     }
   },
 
-  /** 전시실에서 고른 내 그림 한 점을 책상 위 벽에 건다 */
-  hangArt(scene) {
-    const work = Gallery.wall();
-    if (!work) return;
-    const im = new Image();
-    im.onload = () => {
-      if (!this.three || this.three.scene !== scene) return; // 벌써 방을 떠났다
-      const tex = new THREE.Texture(im);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.needsUpdate = true;
-      scene.add(World3D.mesh(new THREE.BoxGeometry(2.9, 1.76, 0.12), World3D.mat('#a47148'), { x: 2.5, y: 3.9, z: -5, cast: false }));
-      this.wallArt = new THREE.Mesh(new THREE.PlaneGeometry(2.66, 1.54), new THREE.MeshBasicMaterial({ map: tex }));
-      this.wallArt.position.set(2.5, 3.9, -4.92);
-      scene.add(this.wallArt);
-    };
-    im.src = work.img;
-  },
   buildBag() {
     while (this.bag.children.length) {
       const c = this.bag.children.pop();
@@ -211,6 +200,7 @@ Scenes.PREP = {
 
   update(dt) {
     this.t += dt;
+    SchoolClock.tick(dt);
     this.hintT = Math.max(0, this.hintT - dt);
     this.bagPop = Math.max(0, this.bagPop - dt);
     if (this.dressDone > 0) {
